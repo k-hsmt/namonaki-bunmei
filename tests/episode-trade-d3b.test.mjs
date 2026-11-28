@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {TRADE_EPISODE_D3B} from '../dist/story/episode-trade-d3b-review.js';
+import {TRADE_EPISODE_D3B,EPISODE_TRADE_D3B} from '../dist/story/episode-trade-d3b-review.js';
 import {links} from '../dist/story/regional-economy.js';
 import {checkEpisodeHistory,episodesAt} from '../dist/story/episode-d2c-review.js';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld} from '../dist/story/review-save-d2b.js';
@@ -65,4 +65,30 @@ test('trade episodes write nothing else: the world is the one without episodes',
  const {episodes,...rest}=w.terrain.review.state;
  assert.equal(JSON.stringify(rest),JSON.stringify(without.terrain.review.state));
  assert.equal(JSON.stringify(w.architecture),JSON.stringify(without.architecture));
+});
+
+test('trade episodes: after a failure, 50 years without another response while trade has not resumed is the abandonment', async () => {
+ // No world of the trials meets this (D3b §6): every failed upkeep was followed by trade or a new agreement. The
+ // definition is given the year of a real failure (seed 20, trade-606) carried on with nothing recorded after it:
+ // the routes concerned stay closed, nothing trades, and no agreement or granary is recorded.
+ const {s}=await once(20,700);
+ const e=episodesAt(s,700).find(e=>e.id==='trade-606'),failed=e.transitions.find(t=>t.kind==='response-failed');
+ const definition=EPISODE_TRADE_D3B.definitions.find(d=>d.kind==='trade');
+ const active={id:e.id,kind:'trade',startedYear:e.startedYear,originRecordIds:e.originRecordIds,lastChangedYear:failed.year,response:'failed',transitions:3,state:{...failed.state,phase:'closed',since:failed.year}};
+ const routes=new Set(failed.state.routes),history=s.history.filter(r=>r.year<=failed.year);
+ const yearOf=year=>{
+  const state={...s,year,history,economy:{...s.economy,routes:s.economy.routes.map((r,j)=>routes.has(j)?{...r,blocked:true,tradeYears:r.tradeYears.map(()=>false)}:r),
+   districts:s.economy.districts.map(d=>({...d,shortageYears:0}))}};
+  const byId=new Map(history.map(r=>[r.id,r]));
+  return {year,state,records:[],record:id=>byId.get(id)};
+ };
+ assert.equal(definition.advance(yearOf(failed.year+TRADE_RECHECK.abandon-1),active),null);
+ const p=definition.advance(yearOf(failed.year+TRADE_RECHECK.abandon),active);
+ assert.equal(p?.kind,'abandoned');assert.equal(p.reason,'no-response-after-failure');
+ // a new agreement on a route concerned is another response: no abandonment
+ const j=[...routes][0],agreement={id:'x-1',year:failed.year+10,tag:'交易',title:`${['川辺','丘陵','入り江'][links[j].from]}と${['川辺','丘陵','入り江'][links[j].to]}が交易路を共同で維持する`,body:'',causes:[],important:true};
+ const y=yearOf(failed.year+TRADE_RECHECK.abandon);y.state.history=[...history,agreement];
+ assert.equal(definition.advance(y,active)?.kind,'response-started');
+ // trading again (the phase) is not abandoned either
+ assert.equal(definition.advance(yearOf(failed.year+TRADE_RECHECK.abandon),{...active,state:{...active.state,phase:'trading',since:failed.year+TRADE_RECHECK.abandon-5}}),null);
 });

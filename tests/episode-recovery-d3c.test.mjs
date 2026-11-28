@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {checkEpisodeHistory,episodesAt} from '../dist/story/episode-d2c-review.js';
-import {createReviewWorld,advanceReviewWorld,chooseReviewWorld} from '../dist/story/review-save-d2b.js';
+import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,prepareReviewSave,restoreReviewSave} from '../dist/story/review-save-d2b.js';
 import {recheckRecoveryEpisodes} from '../scripts/lib/history40-recovery.mjs';
 
 // Issue #40 D3c: the disaster-recovery system on the episode frame (review-only), checked against the chronicle.
@@ -68,4 +68,14 @@ test('recovery episodes write nothing else: the world is the one without episode
  const {episodes,...rest}=w.terrain.review.state;
  assert.equal(JSON.stringify(rest),JSON.stringify(without.terrain.review.state));
  assert.equal(JSON.stringify(w.architecture),JSON.stringify(without.architecture));
+});
+
+test('recovery episodes: saved in an ordinary year (no branch pending) while one is active, restored and continued the same', async () => {
+ // the audit saves at a branch; this is the ordinary year (D3c Human review: reproducible in the repository)
+ const w=await advanceReviewWorld(await createReviewWorld(23,POLICY),200,'automatic'),s=w.terrain.review.state;
+ assert.equal(s.pending,null);assert.equal(s.episodes.committedThrough,s.year);assert.equal(s.episodes.active.recovery?.id,'recovery-125');
+ const restored=await restoreReviewSave(JSON.parse(JSON.stringify(await prepareReviewSave(w))));
+ assert.equal(JSON.stringify(restored.terrain.review.state),JSON.stringify(s));
+ const on=async x=>(await advanceReviewWorld(x,200,'automatic')).terrain.review.state;
+ assert.equal(JSON.stringify(await on(restored)),JSON.stringify(await on(w)));
 });
