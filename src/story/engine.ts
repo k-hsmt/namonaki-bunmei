@@ -14,6 +14,7 @@ import { hash01, SeededRng } from '../engine/rng.js';
 import {checkCoupledModifier} from './coupled-economy-policy-internal.js';
 import {checkEventPolicyInternal} from './event-policy-d2a-review.js';
 import {commitEpisodeYear} from './episode-d2c-review.js';
+import type {CandidateWeight} from './experience-weights-d3e-review.js';
 import {DECISION_CATALOG,DECISION_POLICY_D2B_ID,proposeReviewDecision,autonomousWeights,weightedIndex} from './decision-policy-d2b-review.js';
 import { changePopulation, initialPopulation, populationTotal, regions } from './population.js';
 import { commitObservation, createMetricLedger, type ConfirmedMetrics, type ObservationLedger } from './observations.js';
@@ -433,11 +434,16 @@ export function step(s:CivilizationState,land?:ReviewLandProgression){migrateCiv
  const policy=land?.eventPolicyInternal;if(policy!==undefined)checkEventPolicyInternal(policy);
  const facts=policy?.facts(s),probability=policy?policy.drawProbability(s):(s.year<30?.12:.19);
  if(policy&&!(probability>=0&&probability<=1))throw Error('event policy: draw probability out of range');
- const receipt=policy?.observeDraw?{year:s.year,probability,inputs:{food:s.food,cohesion:s.cohesion,drought:s.drought,epidemic:s.epidemic},facts:facts!,drawn:false,candidates:0,selected:null as string|null}:undefined;
+ const receipt=policy?.observeDraw?{year:s.year,probability,inputs:{food:s.food,cohesion:s.cohesion,drought:s.drought,epidemic:s.epidemic},facts:facts!,drawn:false,candidates:0,selected:null as string|null,weights:undefined as readonly CandidateWeight[]|undefined,weightMs:undefined as number|undefined}:undefined;
  if(rng.next()<probability){
   const candidates=policy?rules.filter(rule=>policy.eligible(rule.kind,facts!)):rules;
-  const eligible=candidates.map(rule=>({rule,weight:(turningPoints.includes(rule)&&s.lastKind[rule.kind]!==undefined?0:rule.weight(s))*(s.year-(s.lastKind[rule.kind]??-100)>55?1:0.015)})).filter(x=>x.weight>0);const sum=eligible.reduce((a,x)=>a+x.weight,0);let draw=rng.next()*sum;const selected=eligible.find(x=>(draw-=x.weight)<=0)?.rule??eligible[eligible.length-1]?.rule;
-  if(receipt){receipt.drawn=true;receipt.candidates=eligible.length;receipt.selected=selected?.kind??null;}
+  const eligible=candidates.map(rule=>({rule,weight:(turningPoints.includes(rule)&&s.lastKind[rule.kind]!==undefined?0:rule.weight(s))*(s.year-(s.lastKind[rule.kind]??-100)>55?1:0.015)})).filter(x=>x.weight>0);
+  // Issue #40 D3e stage 3A: a review-only weight policy scales the weights of the eligible pool (never lifts a 0);
+  // the draw below stays one rng.next(). Production passes no policy.
+  const weighted=policy?.weights?.factors(s,eligible.map(x=>({kind:x.rule.kind,weight:x.weight})),kind=>policy.eligible(kind,facts!));
+  if(weighted){if(weighted.factors.length!==eligible.length)throw Error('event policy: weight factors');weighted.factors.forEach((f,i)=>{if(!(f>0&&Number.isFinite(f)))throw Error('event policy: invalid weight factor');eligible[i]!.weight*=f;});}
+  const sum=eligible.reduce((a,x)=>a+x.weight,0);let draw=rng.next()*sum;const selected=eligible.find(x=>(draw-=x.weight)<=0)?.rule??eligible[eligible.length-1]?.rule;
+  if(receipt){receipt.drawn=true;receipt.candidates=eligible.length;receipt.selected=selected?.kind??null;if(weighted){receipt.weights=weighted.report;receipt.weightMs=weighted.ms;}}
   if(selected){
    const beforePopulation=s.population;const beforeFood=s.food;
    const [title,body,causes]=selected.apply(s,rng);
