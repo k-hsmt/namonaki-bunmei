@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {checkEpisodeHistory,episodesAt} from '../dist/story/episode-d2c-review.js';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld} from '../dist/story/review-save-d2b.js';
 import {recheckSocietyEpisodes} from '../scripts/lib/history40-society.mjs';
+import {EPISODE_SOCIETY_D3D} from '../dist/story/episode-society-d3d-review.js';
 
 // Issue #40 D3d: the social-change system on the episode frame (review-only), checked against the Society's records,
 // the captured supply, the confirmed cohesion and the settlement ledger.
@@ -68,4 +69,32 @@ test('society episodes write nothing else: the world is the one without episodes
  const {episodes,...rest}=w.terrain.review.state;
  assert.equal(JSON.stringify(rest),JSON.stringify(without.terrain.review.state));
  assert.equal(JSON.stringify(w.architecture),JSON.stringify(without.architecture));
+});
+
+test('society episodes: a reunification before the end resolves the episode reunified (no trial world has one)', async () => {
+ // D3d §6.4: the Society lets a community rejoin only after the years that already settle the episode apart, so the
+ // trials never rejoin inside one. Given seed 23 in 1300 (society-1265 running, both splits cited) and the two
+ // rejoinings in 1301, the definition and the re-check must take them as the response and the ending.
+ const {s,captures}=await once(23,1300);
+ const active=s.episodes.active.society;assert.equal(active.id,'society-1265');assert.deepEqual(active.state.splits,['1265-683','1299-739']);
+ const rejoin=(id,site,split)=>({id,year:1301,tag:'地域',title:`${site}が再び共同の寄り合いに加わる`,body:'',causes:[],important:true,relatedIds:[split]});
+ const rs=[rejoin('1301-r1','丘陵','1265-683'),rejoin('1301-r2','入り江','1299-739')];
+ const byId=new Map([...s.history,...rs].map(r=>[r.id,r])),year=(y,records)=>({year:y,state:s,records,record:id=>byId.get(id)});
+ const def=EPISODE_SOCIETY_D3D.definitions.find(d=>d.kind==='society');
+ // a rejoining of a split the episode does not cite is no part of it
+ assert.ok(!/reunification/.test(def.advance(year(1301,[rejoin('1301-r0','川辺','0-0')]),active)?.reason??''));
+ const started=def.advance(year(1301,rs),active);
+ // the inheritance is running: the reunification is the change of response
+ assert.equal(active.response,'running');assert.equal(started.kind,'response-changed');assert.equal(started.reason,'to-reunification');
+ const ended=def.advance(year(1302,[]),{...active,response:'running',state:started.state});
+ assert.equal(ended.kind,'resolved');assert.equal(ended.reason,'reunified');
+ // one of the two rejoined only: not reunified
+ const one=def.advance(year(1301,rs.slice(0,1)),active),after=def.advance(year(1302,[]),{...active,response:'running',state:one.state});
+ assert.notEqual(after?.reason,'reunified');
+ // the re-check accepts the history with them, and rejects a reunification with a split still apart
+ const history=(transitions,records=rs)=>{const t=structuredClone(s);t.history.push(...records);t.episodes.transitions.push(...transitions);t.episodes.committedThrough=1302;delete t.episodes.active.society;return t;};
+ const tr=(n,y,p)=>({id:'x'+n,episodeId:'society-1265',episodeKind:'society',year:y,kind:p.kind,reason:p.reason,evidence:p.evidence,state:p.state});
+ assert.deepEqual(recheckSocietyEpisodes(history([tr(1,1301,started),tr(2,1302,ended)]),captures),[]);
+ const false_=history([tr(1,1301,one),tr(2,1302,{...ended,evidence:[{type:'record',id:'1301-r1'}]})],rs.slice(0,1));
+ assert.ok(recheckSocietyEpisodes(false_,captures).some(p=>p.includes('reunified')&&p.includes('has not rejoined')));
 });

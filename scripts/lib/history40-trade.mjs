@@ -57,7 +57,15 @@ export function recheckTradeEpisodes(state,captures,routes){
     if([...e.routes].some(j=>tradedIn(j,t.year-C.convert+1,t.year)))fail(t,'a route concerned traded in the last 20 years');
     for(const i of ends(e))for(let y=t.year-C.recovery+1;y<=t.year;y++)if(!(district(y,i)?.coverage>=C.coverage))fail(t,`coverage of district ${i} in ${y} is ${district(y,i)?.coverage}`);
     break;
-   case 'no-response-after-failure':if(e.failed===null||t.year-e.failed<C.abandon||e.response||e.phase==='trading')fail(t,'abandoned before 50 years after a failure, or while trading');break;
+   case 'no-response-after-failure':{
+    if(e.failed===null||t.year-e.failed<C.abandon||e.response||e.phase==='trading')fail(t,'abandoned before 50 years after a failure, or while trading');
+    // from the sources, not only the episode's own bookkeeping: no response was recorded since the failure, and trade did not come back
+    const ds=ends(e),later=state.history.filter(r=>r.year>e.responseYear&&r.year<=t.year);
+    for(const r of later){const j=routeOf(AGREEMENT,r.title),m=STORAGE.exec(r.title);
+     if(j>=0&&(e.routes.has(j)||[routes[j].from,routes[j].to].some(i=>ds.includes(i)))||m&&ds.includes(PLACES.indexOf(m[1])))fail(t,`a response was recorded since the failure: ${r.id}`);}
+    if(e.phase==='closed'&&![...e.routes].some(j=>isBlocked(j,t.year)))fail(t,'no route concerned is blocked: it reopened');
+    if(e.phase==='open'&&[...e.routes].every(j=>tradedIn(j,e.since,t.year)))fail(t,'every route concerned traded again');
+    break;}
    default:{
     if(t.kind!=='response-started'&&t.kind!=='response-changed')return fail(t,'unknown transition'),problems;
     const kind=t.kind==='response-changed'?t.reason.replace(/^to-/,''):t.reason,r=cited[0];let route=null;

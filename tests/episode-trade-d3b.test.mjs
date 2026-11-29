@@ -92,3 +92,29 @@ test('trade episodes: after a failure, 50 years without another response while t
  // trading again (the phase) is not abandoned either
  assert.equal(definition.advance(yearOf(failed.year+TRADE_RECHECK.abandon),{...active,state:{...active.state,phase:'trading',since:failed.year+TRADE_RECHECK.abandon-5}}),null);
 });
+
+test('trade re-check: it accepts a true abandonment and rejects a false one', async () => {
+ // the history of seed 20 to the year of trade-606's failure, carried on 50 years with nothing recorded: the routes
+ // concerned stay blocked and nothing trades (the captures of those years say so)
+ const {s:full}=await once(20,700);
+ const failed=full.episodes.transitions.find(t=>t.episodeId==='trade-606'&&t.kind==='response-failed'),F=failed.year,A=F+TRADE_RECHECK.abandon;
+ const {s,captures}=await to(20,F);
+ const routes=new Set(failed.state.routes),last=captures.at(-1);
+ const quiet=Array.from({length:A-F},(_,k)=>({...last,year:F+1+k,traded:last.traded.map(()=>0),routes:last.routes.map((r,j)=>routes.has(j)?{...r,blocked:true}:r)}));
+ const caps=[...captures.map(c=>c.year>F-1&&c.year<=F?{...c,routes:c.routes.map((r,j)=>routes.has(j)?{...r,blocked:true}:r)}:c),...quiet];
+ const abandon=year=>({id:`${s.episodes.transitions.length}`,episodeId:'trade-606',episodeKind:'trade',year,kind:'abandoned',reason:'no-response-after-failure',
+  evidence:[{type:'ledger',key:'episode.trade.failed',year:F}],state:failed.state});
+ const withEnd=(year,extra=[])=>{const t=structuredClone(s);t.history.push(...extra);t.episodes.transitions.push(abandon(year));return t;};
+ const own=ps=>ps.filter(p=>p.includes('no-response-after-failure'));
+ const failedPhase=failed.state.phase;
+ assert.ok(['closed','open'].includes(failedPhase),failedPhase);
+ assert.deepEqual(own(recheckTradeEpisodes(withEnd(A),caps,links)),[]);
+ assert.ok(own(recheckTradeEpisodes(withEnd(A-1),caps,links)).some(p=>p.includes('before 50 years')));
+ // a new agreement on a route concerned since the failure: the abandonment is false
+ const j=[...routes][0],P=['川辺','丘陵','入り江'];
+ const agreement={id:`${F+10}-x`,year:F+10,tag:'交易',title:`${P[links[j].from]}と${P[links[j].to]}が交易路を共同で維持する`,body:'',causes:[],important:true};
+ assert.ok(own(recheckTradeEpisodes(withEnd(A,[agreement]),caps,links)).some(p=>p.includes('a response was recorded')));
+ // the routes reopened and traded again: the abandonment is false
+ const open=caps.map(c=>c.year<=F?c:{...c,traded:c.traded.map((v,k)=>routes.has(k)?1:v),routes:c.routes.map(r=>({...r,blocked:false}))});
+ assert.ok(own(recheckTradeEpisodes(withEnd(A),open,links)).length>0);
+});
