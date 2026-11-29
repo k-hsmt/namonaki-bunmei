@@ -76,14 +76,16 @@ export function checkObservation(state,year,phases,links,captures=null){
   const m=byRecord.get(x.id)??byRecord.set(x.id,new Map()).get(x.id);if(!m.has(e.kind))m.set(e.kind,{id:e.id,year:t.year});}
  for(const [id,m] of byRecord)if(m.size>1)add({kind:'common-response',year:Math.max(...[...m.values()].map(v=>v.year)),episodes:[...m.values()].map(v=>v.id),records:[id]});
  const supply=captures&&new Map(captures.map(c=>[c.year,c.economy.districts]));
- for(const e of list)if(e.kind==='society')for(const t of e.ts)for(const x of t.evidence){
-  const r=x.type==='record'&&records.get(x.id);if(!r||r.year!==t.year||r.tag!=='地域')continue;const m=SPLIT.exec(r.title);if(!m)continue;
+ const splitOwner=new Map();
+ for(const e of list)if(e.kind==='society')for(const t of e.ts)for(const x of t.evidence){const r=x.type==='record'&&records.get(x.id);if(r&&r.tag==='地域'&&SPLIT.test(r.title)&&!splitOwner.has(r.id))splitOwner.set(r.id,{e,year:t.year});}
+ for(const [rid,{e,year:citedIn}] of splitOwner){
+  const r=records.get(rid),m=SPLIT.exec(r.title);
   let shortage=null;for(const h of records.values())if(h.year<=r.year&&h.title===`${m[1]}の食糧不足が続く`&&(!shortage||h.year>=shortage.year))shortage=h;
   if(!shortage)continue;
   // in force: the captured shortage years of the district run back to the year the record was written (3 years in)
   if(supply){const d=supply.get(r.year)?.[PLACES.indexOf(m[1])];if(!d||d.shortageYears!==r.year-shortage.year+3)bad(`${r.id}: the shortage ${shortage.id} is not in force in ${r.year} (shortage years ${d?.shortageYears})`);}
   const food=list.find(f=>f.kind==='food'&&f.ts.some(ft=>ft.year<=r.year&&ft.evidence.some(y=>y.id===shortage.id)));
-  add({kind:'contemporaneous',year:r.year,episodes:food?[e.id,food.id]:[e.id],records:[r.id,shortage.id]});
+  add({kind:'contemporaneous',year:citedIn,episodes:food?[e.id,food.id]:[e.id],records:[r.id,shortage.id]});
  }
  const objectSeq=new Map();for(const r of records.values())if(OBJ[r.kind]&&r.buildingId){const k=r.kind.split('-')[0]+':'+r.buildingId;(objectSeq.get(k)??objectSeq.set(k,[]).get(k)).push(r);}
  for(const e of list){if(e.end===null)continue;const st=e.ts.at(-1).state;

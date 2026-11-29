@@ -87,7 +87,7 @@ function measures(s,captures){
  const linkKind=l=>l.kind==='later'?'later:'+(/が別の寄り合いを持つ$/.test(byId.get(l.records[0])?.title??'')?'rejoin':'restore'):l.kind==='contemporaneous'?'contemporaneous:'+(l.episodes.length>1?'with-food-episode':'shortage-only'):l.kind;
  const linkKinds={};for(const l of links)linkKinds[linkKind(l)]=(linkKinds[linkKind(l)]??0)+1;
  // contemporaneous: splits cited by society episodes, linked or held (no shortage record of the district up to then)
- const splits=new Set();for(const e of episodesAt(s,HORIZON).filter(e=>e.kind==='society'))for(const t of e.transitions)for(const x of t.evidence){const r=byId.get(x.id);if(r&&r.year===t.year&&/が別の寄り合いを持つ$/.test(r.title))splits.add(r.id);}
+ const splits=new Set();for(const e of episodesAt(s,HORIZON).filter(e=>e.kind==='society'))for(const t of e.transitions)for(const x of t.evidence){const r=byId.get(x.id);if(r&&r.tag==='地域'&&/が別の寄り合いを持つ$/.test(r.title))splits.add(r.id);}
  const linkedSplits=new Set(links.filter(l=>l.kind==='contemporaneous').map(l=>l.records[0]));
  // later restorations three ways: this definition (the next record of the ruined object restores it); D3c (the first
  // restoring record of the object after the end); stage 1 (every restoring record after an end that left it in ruin)

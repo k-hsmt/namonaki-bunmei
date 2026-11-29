@@ -30,7 +30,8 @@
  *  - common-response: the same record cited as a response by episodes of different systems (a granary taking root);
  *  - contemporaneous: a society split and the shortage record of the same district in force in the year of the split
  *    (the latest shortage record of that district up to that year: the split needs 8 years with supply under 0.85,
- *    during which the shortage is never cleared). A situation at the same time, not a cause. With no shortage
+ *    during which the shortage is never cleared; shown from the year the society episode cites the split, which is a
+ *    year later when the split waited in its queue). A situation at the same time, not a cause. With no shortage
  *    record of the district up to that year, no link (nothing is inferred);
  *  - later: an ended episode and a later record of what it left: the next record of an object left in ruin, when it
  *    restores it (reused, or a housing block repaired); the rejoining of a split the society episode cited but did not
@@ -113,12 +114,15 @@ export function linksAt(s:Readonly<CivilizationState>,year:number):readonly Epis
   const m=responders.get(id)??responders.set(id,new Map()).get(id)!;if(!m.has(e.kind))m.set(e.kind,{episode:e.id,year:t.year});}
  for(const [id,m] of responders)if(m.size>=2){const v=[...m.values()];out.push({kind:'common-response',year:Math.max(...v.map(x=>x.year)),episodes:v.map(x=>x.episode),records:[id]});}
  // contemporaneous: a split and the shortage record of its district in force that year
- for(const e of episodes)if(e.kind==='society')for(const t of e.transitions)for(const id of cited(t)){
-  const r=byId.get(id);if(!r||r.year!==t.year||r.tag!=='地域')continue;
-  const m=SPLIT.exec(r.title);if(!m)continue;
+ // every split a society episode cites (in its year, or a later year when it waited in the queue), once
+ // (shown from the year the episode cites it)
+ const splits=new Map<string,{episode:string;year:number}>();
+ for(const e of episodes)if(e.kind==='society')for(const t of e.transitions)for(const id of cited(t)){const r=byId.get(id);if(r&&r.tag==='地域'&&SPLIT.test(r.title)&&!splits.has(id))splits.set(id,{episode:e.id,year:t.year});}
+ for(const [id,cite] of splits){
+  const r=byId.get(id)!,m=SPLIT.exec(r.title)!,e={id:cite.episode};
   const shortage=history.filter(x=>x.year<=r.year&&x.title===`${m[1]}の食糧不足が続く`).at(-1);if(!shortage)continue;
   const food=episodes.find(f=>f.kind==='food'&&f.transitions.some(ft=>ft.year<=r.year&&cited(ft).includes(shortage.id)));
-  out.push({kind:'contemporaneous',year:r.year,episodes:food?[e.id,food.id]:[e.id],records:[r.id,shortage.id]});
+  out.push({kind:'contemporaneous',year:cite.year,episodes:food?[e.id,food.id]:[e.id],records:[r.id,shortage.id]});
  }
  // later: what an ended episode left, restored or rejoined afterwards
  const objectRecords=new Map<string,RecordEntry[]>();
