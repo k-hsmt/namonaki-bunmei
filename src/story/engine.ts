@@ -434,16 +434,20 @@ export function step(s:CivilizationState,land?:ReviewLandProgression){migrateCiv
  const policy=land?.eventPolicyInternal;if(policy!==undefined)checkEventPolicyInternal(policy);
  const facts=policy?.facts(s),probability=policy?policy.drawProbability(s):(s.year<30?.12:.19);
  if(policy&&!(probability>=0&&probability<=1))throw Error('event policy: draw probability out of range');
- const receipt=policy?.observeDraw?{year:s.year,probability,inputs:{food:s.food,cohesion:s.cohesion,drought:s.drought,epidemic:s.epidemic},facts:facts!,drawn:false,candidates:0,selected:null as string|null,weights:undefined as readonly CandidateWeight[]|undefined,weightMs:undefined as number|undefined}:undefined;
+ const receipt=policy?.observeDraw?{year:s.year,probability,inputs:{food:s.food,cohesion:s.cohesion,drought:s.drought,epidemic:s.epidemic},facts:facts!,drawn:false,candidates:0,selected:null as string|null,weights:undefined as readonly CandidateWeight[]|undefined,weightMs:undefined as number|undefined,selectedWithout:undefined as string|null|undefined}:undefined;
  if(rng.next()<probability){
   const candidates=policy?rules.filter(rule=>policy.eligible(rule.kind,facts!)):rules;
   const eligible=candidates.map(rule=>({rule,weight:(turningPoints.includes(rule)&&s.lastKind[rule.kind]!==undefined?0:rule.weight(s))*(s.year-(s.lastKind[rule.kind]??-100)>55?1:0.015)})).filter(x=>x.weight>0);
   // Issue #40 D3e stage 3A: a review-only weight policy scales the weights of the eligible pool (never lifts a 0);
   // the draw below stays one rng.next(). Production passes no policy.
+  const unweighted=eligible.map(x=>x.weight);
   const weighted=policy?.weights?.factors(s,eligible.map(x=>({kind:x.rule.kind,weight:x.weight})),kind=>policy.eligible(kind,facts!));
   if(weighted){if(weighted.factors.length!==eligible.length)throw Error('event policy: weight factors');weighted.factors.forEach((f,i)=>{if(!(f>0&&Number.isFinite(f)))throw Error('event policy: invalid weight factor');eligible[i]!.weight*=f;});}
-  const sum=eligible.reduce((a,x)=>a+x.weight,0);let draw=rng.next()*sum;const selected=eligible.find(x=>(draw-=x.weight)<=0)?.rule??eligible[eligible.length-1]?.rule;
-  if(receipt){receipt.drawn=true;receipt.candidates=eligible.length;receipt.selected=selected?.kind??null;if(weighted){receipt.weights=weighted.report;receipt.weightMs=weighted.ms;}}
+  const pick=(weights:readonly number[],value:number)=>{const sum=weights.reduce((a,w)=>a+w,0);let draw=value*sum;const i=weights.findIndex(w=>(draw-=w)<=0);return eligible[i<0?eligible.length-1:i]?.rule;};
+  const value=rng.next(),selected=pick(eligible.map(x=>x.weight),value);
+  if(receipt){receipt.drawn=true;receipt.candidates=eligible.length;receipt.selected=selected?.kind??null;
+   // the same draw on the same pool, in the same order, without the weights (audit only: no draw, no write)
+   if(weighted){receipt.weights=weighted.report;receipt.weightMs=weighted.ms;receipt.selectedWithout=pick(unweighted,value)?.kind??null;}}
   if(selected){
    const beforePopulation=s.population;const beforeFood=s.food;
    const [title,body,causes]=selected.apply(s,rng);
@@ -460,10 +464,17 @@ export function step(s:CivilizationState,land?:ReviewLandProgression){migrateCiv
  if(policy?.decisions){
   // Issue #40 D2b: a branch only for a confirmed issue (no yearly lottery); the people's own choice is drawn once, now.
   const proposal=proposeReviewDecision(s);
-  if(proposal){const t=decisionTemplates[proposal.templateIndex]!,e=DECISION_CATALOG[proposal.templateIndex]!,weights=autonomousWeights(s,proposal.templateIndex);
+  if(proposal){const t=decisionTemplates[proposal.templateIndex]!,e=DECISION_CATALOG[proposal.templateIndex]!,base=autonomousWeights(s,proposal.templateIndex);
+   // Issue #40 D3e stage 3B: a review-only choice weight policy scales the weights of the actions; the choice is still
+   // one rng.next(), drawn now. Production passes no policy.
+   const weighted=policy.choiceWeights?.factors(s,e.templateId,e.actionIds,base);
+   if(weighted&&(weighted.factors.length!==base.length||weighted.factors.some(f=>!(f>0&&Number.isFinite(f)))))throw Error('event policy: invalid choice weight factor');
+   const weights=weighted?base.map((w,i)=>w*weighted.factors[i]!):base,value=rng.next(),autonomousIndex=weightedIndex(value,weights);
+   if(weighted&&policy.observeChoice)policy.observeChoice(Object.freeze({year:s.year,templateId:e.templateId,actionIds:Object.freeze([...e.actionIds]),base:Object.freeze([...base]),factors:Object.freeze([...weighted.factors]),
+    weights:Object.freeze([...weights]),draw:value,autonomousIndex,indexWithout:weightedIndex(value,base),report:Object.freeze(weighted.report),ms:weighted.ms}));
    s.lastDecisionId=proposal.templateIndex;
    s.pending={id:`choice-${s.year}`,year:s.year,question:t.question,context:`世界暦${s.year}年。${s.name}は${s.homeland}で暮らしている。どの道も、未来を約束するものではない。`,options:t.options,
-    review:{ruleId:DECISION_POLICY_D2B_ID,templateId:e.templateId,actionIds:[...e.actionIds],sources:[...proposal.facts.sources],evidence:[...proposal.facts.evidence],weights,autonomousIndex:weightedIndex(rng.next(),weights)}};}
+    review:{ruleId:DECISION_POLICY_D2B_ID,templateId:e.templateId,actionIds:[...e.actionIds],sources:[...proposal.facts.sources],evidence:[...proposal.facts.evidence],weights,autonomousIndex}};}
  }else{
  const last=s.decisions.length?s.decisions[s.decisions.length-1]!.year:0;
  if(s.year>=60&&s.year-last>=85&&rng.next()<.012)generateDecision(s,rng);

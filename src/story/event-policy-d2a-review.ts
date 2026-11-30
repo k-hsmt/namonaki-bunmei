@@ -15,7 +15,7 @@
  * draw to select when there is at least one candidate.
  */
 import {checkEpisodeSet,type EpisodeDefinitionSet} from './episode-d2c-review.js';
-import {EXPERIENCE_WEIGHTS_POLICY_D3E_A,type EventWeightPolicy,type CandidateWeight} from './experience-weights-d3e-review.js';
+import {EXPERIENCE_WEIGHTS_POLICY_D3E_A,EXPERIENCE_WEIGHTS_POLICY_D3E_B,type EventWeightPolicy,type ChoiceWeightPolicy,type CandidateWeight} from './experience-weights-d3e-review.js';
 import {siteAt,type SettlementHistory} from './settlement-history.js';
 import type {CivilizationState} from './engine.js';
 
@@ -126,6 +126,16 @@ export interface EventDrawReceipt {
  readonly facts:ConfirmedEventFacts;readonly drawn:boolean;readonly candidates:number;readonly selected:string|null;
  /** Issue #40 D3e stage 3A: with a weight policy, the mapped candidates with an experience in force, and the time. */
  readonly weights?:readonly CandidateWeight[]|undefined;readonly weightMs?:number|undefined;
+ /** With a weight policy: the candidate the same draw selects from the same pool, in the same order, without weights. */
+ readonly selectedWithout?:string|null|undefined;
+}
+/** Issue #40 D3e stage 3B: one presented branch, as the people's choice saw it (review-only audit; never persisted). */
+export interface ChoiceDrawReceipt {
+ readonly year:number;readonly templateId:string;readonly actionIds:readonly string[];
+ /** The existing weights (institutions), the factors, the weights used, the one draw, and the index with and without. */
+ readonly base:readonly number[];readonly factors:readonly number[];readonly weights:readonly number[];readonly draw:number;
+ readonly autonomousIndex:number;readonly indexWithout:number;
+ readonly report:readonly CandidateWeight[];readonly ms:number;
 }
 export interface EventPolicyInternal {
  readonly ruleId:typeof EVENT_POLICY_D2A_ID;readonly setting:EventPolicySetting;
@@ -140,16 +150,23 @@ export interface EventPolicyInternal {
  readonly episodes?:EpisodeDefinitionSet;
  /** Issue #40 D3e stage 3A: experience weights on the eligible candidates (story/experience-weights-d3e-review). */
  readonly weights?:EventWeightPolicy;
+ /** Issue #40 D3e stage 3B: experience weights on the people's own choice of a branch. */
+ readonly choiceWeights?:ChoiceWeightPolicy;
+ /** Review-only audit tap: one frozen receipt per branch presented (with choice weights only). */
+ readonly observeChoice?:(receipt:ChoiceDrawReceipt)=>void;
 }
 const policies=new WeakSet<object>();
-export function createEventPolicyD2a(setting:EventPolicySetting,options:{readonly observeDraw?:(receipt:EventDrawReceipt)=>void;readonly decisions?:boolean;readonly episodes?:EpisodeDefinitionSet;readonly weights?:EventWeightPolicy}={}):EventPolicyInternal {
+export function createEventPolicyD2a(setting:EventPolicySetting,options:{readonly observeDraw?:(receipt:EventDrawReceipt)=>void;readonly decisions?:boolean;readonly episodes?:EpisodeDefinitionSet;readonly weights?:EventWeightPolicy;readonly choiceWeights?:ChoiceWeightPolicy;readonly observeChoice?:(receipt:ChoiceDrawReceipt)=>void}={}):EventPolicyInternal {
+ if(options.choiceWeights!==undefined&&options.choiceWeights!==EXPERIENCE_WEIGHTS_POLICY_D3E_B)throw Error('event policy: unknown choice weight policy');
+ if(options.choiceWeights!==undefined&&(options.episodes===undefined||!options.decisions))throw Error('event policy: choice weights need the episodes and the decisions');
+ if(options.observeChoice!==undefined&&(typeof options.observeChoice!=='function'||options.choiceWeights===undefined))throw Error('event policy: invalid choice observer');
  if(options.weights!==undefined&&options.weights!==EXPERIENCE_WEIGHTS_POLICY_D3E_A)throw Error('event policy: unknown weight policy');
  if(options.weights!==undefined&&options.episodes===undefined)throw Error('event policy: weights need the episodes');
  if(options.episodes!==undefined)checkEpisodeSet(options.episodes);
  if(options.decisions!==undefined&&typeof options.decisions!=='boolean')throw Error('event policy: invalid decisions option');
  if(!EVENT_POLICY_SETTINGS.includes(setting))throw Error('event policy: unknown setting');
  if(options.observeDraw!==undefined&&typeof options.observeDraw!=='function')throw Error('event policy: invalid draw observer');
- const policy=Object.freeze({ruleId:EVENT_POLICY_D2A_ID,setting,facts:confirmedEventFacts,...(options.observeDraw?{observeDraw:options.observeDraw}:{}),...(options.decisions?{decisions:true}:{}),...(options.episodes?{episodes:options.episodes}:{}),...(options.weights?{weights:options.weights}:{}),
+ const policy=Object.freeze({ruleId:EVENT_POLICY_D2A_ID,setting,facts:confirmedEventFacts,...(options.observeDraw?{observeDraw:options.observeDraw}:{}),...(options.decisions?{decisions:true}:{}),...(options.episodes?{episodes:options.episodes}:{}),...(options.weights?{weights:options.weights}:{}),...(options.choiceWeights?{choiceWeights:options.choiceWeights}:{}),...(options.observeChoice?{observeChoice:options.observeChoice}:{}),
   eligible:(kind:string,facts:ConfirmedEventFacts)=>{const r=EVENT_REQUIREMENTS[kind];if(r===undefined)throw Error('event policy: no requirement for '+kind);return meetsRequirement(r,facts);},
   drawProbability:DRAW_PROBABILITY[setting]});
  policies.add(policy);return policy;
@@ -157,7 +174,7 @@ export function createEventPolicyD2a(setting:EventPolicySetting,options:{readonl
 /** Only policies made here are accepted (a look-alike object is rejected). Returns its key. */
 export function checkEventPolicyInternal(policy:unknown):string {
  if(!policy||typeof policy!=='object'||!policies.has(policy))throw Error('event policy: use createEventPolicyD2a');
- const p=policy as EventPolicyInternal;return p.ruleId+':'+p.setting+(p.decisions?'+decisions-d2b':'')+(p.episodes?'+episodes:'+p.episodes.id:'')+(p.weights?'+weights:'+p.weights.id:'');
+ const p=policy as EventPolicyInternal;return p.ruleId+':'+p.setting+(p.decisions?'+decisions-d2b':'')+(p.episodes?'+episodes:'+p.episodes.id:'')+(p.weights?'+weights:'+p.weights.id:'')+(p.choiceWeights?'+choice-weights:'+p.choiceWeights.id:'');
 }
 
 // ---- review-only worlds ----

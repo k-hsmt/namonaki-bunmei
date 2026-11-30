@@ -31,9 +31,17 @@ import type {CivilizationState} from './engine.js';
 import {episodesAt} from './episode-d2c-review.js';
 
 export const EXPERIENCE_WEIGHTS_D3E_A=Object.freeze({halfLife:50,horizon:200,plus:.5,minus:.3,min:.5,max:2});
-export type ExperienceType='flood-damage'|'storage-failed';
-export interface Experience {readonly type:ExperienceType;readonly root:string;readonly year:number;readonly transition:string}
-export interface ExperienceMapping {readonly type:ExperienceType;readonly sign:1|-1;readonly legacy:string}
+export type ExperienceType='flood-damage'|'storage-failed'|'choice-failed'|'food-shortage';
+export interface Experience {
+ readonly type:ExperienceType;readonly root:string;readonly year:number;readonly transition:string;
+ /** choice-failed: the action chosen (its stable key). */
+ readonly actionId?:string;
+}
+/**
+ * A candidate's experience: its type, its sign, the institution that voids a + (none: never void), and for an action
+ * the actionId the experience must carry (only the same action's own experience weighs it).
+ */
+export interface ExperienceMapping {readonly type:ExperienceType;readonly sign:1|-1;readonly legacy?:string;readonly actionId?:string}
 /** Candidate → the experience that weighs it (A). */
 export const EXPERIENCE_MAP_D3E_A:Readonly<Record<string,ExperienceMapping>>=Object.freeze({
  dike:Object.freeze({type:'flood-damage',sign:1,legacy:'waterworks'}),
@@ -71,8 +79,9 @@ export function weightCandidates(experiences:readonly Experience[],year:number,l
  const C=EXPERIENCE_WEIGHTS_D3E_A,factorOf=new Map<string,{factor:number;n:number;sum:number;void:boolean}>();
  for(const [kind,m] of Object.entries(map)){
   let f=1,n=0,sum=0,voided=false;
-  for(const e of experiences){if(e.type!==m.type)continue;const st=strength(year-e.year);if(!st)continue;n++;sum+=st;
-   if(m.sign>0){if(legacies.has(m.legacy)){voided=true;continue;}f*=1+C.plus*st;}else f*=1-C.minus*st;}
+  for(const e of experiences){if(e.type!==m.type||(m.actionId!==undefined&&e.actionId!==m.actionId))continue;
+   const st=strength(year-e.year);if(!st)continue;n++;sum+=st;
+   if(m.sign>0){if(m.legacy!==undefined&&legacies.has(m.legacy)){voided=true;continue;}f*=1+C.plus*st;}else f*=1-C.minus*st;}
   if(n)factorOf.set(kind,{factor:Math.min(C.max,Math.max(C.min,f)),n,sum,void:voided});
  }
  const factors=pool.map(p=>factorOf.get(p.kind)?.factor??1);
@@ -100,5 +109,70 @@ export const EXPERIENCE_WEIGHTS_POLICY_D3E_A:EventWeightPolicy=Object.freeze({id
   if(through>=s.year)throw Error('experience weights: this year is already committed');
   const legacies=new Set(Object.keys((s as {memory?:{legacies?:object}}).memory?.legacies??{}));
   const r=weightCandidates(experiencesThrough(s,through),s.year,legacies,pool,eligible);
+  return {...r,ms:(globalThis.performance?.now()??0)-t};
+ }});
+
+/*
+ * Issue #40 D3e stage 3B: experience weights on the people's own choice of a branch (review-only; D3e design §14–§15).
+ *
+ * The branch is presented and the people's choice drawn once (one rng.next()), as before; only the weights of its
+ * actions change: the existing weight (the strength of the institution the action continues, 1..3) times the factor of
+ * the same calculation as A (same constants, bounds 0.5..2.0 after the product; no floor on the probability: P1).
+ * Read from the episode transitions confirmed through the year before; nothing is stored. Who chose (the people or the
+ * observer) never changes an experience: the same action leads to the same world.
+ *  - choice-failed (− the same action of scarce-stores): a food episode took the scarce-stores choice as its response
+ *    (decision:<actionId>, the choice record cited) and that response failed (it ran 15 years and a district concerned
+ *    was 15 years in shortage). The shortage went on while the action was the response; the action is not claimed to
+ *    have caused it. The root is the choice record. A trial, a change of response, a resolution or an abandonment makes
+ *    no experience; no success is defined (no record ties an improvement to a response).
+ *  - food-shortage (+ surplus/add-stores, 将来の不足に備える): a food episode started citing a confirmed shortage record.
+ *    The root is that shortage record (each district's record its own fact). A situation lived through, not the
+ *    action's success. Void while the granary institution stands (the action continues it).
+ */
+/** Branch action (templateId/actionId) → the experience that weighs it (B). */
+export const CHOICE_MAP_D3E_B:Readonly<Record<string,ExperienceMapping>>=Object.freeze({
+ 'scarce-stores/share-stores':Object.freeze({type:'choice-failed',sign:-1,actionId:'share-stores'}),
+ 'scarce-stores/local-judgement':Object.freeze({type:'choice-failed',sign:-1,actionId:'local-judgement'}),
+ 'scarce-stores/seek-new-land':Object.freeze({type:'choice-failed',sign:-1,actionId:'seek-new-land'}),
+ 'surplus/add-stores':Object.freeze({type:'food-shortage',sign:1,legacy:'granary'}),
+});
+const SHORTAGE=/の食糧不足が続く$/;
+
+/** The choice experiences confirmed through `through`, each root once (its first year). */
+export function choiceExperiencesThrough(s:Readonly<CivilizationState>,through:number):readonly Experience[] {
+ if(!s.episodes||through<0)return [];
+ const byId=new Map(s.history.map(r=>[r.id,r])),out=new Map<string,Experience>();
+ const add=(e:Experience)=>{const k=e.type+':'+e.root;if(!out.has(k))out.set(k,e);};
+ for(const e of episodesAt(s,Math.min(through,s.episodes.committedThrough))){if(e.kind!=='food')continue;
+  for(const t of e.transitions){
+   const cited=t.evidence.filter(x=>x.type==='record').map(x=>byId.get(x.id)).filter(r=>!!r);
+   if(t.kind==='started')for(const r of cited)if(SHORTAGE.test(r!.title))add({type:'food-shortage',root:r!.id,year:t.year,transition:t.id});
+   if(t.kind==='response-failed'){
+    const kind=(t.state as {response?:{kind?:string;record?:string}|null}).response?.kind??'';
+    if(!kind.startsWith('decision:'))continue;
+    const choice=byId.get((t.state as {response:{record:string}}).response.record);
+    const decision=choice&&s.decisions.find(d=>d.year===choice.year&&d.templateId==='scarce-stores');
+    // the choice record, the response and the failure must agree (a confirmed tie, never a guess)
+    if(!choice||choice.tag!=='選択'||!t.evidence.some(x=>x.type==='record'&&x.id===choice.id)||!decision||'decision:'+decision.actionId!==kind)throw Error('choice experience: '+t.id+' does not tie to its choice');
+    add({type:'choice-failed',root:choice.id,year:t.year,transition:t.id,actionId:decision.actionId!});
+   }
+  }
+ }
+ return Object.freeze([...out.values()].sort((a,b)=>a.year-b.year||a.root.localeCompare(b.root)));
+}
+
+/** The B weights as an event-policy option: the factor of each action of the branch presented (review-only). */
+export interface ChoiceWeightPolicy {
+ readonly id:'experience-weights-d3e-b';
+ readonly factors:(s:Readonly<CivilizationState>,templateId:string,actionIds:readonly string[],base:readonly number[])=>{factors:number[];report:CandidateWeight[];ms:number};
+}
+export const EXPERIENCE_WEIGHTS_POLICY_D3E_B:ChoiceWeightPolicy=Object.freeze({id:'experience-weights-d3e-b' as const,
+ factors:(s:Readonly<CivilizationState>,templateId:string,actionIds:readonly string[],base:readonly number[])=>{
+  const t=globalThis.performance?.now()??0;
+  const through=s.episodes?s.episodes.committedThrough:-1;
+  if(through>=s.year)throw Error('choice weights: this year is already committed');
+  const map=Object.fromEntries(Object.entries(CHOICE_MAP_D3E_B).filter(([k])=>k.startsWith(templateId+'/')));
+  const legacies=new Set(Object.keys((s as {memory?:{legacies?:object}}).memory?.legacies??{}));
+  const r=weightCandidates(choiceExperiencesThrough(s,through),s.year,legacies,actionIds.map((a,i)=>({kind:templateId+'/'+a,weight:base[i]!})),()=>true,map);
   return {...r,ms:(globalThis.performance?.now()??0)-t};
  }});

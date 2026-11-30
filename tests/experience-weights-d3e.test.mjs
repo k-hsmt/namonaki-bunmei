@@ -80,6 +80,12 @@ test('weights: the world is the one without weights until the first weight appli
  assert.equal(before(s),before(none));
  // and the selection still takes one draw: a year without an applied weight follows the same course as before it
  assert.notEqual(JSON.stringify(s.history),JSON.stringify(none.history));
+ // the audit's draw without the weights (same pool, order and draw): the same when no weight applied; the world is the
+ // one without the weights until the first draw whose selection the weights changed
+ const weighted=draws.filter(r=>r.weights?.length);
+ for(const r of weighted)if(!r.weights.some(c=>c.status==='applied'))assert.equal(r.selectedWithout,r.selected);
+ const changed=weighted.find(r=>r.selectedWithout!==r.selected)?.year;assert.ok(changed>=first);
+ const upTo=x=>JSON.stringify(x.history.filter(r=>r.year<changed));assert.equal(upTo(s),upTo(none));
 });
 
 test('weights: a save restores the same world and the same weights (nothing of them is stored)', async () => {
