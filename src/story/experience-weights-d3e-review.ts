@@ -13,10 +13,11 @@
  * (only what the record of the event itself grounds):
  *  - flood-damage (+ dike): a recovery episode started on damage from a flood. The root is the flood record. The dike's
  *    own record names 洪水の経験 as its cause.
- *  - storage-failed (− first_granary): a food or trade response failed while the response was a granary practice taking
- *    root (communal storage / local storage). The root is the practice record. first_granary is the communal granary,
- *    a turning point that happens once; the failure lowers it and leaves every other candidate as it was (room for
- *    another course).
+ *  - storage-failed (no candidate): a food or trade response failed while the response was a granary practice taking
+ *    root (communal storage / local storage). The root is the practice record. It was mapped to − first_granary, but
+ *    the practice record is the first_granary event itself, so the failure always comes after the once-only turning
+ *    point and the weight never applied (D3e §12.5; removed by the Human review §13). The experience is still derived
+ *    and reported; a retry or re-establishment after an institution failed is left to D4a/D4c.
  * Held (no ground in the records): irrigation after a food failure (nothing ties the shortage to water or the fields);
  * ferry after a route closure (a crossing becoming routine is not the closed route restored). Society: no candidate
  * whose text is checked against the Society. A resolution is never taken as the success of a response.
@@ -24,7 +25,7 @@
  * Strength of an experience in year y: 0.5^((y − year)/50), and 0 from 200 years on. Per candidate, the product of
  * 1 + 0.5 × strength (each + experience) and 1 − 0.3 × strength (each − experience), bounded to [0.5, 2.0] after the
  * product (opposite experiences of one candidate multiply before the bound). A + experience is void while the
- * institution the candidate establishes already stands (memory.legacies: dike → waterworks, first_granary → granary).
+ * institution the candidate establishes already stands (memory.legacies: dike → waterworks).
  */
 import type {CivilizationState} from './engine.js';
 import {episodesAt} from './episode-d2c-review.js';
@@ -32,11 +33,10 @@ import {episodesAt} from './episode-d2c-review.js';
 export const EXPERIENCE_WEIGHTS_D3E_A=Object.freeze({halfLife:50,horizon:200,plus:.5,minus:.3,min:.5,max:2});
 export type ExperienceType='flood-damage'|'storage-failed';
 export interface Experience {readonly type:ExperienceType;readonly root:string;readonly year:number;readonly transition:string}
-interface Mapping {readonly type:ExperienceType;readonly sign:1|-1;readonly legacy:string}
+export interface ExperienceMapping {readonly type:ExperienceType;readonly sign:1|-1;readonly legacy:string}
 /** Candidate → the experience that weighs it (A). */
-export const EXPERIENCE_MAP_D3E_A:Readonly<Record<string,Mapping>>=Object.freeze({
+export const EXPERIENCE_MAP_D3E_A:Readonly<Record<string,ExperienceMapping>>=Object.freeze({
  dike:Object.freeze({type:'flood-damage',sign:1,legacy:'waterworks'}),
- first_granary:Object.freeze({type:'storage-failed',sign:-1,legacy:'granary'}),
 });
 const GRANARY=/^(川辺|丘陵|入り江)で共同備蓄が根づく$/;
 
@@ -62,12 +62,14 @@ export interface CandidateWeight {
 }
 /**
  * The factor of each candidate of the pool, and a report of every mapped candidate with an experience in force (pure:
- * the experiences, the year, the standing institutions and the pool decide it).
+ * the experiences, the year, the standing institutions and the pool decide it). `map` is the candidate mapping (A by
+ * default; another mapping only in the tests of the common calculation, e.g. a − experience).
  */
 export function weightCandidates(experiences:readonly Experience[],year:number,legacies:ReadonlySet<string>,
- pool:readonly {kind:string;weight:number}[],eligible:(kind:string)=>boolean):{factors:number[];report:CandidateWeight[]} {
+ pool:readonly {kind:string;weight:number}[],eligible:(kind:string)=>boolean,
+ map:Readonly<Record<string,ExperienceMapping>>=EXPERIENCE_MAP_D3E_A):{factors:number[];report:CandidateWeight[]} {
  const C=EXPERIENCE_WEIGHTS_D3E_A,factorOf=new Map<string,{factor:number;n:number;sum:number;void:boolean}>();
- for(const [kind,m] of Object.entries(EXPERIENCE_MAP_D3E_A)){
+ for(const [kind,m] of Object.entries(map)){
   let f=1,n=0,sum=0,voided=false;
   for(const e of experiences){if(e.type!==m.type)continue;const st=strength(year-e.year);if(!st)continue;n++;sum+=st;
    if(m.sign>0){if(legacies.has(m.legacy)){voided=true;continue;}f*=1+C.plus*st;}else f*=1-C.minus*st;}

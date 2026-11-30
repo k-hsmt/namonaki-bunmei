@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {weightCandidates,strength,experiencesThrough,EXPERIENCE_WEIGHTS_D3E_A} from '../dist/story/experience-weights-d3e-review.js';
+import {weightCandidates,strength,experiencesThrough,EXPERIENCE_WEIGHTS_D3E_A,EXPERIENCE_MAP_D3E_A} from '../dist/story/experience-weights-d3e-review.js';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,prepareReviewSave,restoreReviewSave} from '../dist/story/review-save-d2b.js';
 
 // Issue #40 D3e stage 3A: experience weights on the eligible event candidates (review-only).
 const A='hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-a',NONE='hardship-linked+decisions-d2b+episodes-all-d3e';
 const pool=[{kind:'dike',weight:6},{kind:'harvest',weight:5},{kind:'first_granary',weight:18},{kind:'song',weight:3}];
 const all=()=>true,flood=(year,root='f'+year)=>({type:'flood-damage',root,year,transition:'t'+year}),failed=(year,root='g'+year)=>({type:'storage-failed',root,year,transition:'s'+year});
+// the common calculation with a − experience (A itself maps only dike since the Human review: D3e §13)
+const NEG={...EXPERIENCE_MAP_D3E_A,first_granary:{type:'storage-failed',sign:-1,legacy:'granary'}};
 const share=(p,f)=>{const t=p.reduce((a,x,i)=>a+x.weight*f[i],0);return p.map((x,i)=>x.weight*f[i]/t);};
 
 test('weights in isolation: the same state and candidates, with and without an experience', () => {
@@ -18,8 +20,14 @@ test('weights in isolation: the same state and candidates, with and without an e
  assert.ok(b[0]>a[0]);for(const [i,j] of [[1,2],[1,3],[2,3]])assert.ok(Math.abs(b[i]/b[j]-a[i]/a[j])<1e-12);
  assert.equal(one.report[0].status,'applied');assert.ok(Math.abs(one.report[0].shareWith-b[0])<1e-5&&Math.abs(one.report[0].shareWithout-a[0])<1e-5);
  // a failed granary lowers first_granary and nothing else: the other candidates keep their ratios (another course)
- const low=weightCandidates([failed(990)],1000,new Set(),pool,all);
+ const low=weightCandidates([failed(990)],1000,new Set(),pool,all,NEG);
  assert.ok(low.factors[2]<1&&low.factors[2]>=.5);assert.deepEqual([low.factors[0],low.factors[1],low.factors[3]],[1,1,1]);
+});
+
+test('weights of A: only dike is mapped; a failed granary practice weighs no candidate', () => {
+ assert.deepEqual(Object.keys(EXPERIENCE_MAP_D3E_A),['dike']);
+ const r=weightCandidates([failed(990),flood(950)],1000,new Set(),pool,all);
+ assert.deepEqual(r.factors,[1.25,1,1,1]);assert.deepEqual(r.report.map(c=>c.kind),['dike']);
 });
 
 test('weights: decay, horizon, bounds, the standing institution, and no lift from zero', () => {
@@ -30,14 +38,14 @@ test('weights: decay, horizon, bounds, the standing institution, and no lift fro
  const floods=Array.from({length:6},(_,k)=>flood(999-k));
  assert.equal(weightCandidates(floods,1000,new Set(),pool,all).factors[0],C.max);
  const fails=Array.from({length:6},(_,k)=>failed(999-k));
- assert.equal(weightCandidates(fails,1000,new Set(),pool,all).factors[2],C.min);
+ assert.equal(weightCandidates(fails,1000,new Set(),pool,all,NEG).factors[2],C.min);
  // the institution already stands: the + experience is void
  const held=weightCandidates([flood(950)],1000,new Set(['waterworks']),pool,all);
  assert.equal(held.factors[0],1);assert.equal(held.report[0].status,'legacy-void');
  // not in the pool (weight 0: a turning point already happened), or not eligible: never lifted, only reported
  const without=pool.filter(p=>p.kind!=='first_granary');
- const z=weightCandidates([failed(990)],1000,new Set(),without,all);assert.deepEqual(z.factors,[1,1,1]);assert.equal(z.report[0].status,'zero-base');
- const inel=weightCandidates([failed(990)],1000,new Set(),without,k=>k!=='first_granary');assert.equal(inel.report[0].status,'ineligible');
+ const z=weightCandidates([failed(990)],1000,new Set(),without,all,NEG);assert.deepEqual(z.factors,[1,1,1]);assert.equal(z.report[0].status,'zero-base');
+ const inel=weightCandidates([failed(990)],1000,new Set(),without,k=>k!=='first_granary',NEG);assert.equal(inel.report[0].status,'ineligible');
  // past the horizon: no experience in force, nothing reported
  assert.deepEqual(weightCandidates([flood(700)],1000,new Set(),pool,all).report,[]);
 });

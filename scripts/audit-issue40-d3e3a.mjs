@@ -135,7 +135,7 @@ for(const c of cases){
   if(c.rank===0)try{row.saves=await saves(c);}catch(e){check(false,`${c.id} save: ${e.message}`);row.saves=[{status:'failed',error:String(e.message)}];}
   row.status='ok';
  }catch(e){check(false,`${c.id}: ${e.message}`);row.status='failed';row.error=String(e.message);}
- worlds.push(row);console.log(c.id,'seed',c.seed,ms(t)+'ms','first applied',row.firstApplied,'dike applied',row.weights?.perCandidate.dike.applied,'of',row.weights?.perCandidate.dike.opportunities,'granary',JSON.stringify(row.weights?.perCandidate.first_granary.status??{}));
+ worlds.push(row);console.log(c.id,'seed',c.seed,ms(t)+'ms','first applied',row.firstApplied,'dike applied',row.weights?.perCandidate.dike.applied,'of',row.weights?.perCandidate.dike.opportunities,'experiences',row.weights?.experiences);
 }
 
 const ok=worlds.filter(w=>w.status==='ok'),pick=f=>distribution(ok.map(f).filter(x=>x!==null&&x!==undefined));
