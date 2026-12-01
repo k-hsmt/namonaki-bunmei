@@ -133,7 +133,7 @@ function finishYear(s:CivilizationState,land?:ReviewLandProgression):void {
  const coverage=s.economy.districts.map(district=>district.coverage.at(-1)??1);
  s.society??=createSociety();
  const record=(event:import('./society.js').SocialRecord)=>entry(s,'地域',event.title,event.body,event.causes,true,event.relatedIds,event.kind,event.buildingId);
- updateSociety(s.society,ledger.people,coverage,s.cohesion,s.year,sources,record);
+ updateSociety(s.society,ledger.people,coverage,s.cohesion,s.year,sources,record,!!popSetting?.districts);
  ledger.sites??=createSettlementHistory(ledger.people,s.year);
  const local=regions.map((region,i)=>{
   const hazard=yearRecords.find(event=>event.kind==='earthquake'||(event.kind==='fire'&&i===0)||

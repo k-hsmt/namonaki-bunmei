@@ -72,7 +72,9 @@ export const REQUIREMENT_SOURCES:Readonly<Record<Exclude<EventRequirement,'suspe
  'past-record-activity':'chronicle+settlement-ledger',drought:'basic-state (draw receipt only)',
 });
 
-const standing=(site:ReturnType<typeof siteAt>,kind:string)=>!!site?.buildings.some(b=>b.kind===kind&&b.condition!=='ruined');
+// Issue #40 D4b-2 (Human review Q2): a building or a community of a district nobody lives in is not in use: only an
+// inhabited district's standing buildings and community count (an empty district appears only with P4's review model)
+const standing=(site:ReturnType<typeof siteAt>,kind:string)=>!!site?.inhabited&&!!site.buildings.some(b=>b.kind===kind&&b.condition!=='ruined');
 export type LedgerEventFacts=Pick<ConfirmedEventFacts,'ledgerYear'|'inhabitedSites'|'uninhabitedSite'|'townOrLarger'|'marketStanding'|
  'riverMarketStanding'|'granaryStanding'|'councilSites'|'splitCommunity'|'riverInhabited'|'coastInhabited'|'communalWork'|'archivePractice'>;
 /** The settlement-ledger facts as confirmed at the end of `year` (pure; also used to audit a finished history). */
@@ -82,7 +84,7 @@ export function ledgerEventFactsAt(history:SettlementHistory,year:number):Ledger
   townOrLarger:inhabited.some(v=>v!.scale>=2),marketStanding:sites.some(v=>standing(v,'market')),riverMarketStanding:standing(sites[0],'market'),
   granaryStanding:sites.some(v=>standing(v,'granary')),
   councilSites:sites.filter(v=>v?.practices.some(p=>p.kind==='council'&&p.active)).length,
-  splitCommunity:sites.some(v=>v&&v.communityId!=='founding-community'),riverInhabited:!!sites[0]?.inhabited,coastInhabited:!!sites[2]?.inhabited,
+  splitCommunity:sites.some(v=>v&&v.inhabited&&v.communityId!=='founding-community'),riverInhabited:!!sites[0]?.inhabited,coastInhabited:!!sites[2]?.inhabited,
   // communal work or an institution for it: a council or communal-store practice, or a standing meeting hall
   communalWork:sites.some(v=>v&&(v.practices.some(p=>(p.kind==='council'||p.kind==='granary')&&p.active)||standing(v,'hall'))),
   archivePractice:sites.some(v=>v?.practices.some(p=>p.kind==='archive'&&p.active))};

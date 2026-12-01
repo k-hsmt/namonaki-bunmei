@@ -15,8 +15,8 @@
  * P4  a district with 0 < people < 20 moves wholly to its inhabited neighbour with the higher coverage (never the last
  *     inhabited district; nothing when no neighbour is inhabited). An empty district is settled again from an inhabited
  *     neighbour whose coverage (5-year mean) is under 0.95, when the empty district's yield × the year's harvest factor is
- *     at least 1 (never its own coverage of an empty district): n = clamp(floor(people × 0.01), 20, 120), and the source
- *     keeps at least 20. A district already moving this year (any move) is not used; each district at most once.
+ *     at least 1 (never its own coverage of an empty district): n = min(floor(people × 0.01), 120), only when n ≥ 20 and
+ *     the empty district's land takes n (D4b-2 review). Emptying needs a neighbour with room for everybody. A district already moving this year (any move) is not used; each district at most once.
  * Trial values (D4b Human review Q7); final values in D4c.
  */
 export const POPULATION_D4B_ID='population-d4b-review' as const;
@@ -68,6 +68,8 @@ export const POPULATION_SETTINGS_D4B=Object.freeze({
  'p134-control-hills-up':S('p134-control-hills-up',{foodFromSupply:true,districts:true,control:Object.freeze({district:1,from:300,to:900}),lossRounding:'up'}),
  // the river (the only district with practices in these worlds, and the irrigation's district), the same way
  'p134-control-river-up':S('p134-control-river-up',{foodFromSupply:true,districts:true,control:Object.freeze({district:0,from:300,to:900}),lossRounding:'up'}),
+ // the coast (D4b-2 review: the third district)
+ 'p134-control-coast-up':S('p134-control-coast-up',{foodFromSupply:true,districts:true,control:Object.freeze({district:2,from:300,to:900}),lossRounding:'up'}),
  'p1234-nofloor':S('p1234-nofloor',{knowledgeYield:true,foodFromSupply:true,districts:true,indicators:'xkc-nofloor-k'}),
 });
 export type PopulationSettingName=keyof typeof POPULATION_SETTINGS_D4B;
@@ -104,22 +106,28 @@ export function supplyFoodTarget(windows:readonly (readonly number[])[],people:r
 export interface DistrictMove {readonly from:number;readonly to:number;readonly amount:number;readonly kind:'emptied'|'resettled'}
 /**
  * P4: the emptying and resettlement moves of a year (pure). `coverage` is each district's 5-year mean, `settle` each
- * district's yield × this year's harvest factor, `busy` the districts already moving this year.
+ * district's yield × this year's harvest factor, `busy` the districts already moving this year, `room` what each
+ * district can still take this year (its balance after the year's ordinary moves: the same "room to receive" the
+ * ordinary moves read), `land` each district's land (the people it can feed at a factor of 1).
+ * D4b-2 Human review: emptying needs a neighbour with room for everybody; resettlement moves n = min(floor(1% of the
+ * source), 120) people and only when n ≥ 20 (so a source of under 2000 never sends anyone) and the empty land can take
+ * them; no district moves twice in a year and nothing moved this year moves again (no chain).
  */
-export function districtMoves(people:readonly number[],coverage:readonly number[],settle:readonly number[],neighbours:readonly (readonly number[])[],busy:ReadonlySet<number>):DistrictMove[] {
+export function districtMoves(people:readonly number[],coverage:readonly number[],settle:readonly number[],neighbours:readonly (readonly number[])[],busy:ReadonlySet<number>,
+ room:readonly number[],land:readonly number[]):DistrictMove[] {
  const used=new Set(busy),moves:DistrictMove[]=[];
  for(let i=0;i<people.length;i++){
   if(used.has(i)||!(people[i]!>0&&people[i]!<P4.emptyBelow))continue;
-  const to=neighbours[i]!.filter(j=>!used.has(j)&&people[j]!>0).sort((a,b)=>coverage[b]!-coverage[a]!||a-b)[0];
-  if(to===undefined)continue;// no inhabited neighbour to take them (or the last inhabited district): not forced
+  const to=neighbours[i]!.filter(j=>!used.has(j)&&people[j]!>0&&room[j]!>=people[i]!).sort((a,b)=>coverage[b]!-coverage[a]!||a-b)[0];
+  if(to===undefined)continue;// nobody inhabited with room to take them (or the last inhabited district): not forced
   moves.push({from:i,to,amount:people[i]!,kind:'emptied'});used.add(i);used.add(to);
  }
  for(let e=0;e<people.length;e++){
   if(used.has(e)||people[e]!==0||!(settle[e]!>=1))continue;
   const s=neighbours[e]!.filter(j=>!used.has(j)&&people[j]!>0&&coverage[j]!<P4.settleBelow).sort((a,b)=>coverage[a]!-coverage[b]!||a-b)[0];
   if(s===undefined)continue;
-  const n=clamp(Math.floor(people[s]!*P4.settleShare),P4.settleMin,P4.settleMax);
-  if(people[s]!-n<P4.keep)continue;// the source would empty: no move
+  const n=Math.min(Math.floor(people[s]!*P4.settleShare),P4.settleMax);
+  if(n<P4.settleMin||n>land[e]!||people[s]!-n<P4.keep)continue;// too few to move, more than the land takes, or the source would empty
   moves.push({from:s,to:e,amount:n,kind:'resettled'});used.add(s);used.add(e);
  }
  return moves;

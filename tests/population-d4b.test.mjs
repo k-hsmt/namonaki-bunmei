@@ -39,37 +39,48 @@ test('P2 and P3: the knowledge factor of the harvest, and the food target from t
  assert.equal(supplyFoodTarget([[],[1],[1]],[1,1,1],[0,0,0]),null);
 });
 
-test('P4: emptying moves everybody to the better inhabited neighbour, and is refused when none can take them', () => {
+// room: what each district can still take this year; land: the people each district's land feeds at a factor of 1
+const ROOM=[1e6,1e6,1e6],LAND=[55000,17500,38000];
+const M=(people,coverage,settle,busy=new Set(),room=ROOM,land=LAND)=>districtMoves(people,coverage,settle,N,busy,room,land);
+test('P4: emptying moves everybody to the better inhabited neighbour with room, and is refused when none can take them', () => {
  // the hills (1) with 15 people move to the river (their only neighbour)
- assert.deepEqual(districtMoves([500,15,300],[.9,.9,.9],[1,1,1],N,new Set()),[{from:1,to:0,amount:15,kind:'emptied'}]);
+ assert.deepEqual(M([500,15,300],[.9,.9,.9],[1,1,1]),[{from:1,to:0,amount:15,kind:'emptied'}]);
  // the river with 10 people: to the inhabited neighbour with the higher coverage
- assert.deepEqual(districtMoves([10,300,300],[.9,.8,.95],[1,1,1],N,new Set()),[{from:0,to:2,amount:10,kind:'emptied'}]);
+ assert.deepEqual(M([10,300,300],[.9,.8,.95],[1,1,1]),[{from:0,to:2,amount:10,kind:'emptied'}]);
  // the last inhabited district is never emptied; no inhabited neighbour: nothing
- assert.deepEqual(districtMoves([0,15,0],[1,.9,1],[1,1,1],N,new Set()),[]);
- assert.deepEqual(districtMoves([15,0,0],[.9,1,1],[1,1,1],N,new Set()),[]);
+ assert.deepEqual(M([0,15,0],[1,.9,1],[1,1,1]),[]);
+ assert.deepEqual(M([15,0,0],[.9,1,1],[1,1,1]),[]);
  // a district already moving this year (any move) is not used, as source or as the one taking them
- assert.deepEqual(districtMoves([500,15,300],[.9,.9,.9],[1,1,1],N,new Set([1])),[]);
- assert.deepEqual(districtMoves([500,15,300],[.9,.9,.9],[1,1,1],N,new Set([0])),[]);
+ assert.deepEqual(M([500,15,300],[.9,.9,.9],[1,1,1],new Set([1])),[]);
+ assert.deepEqual(M([500,15,300],[.9,.9,.9],[1,1,1],new Set([0])),[]);
  // 20 or more: not emptied
- assert.deepEqual(districtMoves([500,P4.emptyBelow,300],[.9,.9,.9],[1,1,1],N,new Set()),[]);
+ assert.deepEqual(M([500,P4.emptyBelow,300],[.9,.9,.9],[1,1,1]),[]);
+ // room (D4b-2 review): the better neighbour has no room for all of them: the other one with room takes them
+ assert.deepEqual(M([10,300,300],[.9,.8,.95],[1,1,1],new Set(),[0,50,9]),[{from:0,to:1,amount:10,kind:'emptied'}]);
+ // nobody has room for all of them: they stay (not forced, not split)
+ assert.deepEqual(M([10,300,300],[.9,.8,.95],[1,1,1],new Set(),[0,9,9]),[]);
+ assert.deepEqual(M([500,15,300],[.9,.9,.9],[1,1,1],new Set(),[14,0,1e6]),[]);
 });
 
-test('P4: resettlement needs a source under pressure, land that can feed them, and a source that is not emptied', () => {
+test('P4: resettlement needs a source under pressure of 2000 or more, land that can feed them and take them', () => {
  // the coast (2) is empty; the river (0) has coverage under 0.95: 1% of 5000 = 50 move
- assert.deepEqual(districtMoves([5000,800,0],[.9,1,1],[1,1,1.1],N,new Set()),[{from:0,to:2,amount:50,kind:'resettled'}]);
- // between 20 and 120 people
- assert.equal(districtMoves([900,800,0],[.9,1,1],[1,1,1.1],N,new Set())[0].amount,20);
- assert.equal(districtMoves([50000,800,0],[.9,1,1],[1,1,1.1],N,new Set())[0].amount,120);
+ assert.deepEqual(M([5000,800,0],[.9,1,1],[1,1,1.1]),[{from:0,to:2,amount:50,kind:'resettled'}]);
+ // D4b-2 review: at least 20, at most 1% of the source, at most 120: a source under 2000 sends nobody
+ assert.equal(M([2000,800,0],[.9,1,1],[1,1,1.1])[0].amount,20);
+ assert.deepEqual(M([1999,800,0],[.9,1,1],[1,1,1.1]),[]);
+ assert.deepEqual(M([900,800,0],[.9,1,1],[1,1,1.1]),[]);
+ assert.equal(M([50000,800,0],[.9,1,1],[1,1,1.1])[0].amount,120);
  // the source has enough food: no move (an empty district's own coverage 1 is never a reason)
- assert.deepEqual(districtMoves([5000,800,0],[.97,1,1],[1,1,1.1],N,new Set()),[]);
+ assert.deepEqual(M([5000,800,0],[.97,1,1],[1,1,1]),[]);
  // the land of the empty district cannot feed them this year (yield × factor under 1)
- assert.deepEqual(districtMoves([5000,800,0],[.9,1,1],[1,1,.9],N,new Set()),[]);
- // the source would be emptied (it must keep 20): no move
- assert.deepEqual(districtMoves([39,800,0],[.9,1,1],[1,1,1.1],N,new Set()),[]);
+ assert.deepEqual(M([5000,800,0],[.9,1,1],[1,1,.9]),[]);
+ // the empty district's land is smaller than the people who would come: no move
+ assert.deepEqual(M([5000,800,0],[.9,1,1],[1,1,1.1],new Set(),ROOM,[55000,17500,49]),[]);
+ assert.equal(M([5000,800,0],[.9,1,1],[1,1,1.1],new Set(),ROOM,[55000,17500,50])[0].amount,50);
  // a district emptied this year is not settled again the same year, nor used as a source (no chain, no double move)
- const m=districtMoves([5000,15,0],[.9,.9,1],[1,1.1,1.1],N,new Set());
- assert.deepEqual(m,[{from:1,to:0,amount:15,kind:'emptied'}]);// the river took the hills: it does not also settle the coast
- assert.deepEqual(districtMoves([5000,800,0],[.9,1,1],[1,1,1.1],N,new Set([2])),[]);
+ assert.deepEqual(M([5000,15,0],[.9,.9,1],[1,1.1,1.1]),[{from:1,to:0,amount:15,kind:'emptied'}]);// the river took the hills: it does not also settle the coast
+ assert.deepEqual(M([5000,800,0],[.9,1,1],[1,1,1.1],new Set([2])),[]);
+ assert.deepEqual(M([5000,800,0],[.9,1,1],[1,1,1.1],new Set([0])),[]);
 });
 
 test('P4 in the regional economy: the moves keep the total, every one is recorded with its people and districts', () => {

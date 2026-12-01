@@ -26,11 +26,14 @@ export function recheckSocietyEpisodes(state,captures){
  const social=state.history.filter(r=>parse(r));
  // the burden, re-derived per site and year
  const supply=new Map(captures.map(c=>[c.year,c.economy.districts.map(d=>d.coverage??1)])),cohesion=state.observation?.metrics?.values??[];
- const burden=(i,y)=>{const cov=supply.get(y)?.[i],coh=cohesion[y]?.[1];return cov===undefined||coh===undefined?null:cov<C.coverage&&coh<C.cohesion;};
+ const inhabited=(i,y)=>!!siteAt(state.observation.sites,i,y)?.inhabited;
+ // Issue #40 D4b-2 (P4): a district nobody lives in carries no burden (its count starts again); production never empties one
+ const burden=(i,y)=>{const cov=supply.get(y)?.[i],coh=cohesion[y]?.[1];if(cov===undefined||coh===undefined)return null;if(!inhabited(i,y))return false;return cov<C.coverage&&coh<C.cohesion;};
  const strain=SITES.map(()=>[]);for(let y=1;y<=horizon;y++)for(let i=0;i<3;i++){const b=burden(i,y);strain[i][y]=b?(strain[i][y-1]??0)+1:0;}
  for(const r of social){const p=parse(r);if(p.c==='split'&&!(strain[p.site][r.year]>=C.splitStrain))problems.push(`split ${r.id}: derived strain ${strain[p.site][r.year]} under ${C.splitStrain}`);}
+ // nothing of a community is decided in a district nobody lives in (a rejoining, a practice taking root, an inheritance)
+ for(const r of social){const p=parse(r);if(['rejoined','rooted','inherit'].includes(p.c)&&!inhabited(p.site,r.year))problems.push(`${p.c} ${r.id}: in ${SITES[p.site]}, uninhabited in ${r.year}`);}
  const free=(i,from,to)=>{for(let y=from;y<=to;y++)if(burden(i,y)!==false)return false;return true;};
- const inhabited=(i,y)=>!!siteAt(state.observation.sites,i,y)?.inhabited;
 
  const cites=new Map(),episodes=new Map();
  for(const t of state.episodes?.transitions??[]){

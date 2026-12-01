@@ -17,9 +17,9 @@ import {recheckSocietyEpisodes} from '../scripts/lib/history40-society.mjs';
 // Issue #40 D4b (comparison review Q5): controlled cases on the full path (never natural runs, never counted with them).
 // One district's land yields nothing in the years 300..899: it shrinks, empties, stays empty while its land cannot
 // feed anyone, and is settled again once it can. Seed 11 (steppe-1).
-const P='hardship-linked+decisions-d2b+episodes-all-d3e+population-d4b-',SEED=11,NAMES=['川辺','丘陵','入り江'],SITES=['river-bank','hill-side','coast-inlet'];
+const P='hardship-linked+decisions-d2b+episodes-all-d3e+population-d4b-',NAMES=['川辺','丘陵','入り江'],SITES=['river-bank','hill-side','coast-inlet'];
 
-async function run(policy,until,stopAt){
+async function run(policy,until,stopAt,SEED=11){
  const captures=[],o={economy:x=>captures.push(x)};let w=await createReviewWorld(SEED,policy),snapshot=null;
  const go=async to=>{while(w.terrain.review.state.year<to||w.terrain.review.state.pending){const s=w.terrain.review.state;
   w=s.pending?await chooseReviewWorld(w,'random',o):await advanceReviewWorld(w,to-s.year,'automatic',o);}};
@@ -37,15 +37,15 @@ test('controlled case (the reviewed rounding): a district losing its whole harve
  assert.equal(recordsOf(s,/に人が住まなくなる$/).length,0);
 });
 
-for(const [name,d] of [['river-up',0],['hills-up',1]])test(`controlled case ${name}: emptying, the long empty years and resettlement through every layer`, async () => {
+for(const [name,d,seed] of [['river-up',0,11],['hills-up',1,11],['coast-up',2,11],['river-up',0,23]])test(`controlled case ${name} (seed ${seed}): emptying, the long empty years and resettlement through every layer`, async () => {
  const H=1300;
- const probe=await run(P+`p134-control-${name}`,H);
+ const probe=await run(P+`p134-control-${name}`,H,undefined,seed);
  const emptied=recordsOf(probe.s,new RegExp(`^${NAMES[d]}に人が住まなくなる$`)),resettled=recordsOf(probe.s,new RegExp(`^${NAMES[d]}に再び人が住む$`));
  assert.equal(emptied.length,1);assert.equal(resettled.length,1);
  const E=emptied[0].year,R=resettled[0].year,M=Math.floor((E+R)/2);
  assert.ok(E>300&&E<900&&R>=900&&R-E>=300,`emptied ${E}, resettled ${R}`);
  // the same world again, stopping in the middle of the empty years (past observation and determinism)
- const r=await run(P+`p134-control-${name}`,H,M),{s,w,captures}=r;
+ const r=await run(P+`p134-control-${name}`,H,M,seed),{s,w,captures}=r;
  assert.equal(JSON.stringify(s),JSON.stringify(probe.s),'deterministic');
  const at=y=>observationAt(s.observation,y).residents.map(x=>x.population);
  const capture=y=>captures.find(c=>c.year===y);
@@ -81,6 +81,12 @@ for(const [name,d] of [['river-up',0],['hills-up',1]])test(`controlled case ${na
  assert.equal(local.filter(h=>h.year>E&&h.year<R&&/が根づく$/.test(h.title)).length,0,'no practice takes root while empty');
  assert.ok(local.some(h=>h.year>R&&h.kind==='building-reused'),'buildings reused after resettlement');
  if(d===0)assert.ok(local.some(h=>h.year<E&&/が途絶える$/.test(h.title)),'the river\'s practices ended before it emptied');
+ // D4b-2 review Q2: no rejoining, no practice taking root, no inheritance while nobody lives there; the burden and the
+ // recovery are not counted (the society recheck re-derives the burden as 0 in an empty district)
+ assert.equal(local.filter(h=>h.year>=E&&h.year<R&&/(再び共同の寄り合いに加わる|が根づく|を受け継ぐ|別の寄り合いを持つ)$/.test(h.title)).length,0,'no community decided while empty');
+ // no event whose text needs the empty district (D2a requirements read only inhabited districts' buildings and community)
+ const NEEDS=d===0?['first_port','flood','irrigation','dike','fish','fishing_ban','ferry']:d===2?['navigation']:[];
+ assert.equal(s.history.filter(h=>h.year>E&&h.year<=R&&NEEDS.includes(h.kind)).length,0,'an event that needs the empty district');
 
  // --- housing: no occupied block while empty, nothing built or reused before people return ---
  assert.equal(housingAt(s.housing,R-1,SITES[d]).blocks.filter(b=>b.use==='occupied').length,0);

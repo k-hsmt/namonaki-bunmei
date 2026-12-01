@@ -181,7 +181,8 @@ export function updateRegionalEconomy(
   }
   // Issue #40 D4b (review-only P4): read before any move of the year; a district already moving is not used
   const review = conditions.reviewDistrictMoves ? districtMoves(population, coverage, places.map((place, i) => place.yield * conditions.harvestFactors[i]!),
-    regions.map(region => region.neighbors.map(id => regions.findIndex(candidate => candidate.id === id))), new Set(moves.flatMap(m => [m.from, m.to]))) : [];
+    regions.map(region => region.neighbors.map(id => regions.findIndex(candidate => candidate.id === id))), new Set(moves.flatMap(m => [m.from, m.to])),
+    balances.map(b => Math.max(0, b)), places.map(place => place.land)) : [];
   for (const { from, to, amount } of moves) {
     people[from]! -= amount;
     people[to]! += amount;
@@ -204,6 +205,8 @@ export function updateRegionalEconomy(
   for (const move of review) {
     people[move.from]! -= move.amount;
     people[move.to]! += move.amount;
+    // as the ordinary moves, the people taken in are fed from the receiving district's room (D4b-2 review)
+    if (move.kind === 'emptied') balances[move.to]! -= move.amount;
     moves.push({ ...move });
     const key = `${move.from}-${move.to}`;
     if (year - (economy.migrationYears[key] ?? -Infinity) >= 10) economy.migrationYears[key] = year;
