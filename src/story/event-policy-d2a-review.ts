@@ -17,6 +17,7 @@
 import {checkEpisodeSet,type EpisodeDefinitionSet} from './episode-d2c-review.js';
 import {EXPERIENCE_WEIGHTS_POLICY_D3E_A,EXPERIENCE_WEIGHTS_POLICY_D3E_B,type EventWeightPolicy,type ChoiceWeightPolicy,type CandidateWeight} from './experience-weights-d3e-review.js';
 import {siteAt,type SettlementHistory} from './settlement-history.js';
+import {isIndicatorSetting,type IndicatorSupportSetting,type IndicatorReceipt} from './indicator-support-d4a-review.js';
 import type {CivilizationState} from './engine.js';
 
 export const EVENT_POLICY_D2A_ID='civilization-events-d2a-review' as const;
@@ -154,9 +155,15 @@ export interface EventPolicyInternal {
  readonly choiceWeights?:ChoiceWeightPolicy;
  /** Review-only audit tap: one frozen receipt per branch presented (with choice weights only). */
  readonly observeChoice?:(receipt:ChoiceDrawReceipt)=>void;
+ /** Issue #40 D4a: the support of knowledge, culture, exchange and four institutions (story/indicator-support-d4a-review). */
+ readonly indicators?:IndicatorSupportSetting;
+ /** Review-only audit tap: one frozen receipt per year (support and changes) and per choice (changes). */
+ readonly observeIndicators?:(receipt:IndicatorReceipt)=>void;
 }
 const policies=new WeakSet<object>();
-export function createEventPolicyD2a(setting:EventPolicySetting,options:{readonly observeDraw?:(receipt:EventDrawReceipt)=>void;readonly decisions?:boolean;readonly episodes?:EpisodeDefinitionSet;readonly weights?:EventWeightPolicy;readonly choiceWeights?:ChoiceWeightPolicy;readonly observeChoice?:(receipt:ChoiceDrawReceipt)=>void}={}):EventPolicyInternal {
+export function createEventPolicyD2a(setting:EventPolicySetting,options:{readonly observeDraw?:(receipt:EventDrawReceipt)=>void;readonly decisions?:boolean;readonly episodes?:EpisodeDefinitionSet;readonly weights?:EventWeightPolicy;readonly choiceWeights?:ChoiceWeightPolicy;readonly observeChoice?:(receipt:ChoiceDrawReceipt)=>void;readonly indicators?:IndicatorSupportSetting;readonly observeIndicators?:(receipt:IndicatorReceipt)=>void}={}):EventPolicyInternal {
+ if(options.indicators!==undefined&&!isIndicatorSetting(options.indicators))throw Error('event policy: unknown indicator setting');
+ if(options.observeIndicators!==undefined&&(typeof options.observeIndicators!=='function'))throw Error('event policy: invalid indicator observer');
  if(options.choiceWeights!==undefined&&options.choiceWeights!==EXPERIENCE_WEIGHTS_POLICY_D3E_B)throw Error('event policy: unknown choice weight policy');
  if(options.choiceWeights!==undefined&&(options.episodes===undefined||!options.decisions))throw Error('event policy: choice weights need the episodes and the decisions');
  if(options.observeChoice!==undefined&&(typeof options.observeChoice!=='function'||options.choiceWeights===undefined))throw Error('event policy: invalid choice observer');
@@ -166,7 +173,7 @@ export function createEventPolicyD2a(setting:EventPolicySetting,options:{readonl
  if(options.decisions!==undefined&&typeof options.decisions!=='boolean')throw Error('event policy: invalid decisions option');
  if(!EVENT_POLICY_SETTINGS.includes(setting))throw Error('event policy: unknown setting');
  if(options.observeDraw!==undefined&&typeof options.observeDraw!=='function')throw Error('event policy: invalid draw observer');
- const policy=Object.freeze({ruleId:EVENT_POLICY_D2A_ID,setting,facts:confirmedEventFacts,...(options.observeDraw?{observeDraw:options.observeDraw}:{}),...(options.decisions?{decisions:true}:{}),...(options.episodes?{episodes:options.episodes}:{}),...(options.weights?{weights:options.weights}:{}),...(options.choiceWeights?{choiceWeights:options.choiceWeights}:{}),...(options.observeChoice?{observeChoice:options.observeChoice}:{}),
+ const policy=Object.freeze({ruleId:EVENT_POLICY_D2A_ID,setting,facts:confirmedEventFacts,...(options.observeDraw?{observeDraw:options.observeDraw}:{}),...(options.decisions?{decisions:true}:{}),...(options.episodes?{episodes:options.episodes}:{}),...(options.weights?{weights:options.weights}:{}),...(options.choiceWeights?{choiceWeights:options.choiceWeights}:{}),...(options.observeChoice?{observeChoice:options.observeChoice}:{}),...(options.indicators?{indicators:options.indicators}:{}),...(options.observeIndicators?{observeIndicators:options.observeIndicators}:{}),
   eligible:(kind:string,facts:ConfirmedEventFacts)=>{const r=EVENT_REQUIREMENTS[kind];if(r===undefined)throw Error('event policy: no requirement for '+kind);return meetsRequirement(r,facts);},
   drawProbability:DRAW_PROBABILITY[setting]});
  policies.add(policy);return policy;
@@ -174,7 +181,7 @@ export function createEventPolicyD2a(setting:EventPolicySetting,options:{readonl
 /** Only policies made here are accepted (a look-alike object is rejected). Returns its key. */
 export function checkEventPolicyInternal(policy:unknown):string {
  if(!policy||typeof policy!=='object'||!policies.has(policy))throw Error('event policy: use createEventPolicyD2a');
- const p=policy as EventPolicyInternal;return p.ruleId+':'+p.setting+(p.decisions?'+decisions-d2b':'')+(p.episodes?'+episodes:'+p.episodes.id:'')+(p.weights?'+weights:'+p.weights.id:'')+(p.choiceWeights?'+choice-weights:'+p.choiceWeights.id:'');
+ const p=policy as EventPolicyInternal;return p.ruleId+':'+p.setting+(p.decisions?'+decisions-d2b':'')+(p.episodes?'+episodes:'+p.episodes.id:'')+(p.weights?'+weights:'+p.weights.id:'')+(p.choiceWeights?'+choice-weights:'+p.choiceWeights.id:'')+(p.indicators?'+indicators-d4a:'+p.indicators.id:'');
 }
 
 // ---- review-only worlds ----
