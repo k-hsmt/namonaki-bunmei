@@ -55,7 +55,7 @@ async function run(policy,years,observe){const k=policy+years+!!observe;if(!obse
 test('the observer changes nothing: the D3e base world is the same with and without it', async () => {
  const a=await run(BASE,1500),b=await run(BASE,1500,true);
  assert.equal(JSON.stringify(b.s),JSON.stringify(a.s));
- assert.ok(b.rec.length>=1500);assert.ok(b.rec.every(r=>r.kind==='choice'||Object.keys(r.supports).length===0));
+ assert.ok(b.rec.length>=1500);assert.ok(b.rec.every(r=>r.kind==='choice'||Object.keys(r.supports).length===0));assert.ok(b.rec.some(r=>r.kind==='year'&&r.inputs));
 });
 
 test('the support is read from the year before, and the fall is r × (value − support), once a year', async () => {

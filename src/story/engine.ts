@@ -430,8 +430,9 @@ export function choose(s:CivilizationState,index:number,source:'manual'|'auto'='
 export function step(s:CivilizationState,land?:ReviewLandProgression){migrateCivilization(s);indicatorTap=undefined;if(s.pending)return s;const rng=new SeededRng(s.rngState);s.year++;
  const policy=land?.eventPolicyInternal;if(policy!==undefined)checkEventPolicyInternal(policy);
  // Issue #40 D4a: the review-only support, read from the state confirmed at the end of the previous year (nothing of this
- // year has changed it yet); no RNG. Production passes no policy: nothing here runs.
- const indicators=policy?.indicators,supportIn=indicators?supportInputs(s):null,support=indicators&&supportIn?supportsOf(supportIn,indicators):{};
+ // year has changed it yet); no RNG. The inputs are also read for an observer alone (to measure the base). Production
+ // passes no policy: nothing here runs.
+ const indicators=policy?.indicators,supportIn=indicators||policy?.observeIndicators?supportInputs(s):null,support=indicators&&supportIn?supportsOf(supportIn,indicators):{};
  if(policy?.observeIndicators)indicatorTap={source:'annual',changes:[]};
  const rain=(rng.next()+rng.next()+rng.next())/3;const scarcity=rain<.29?1:0;s.drought=scarcity?s.drought+1:Math.max(0,s.drought-1);s.epidemic=Math.max(0,s.epidemic-1);
  ageLegacies(s,rng,support.legacy);
