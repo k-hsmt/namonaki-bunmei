@@ -95,9 +95,14 @@ export function supportsOf(i:SupportInputs,setting:IndicatorSupportSetting):Indi
  };
 }
 
+/** The year's capacity and pressure, the parts of the food drift (rain, knowledge, pressure, the rest: institutions and
+ * the constant) and the population growth rate used (after its clamp), with the population before it (review-only). */
+export interface AnnualTerms {readonly carrying:number;readonly pressure:number;readonly rain:number;readonly knowledge:number;readonly pressureFood:number;readonly rest:number;readonly growth:number;readonly populationBefore:number}
 /** One change of an indicator in a year (review-only audit; never persisted). `amount` is what was asked, before the clamp. */
 export interface IndicatorChange {readonly source:string;readonly dimension:'food'|'cohesion'|'knowledge'|'exchange'|'culture';readonly amount:number;readonly before:number;readonly after:number}
 /** A year's support (read at the start of the year) and every change of the five indicators in it; or a choice's changes. */
 export type IndicatorReceipt=
- {readonly kind:'year';readonly year:number;readonly inputs:SupportInputs|null;readonly supports:IndicatorSupports;readonly changes:readonly IndicatorChange[]}|
+ {readonly kind:'year';readonly year:number;readonly inputs:SupportInputs|null;readonly supports:IndicatorSupports;readonly changes:readonly IndicatorChange[];
+  /** Issue #40 D4b: the terms of the year's food drift and population growth (capacity, pressure; read only) */
+  readonly annual?:AnnualTerms}|
  {readonly kind:'choice';readonly year:number;readonly changes:readonly IndicatorChange[]};

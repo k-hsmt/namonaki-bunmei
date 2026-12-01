@@ -442,7 +442,10 @@ export function step(s:CivilizationState,land?:ReviewLandProgression){migrateCiv
  const care=legacyStrength(s,'care')/100;
  const carrying=14000+s.knowledge*560+s.exchange*220+waterways*5500+trade*2500;const pressure=clamp((s.population-carrying)/Math.max(1,carrying),0,2); const foodDrift=(rain-.5)*9*(1-waterways*.26) + (s.knowledge-35)*.025 - pressure*2.6 - .12 + waterways*.18 + reserve*(s.food<40?.28:0);
  {const before=s.food;s.food=clamp(s.food+foodDrift,0,100);tapChange('annual','food',foodDrift,before,s.food);}
- const g=(s.food-51)/4600 + .001 - pressure*.004 - (s.epidemic>0?.0012:0);setPopulation(s,Math.max(60,Math.round(s.population*(1+clamp(g,-.025,.012)))));
+ const g=(s.food-51)/4600 + .001 - pressure*.004 - (s.epidemic>0?.0012:0);
+ // Issue #40 D4b: the terms of the year's food and population change, for a review-only observer (read only)
+ const annualTerms=indicatorTap?Object.freeze({carrying,pressure,rain:(rain-.5)*9*(1-waterways*.26),knowledge:(s.knowledge-35)*.025,pressureFood:-pressure*2.6,rest:foodDrift-(rain-.5)*9*(1-waterways*.26)-(s.knowledge-35)*.025+pressure*2.6,growth:clamp(g,-.025,.012),populationBefore:s.population}):undefined;
+ setPopulation(s,Math.max(60,Math.round(s.population*(1+clamp(g,-.025,.012)))));
  {const before=s.cohesion,d=(s.food<30?-.25:.035)-(s.population>50000?.035:0);s.cohesion=clamp(s.cohesion+d,0,100);tapChange('annual','cohesion',d,before,s.cohesion);}
  // Issue #40 D4a (Human review Q4): a setting without the archive's bonus keeps the same single draw against .018.
  if(rng.next()<.018+(indicators&&!indicators.archiveBonus?0:legacyStrength(s,'archive')/5000)){const before=s.knowledge;s.knowledge=clamp(s.knowledge+.55,0,100);tapChange('annual','knowledge',.55,before,s.knowledge);}
@@ -502,7 +505,7 @@ export function step(s:CivilizationState,land?:ReviewLandProgression){migrateCiv
  if(s.year>=60&&s.year-last>=85&&rng.next()<.012)generateDecision(s,rng);
  }
  if(policy?.observeIndicators&&indicatorTap){const changes=Object.freeze(indicatorTap.changes);indicatorTap=undefined;
-  policy.observeIndicators(Object.freeze({kind:'year',year:s.year,inputs:supportIn?Object.freeze(supportIn):null,supports:Object.freeze(support),changes}));}
+  policy.observeIndicators(Object.freeze({kind:'year',year:s.year,inputs:supportIn?Object.freeze(supportIn):null,supports:Object.freeze(support),changes,...(annualTerms?{annual:annualTerms}:{})}));}
  indicatorTap=undefined;
  if(!s.pending)finishYear(s,land);s.rngState=rng.state;return s;
 }
