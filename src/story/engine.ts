@@ -450,13 +450,16 @@ export function step(s:CivilizationState,land?:ReviewLandProgression){migrateCiv
  const waterways=legacyStrength(s,'waterworks')/100;
  const trade=legacyStrength(s,'trade_network')/100;
  const care=legacyStrength(s,'care')/100;
- const carrying=14000+s.knowledge*560+s.exchange*220+waterways*5500+trade*2500;const pressure=clamp((s.population-carrying)/Math.max(1,carrying),0,2); const foodDrift=(rain-.5)*9*(1-waterways*.26) + (s.knowledge-35)*.025 - pressure*2.6 - .12 + waterways*.18 + reserve*(s.food<40?.28:0);
+ const carrying=14000+s.knowledge*560+s.exchange*220+waterways*5500+trade*2500;const pressure=clamp((s.population-carrying)/Math.max(1,carrying),0,2); // the terms are named once (the same operations in the same order as one expression) so that a review copy of the
+ // engine that patches one of them (D1b) finds it exactly once, and the D4b observer reads the same values
+ const rainFood=(rain-.5)*9*(1-waterways*.26),knowledgeFood=(s.knowledge-35)*.025,pressureFood=pressure*2.6;
+ const foodDrift=rainFood + knowledgeFood - pressureFood - .12 + waterways*.18 + reserve*(s.food<40?.28:0);
  // Issue #40 D4b: P3 moves the food toward the supply's target; P1 drops the pressure term (unless kept for analysis)
- const foodStep=population?.foodFromSupply?(supply?.1*(supply.target-s.food):0):population&&!population.keepPressureFood?foodDrift+pressure*2.6:foodDrift;
+ const foodStep=population?.foodFromSupply?(supply?.1*(supply.target-s.food):0):population&&!population.keepPressureFood?foodDrift+pressureFood:foodDrift;
  {const before=s.food;s.food=clamp(s.food+foodStep,0,100);tapChange('annual','food',foodStep,before,s.food);}
  const g=(s.food-51)/4600 + .001 - pressure*.004 - (s.epidemic>0?.0012:0);
  // Issue #40 D4b: the terms of the year's food and population change, for a review-only observer (read only)
- const annualTerms=indicatorTap?Object.freeze({carrying,pressure,rain:(rain-.5)*9*(1-waterways*.26),knowledge:(s.knowledge-35)*.025,pressureFood:-pressure*2.6,rest:foodDrift-(rain-.5)*9*(1-waterways*.26)-(s.knowledge-35)*.025+pressure*2.6,growth:clamp(g,-.025,.012),populationBefore:s.population}):undefined;
+ const annualTerms=indicatorTap?Object.freeze({carrying,pressure,rain:rainFood,knowledge:knowledgeFood,pressureFood:-pressureFood,rest:foodDrift-rainFood-knowledgeFood+pressureFood,growth:clamp(g,-.025,.012),populationBefore:s.population}):undefined;
  let districtTerms:{coverage:readonly (number|undefined)[];growth:readonly number[];before:readonly number[];after:readonly number[];floorAdded:number;supply:typeof supply}|undefined;
  if(population){
   // P1: each district from its own coverage of the year before; the civilization is their sum (D4b §7.1)
