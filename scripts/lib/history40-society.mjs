@@ -40,8 +40,11 @@ export function recheckSocietyEpisodes(state,captures){
   const own=cited.filter(r=>parse(r)),cats=new Set(own.map(r=>parse(r).c));
   const count=rs=>{for(const r of rs)cites.set(r.id,(cites.get(r.id)??0)+1);};
   let e=episodes.get(t.episodeId);
-  // the main records of a transition: those of one category; others cited are what they cite (relatedIds)
-  const main=c=>{const rs=own.filter(r=>parse(r).c===c),related=new Set(rs.flatMap(r=>r.relatedIds??[]));
+  // the main records of a transition: those of one category; others cited are what they cite (relatedIds). A record
+  // cited as what a main record cites is not a main record even when it is of the same category (Issue #40 D4a: a
+  // practice inherited at an earlier split, carried on by a site that rejoined, is inherited again at a later split:
+  // the new inherit record cites the earlier inherit record as the practice it carries on)
+  const main=c=>{const same=own.filter(r=>parse(r).c===c),sources=new Set(same.flatMap(r=>r.relatedIds??[])),rs=same.filter(r=>!sources.has(r.id)),related=new Set(rs.flatMap(r=>r.relatedIds??[]));
    if(!rs.length)fail(t,`cites no ${c} record`);
    for(const r of cited)if(!rs.includes(r)&&!related.has(r.id))fail(t,`${r.id} is neither a ${c} record nor cited by one`);
    if(new Set(rs.map(r=>r.year)).size>1)fail(t,'main records of different years');

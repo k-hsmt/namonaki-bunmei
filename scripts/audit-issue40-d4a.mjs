@@ -177,17 +177,20 @@ async function runWorld(c,i){
  const row={id:c.id,biome:c.biome,seed:c.seed,runs:{}},t=performance.now();
  try{
   let base=null;
-  for(const [name,policy] of Object.entries(RUNS)){let observed=null;const t1=performance.now();
-   const r=await run(c,policy,s=>{if(s.year%1000===0)checkEpisodeHistory(s);if(s.year===OBSERVE)observed=JSON.stringify(episodesAt(s,OBSERVE));});
-   checkRun(c,name,r,observed);
-   const s=r.world.terrain.review.state;if(name==='base')base=s;
-   row.runs[name]=measures(c,name,r,name==='base'?null:base);row.runs[name].ms=ms(t1);
-   if(i===0&&(name==='base'||name==='all')){const again=(await run(c,policy)).world.terrain.review.state;check(JSON.stringify(again)===JSON.stringify(s),`${c.id} ${name}: not deterministic`);}
+  for(const [name,policy] of Object.entries(RUNS)){let observed=null,last=0;const t1=performance.now();
+   // a run that cannot finish (a failure of the full path) is a failure of that run only: the other settings still run
+   try{
+    const r=await run(c,policy,s=>{last=s.year;if(s.year%1000===0)checkEpisodeHistory(s);if(s.year===OBSERVE)observed=JSON.stringify(episodesAt(s,OBSERVE));});
+    checkRun(c,name,r,observed);
+    const s=r.world.terrain.review.state;if(name==='base')base=s;
+    row.runs[name]={status:'ok',...measures(c,name,r,name==='base'?null:base),ms:ms(t1)};
+    if(i===0&&(name==='base'||name==='all')){const again=(await run(c,policy)).world.terrain.review.state;check(JSON.stringify(again)===JSON.stringify(s),`${c.id} ${name}: not deterministic`);}
+   }catch(e){check(false,`${c.id} ${name} (after ${last}): ${e.message}`);row.runs[name]={status:'failed',after:last,error:String(e.message)};if(name==='base')throw e;}
   }
   if(c.rank===0)try{row.saves=await saves(c,RUNS.all);}catch(e){check(false,`${c.id} save: ${e.message}`);row.saves=[{status:'failed',error:String(e.message)}];}
   row.status='ok';
  }catch(e){check(false,`${c.id}: ${e.message}`);row.status='failed';row.error=String(e.message);}
- console.log(c.id,'seed',c.seed,ms(t)+'ms',Object.entries(row.runs).map(([k,v])=>`${k}:${v.population.end}/${v.metrics.knowledge.end}/${v.metrics.culture.end}/${v.metrics.exchange.end}`).join(' '));
+ console.log(c.id,'seed',c.seed,ms(t)+'ms',Object.entries(row.runs).map(([k,v])=>v.status!=='ok'?`${k}:FAILED`:`${k}:${v.population.end}/${v.metrics.knowledge.end}/${v.metrics.culture.end}/${v.metrics.exchange.end}`).join(' '));
  return row;
 }
 
@@ -199,12 +202,12 @@ else{for(const [i,c] of cases.entries())if(i%shards===shard)worlds.push(await ru
   console.log(JSON.stringify({type:'issue40-d4a-shard',shard,failures:failures.length,worlds:worlds.length}));if(failures.length)process.exitCode=1;process.exit();}}
 
 // ---- across worlds, per run ----
-const ok=worlds.filter(w=>w.status==='ok'),pick=(name,f)=>distribution(ok.map(w=>f(w.runs[name],w)).filter(x=>x!==null&&x!==undefined&&Number.isFinite(x)));
+const okWorlds=worlds.filter(w=>w.status==='ok'),pick=(name,f)=>distribution(okWorlds.filter(w=>w.runs[name]?.status==='ok').map(w=>f(w.runs[name],w)).filter(x=>x!==null&&x!==undefined&&Number.isFinite(x)));
 const cv=a=>{const m=a.reduce((x,v)=>x+v,0)/a.length;return m?r3(Math.sqrt(a.reduce((x,v)=>x+(v-m)**2,0)/a.length)/m):null;};
-const baseKinds=new Set(ok.flatMap(w=>Object.keys(w.runs.base.kinds)));
+const baseKinds=new Set(okWorlds.flatMap(w=>Object.keys(w.runs.base.kinds)));
 function summaryOf(name){
- const R=w=>w.runs[name];
- return {
+ const R=w=>w.runs[name],ok=okWorlds.filter(w=>R(w)?.status==='ok');
+ return {worlds:ok.length,failedRuns:okWorlds.filter(w=>R(w)?.status==='failed').map(w=>({id:w.id,after:R(w).after,error:R(w).error})),
   fixed:{populationCv:Object.fromEntries(CV_YEARS.map(y=>[y,cv(ok.map(w=>R(w).population.at[y]))])),
    nearHighShare:Object.fromEntries(DIMS.map(d=>[d,pick(name,r=>r.metrics[d].nearHighShare)])),
    eventWindowDispersion:pick(name,r=>r.dispersion),uninhabitedYears:pick(name,r=>r.uninhabitedYears),resettled:pick(name,r=>r.resettled),shortageShare:pick(name,r=>r.shortageShare)},

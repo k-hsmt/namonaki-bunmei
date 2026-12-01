@@ -98,3 +98,14 @@ test('society episodes: a reunification before the end resolves the episode reun
  const false_=history([tr(1,1301,one),tr(2,1302,{...ended,evidence:[{type:'record',id:'1301-r1'}]})],rs.slice(0,1));
  assert.ok(recheckSocietyEpisodes(false_,captures).some(p=>p.includes('reunified')&&p.includes('has not rejoined')));
 });
+
+test('society episodes: a practice inherited again from a site that rejoined cites the earlier inherit record as its source', async () => {
+ // Issue #40 D4a (setting l, steppe-8): the coast split in 1927 and inherited the council and the records; it rejoined;
+ // the hills split in 2933 and inherited them from the coast: the new inherit records cite the 1927 inherit records as
+ // the practices they carry on. Those are sources, not the transition's own records (the re-check took them as its own).
+ const {s,captures}=await to(186,2960,'hardship-linked+decisions-d2b+episodes-all-d3e+indicators-d4a-l');
+ const byId=new Map(s.history.map(r=>[r.id,r])),inherit=/を受け継ぐ$/;
+ const again=s.history.filter(r=>inherit.test(r.title)&&(r.relatedIds??[]).some(id=>inherit.test(byId.get(id)?.title??'')));
+ assert.ok(again.length>0);
+ assert.deepEqual(recheckSocietyEpisodes(s,captures),[]);
+});
