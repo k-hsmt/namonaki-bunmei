@@ -1,0 +1,117 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,prepareReviewSave,restoreReviewSave} from '../dist/story/review-save-d2b.js';
+import {populationTotalsBetween,observationAt} from '../dist/story/observations.js';
+import {siteAt} from '../dist/story/settlement-history.js';
+import {housingAt} from '../dist/story/housing-history.js';
+import {environmentStateAt} from '../dist/environment/history-v1.js';
+import {links} from '../dist/story/regional-economy.js';
+import {checkEpisodeHistory,episodesAt} from '../dist/story/episode-d2c-review.js';
+import {phasesAt,linksAt} from '../dist/story/episode-phases-d3e-review.js';
+import {checkObservation} from '../scripts/lib/history40-observation.mjs';
+import {recheckFoodEpisodes} from '../scripts/lib/history40-food.mjs';
+import {recheckTradeEpisodes} from '../scripts/lib/history40-trade.mjs';
+import {recheckRecoveryEpisodes} from '../scripts/lib/history40-recovery.mjs';
+import {recheckSocietyEpisodes} from '../scripts/lib/history40-society.mjs';
+
+// Issue #40 D4b (comparison review Q5): controlled cases on the full path (never natural runs, never counted with them).
+// One district's land yields nothing in the years 300..899: it shrinks, empties, stays empty while its land cannot
+// feed anyone, and is settled again once it can. Seed 11 (steppe-1).
+const P='hardship-linked+decisions-d2b+episodes-all-d3e+population-d4b-',SEED=11,NAMES=['川辺','丘陵','入り江'],SITES=['river-bank','hill-side','coast-inlet'];
+
+async function run(policy,until,stopAt){
+ const captures=[],o={economy:x=>captures.push(x)};let w=await createReviewWorld(SEED,policy),snapshot=null;
+ const go=async to=>{while(w.terrain.review.state.year<to||w.terrain.review.state.pending){const s=w.terrain.review.state;
+  w=s.pending?await chooseReviewWorld(w,'random',o):await advanceReviewWorld(w,to-s.year,'automatic',o);}};
+ if(stopAt){await go(stopAt);const s=w.terrain.review.state;snapshot={year:s.year,observation:JSON.stringify(observationAt(s.observation,s.year)),episodes:JSON.stringify(episodesAt(s,s.year)),
+  history:JSON.stringify(s.history.filter(h=>h.year<=s.year)),world:w};}
+ await go(until);return {w,s:w.terrain.review.state,captures,snapshot};
+}
+const recordsOf=(s,re)=>s.history.filter(h=>re.test(h.title));
+
+test('controlled case (the reviewed rounding): a district losing its whole harvest stops at 20 people and never empties', async () => {
+ const {s}=await run(P+'p134-control-hills',950);
+ // round(20 × 0.975) = round(19.5) = 20: under 20 is never reached by P1 alone, so P4's emptying cannot follow
+ const hills=Array.from({length:300},(_,k)=>observationAt(s.observation,600+k).residents[1].population);
+ assert.ok(Math.min(...hills)===20&&Math.max(...hills)<=25,JSON.stringify([Math.min(...hills),Math.max(...hills)]));// events may add a person or two; nothing takes it under 20
+ assert.equal(recordsOf(s,/に人が住まなくなる$/).length,0);
+});
+
+for(const [name,d] of [['river-up',0],['hills-up',1]])test(`controlled case ${name}: emptying, the long empty years and resettlement through every layer`, async () => {
+ const H=1300;
+ const probe=await run(P+`p134-control-${name}`,H);
+ const emptied=recordsOf(probe.s,new RegExp(`^${NAMES[d]}に人が住まなくなる$`)),resettled=recordsOf(probe.s,new RegExp(`^${NAMES[d]}に再び人が住む$`));
+ assert.equal(emptied.length,1);assert.equal(resettled.length,1);
+ const E=emptied[0].year,R=resettled[0].year,M=Math.floor((E+R)/2);
+ assert.ok(E>300&&E<900&&R>=900&&R-E>=300,`emptied ${E}, resettled ${R}`);
+ // the same world again, stopping in the middle of the empty years (past observation and determinism)
+ const r=await run(P+`p134-control-${name}`,H,M),{s,w,captures}=r;
+ assert.equal(JSON.stringify(s),JSON.stringify(probe.s),'deterministic');
+ const at=y=>observationAt(s.observation,y).residents.map(x=>x.population);
+ const capture=y=>captures.find(c=>c.year===y);
+
+ // --- people: every year the districts sum to the civilization; the district is 0 exactly from E to R−1 ---
+ const totals=populationTotalsBetween(s.observation,0,H);
+ for(let y=1;y<=H;y++)assert.equal(at(y).slice(0,3).reduce((a,b)=>a+b,0),totals[y].population,`sum ${y}`);
+ for(let y=E;y<R;y++)assert.equal(at(y)[d],0,`empty ${y}`);
+ assert.ok(at(E-1)[d]>0);// the year before: still inhabited (the year E's growth takes it under 20)
+ const out=capture(E).moves.filter(m=>m.kind==='emptied'),back=capture(R).moves.filter(m=>m.kind==='resettled');
+ assert.equal(out.length,1);assert.equal(out[0].from,d);assert.ok(out[0].amount>0&&out[0].amount<20);assert.equal(back.length,1);assert.equal(back[0].to,d);
+ assert.ok(back[0].amount>=20&&back[0].amount<=120);assert.equal(at(R)[d],back[0].amount);
+ assert.ok(emptied[0].body.includes(`${out[0].amount}人`)&&emptied[0].body.includes(NAMES[out[0].to]));
+ assert.ok(resettled[0].body.includes(`${back[0].amount}人`)&&resettled[0].body.includes(NAMES[back[0].from]));
+ assert.ok(resettled[0].relatedIds.includes(emptied[0].id),'the resettlement cites the emptying');
+ // nobody arrives in an empty district by an ordinary move, and nothing grows from 0
+ for(let y=E+1;y<R;y++)assert.equal(capture(y).moves.filter(m=>m.to===d).length,0,`move into the empty district ${y}`);
+
+ // --- economy: no harvest while the land yields nothing; nothing produced, imported or traded while empty ---
+ for(let y=300;y<900;y++)assert.equal(capture(y).economy.harvest[d],0,`harvest ${y}`);
+ for(let y=E+1;y<R;y++){const c=capture(y);assert.equal(c.economy.imports[d],0);links.forEach((l,i)=>{if(l.from===d||l.to===d)assert.equal(c.traded[i],0,`trade ${y}`);});}
+ // the architecture's interaction ledger keeps both moves (people moving between districts)
+ const mig=w.architecture.interaction.migrations;
+ assert.ok(mig.some(([y,f,t,n])=>y===E&&f===d&&n===out[0].amount)&&mig.some(([y,f,t,n])=>y===R&&t===d&&n===back[0].amount));
+
+ // --- settlement, buildings, practices: nothing in use while empty; reuse only after people return ---
+ const site=siteAt(s.observation.sites,d,R-1);
+ assert.equal(site.inhabited,false);assert.equal(site.scale,0);
+ assert.ok(site.buildings.length>0&&site.buildings.every(b=>b.condition==='ruined'),'every building out of use');
+ assert.ok(s.society.sites[d]&&siteAt(s.observation.sites,d,R-1).practices.every(p=>!p.active),'no active practice while empty');
+ const local=s.history.filter(h=>h.title.startsWith(NAMES[d]));
+ assert.equal(local.filter(h=>h.year>E&&h.year<R&&['building-built','building-reused','building-repaired'].includes(h.kind)).length,0);
+ assert.equal(local.filter(h=>h.year>E&&h.year<R&&/が根づく$/.test(h.title)).length,0,'no practice takes root while empty');
+ assert.ok(local.some(h=>h.year>R&&h.kind==='building-reused'),'buildings reused after resettlement');
+ if(d===0)assert.ok(local.some(h=>h.year<E&&/が途絶える$/.test(h.title)),'the river\'s practices ended before it emptied');
+
+ // --- housing: no occupied block while empty, nothing built or reused before people return ---
+ assert.equal(housingAt(s.housing,R-1,SITES[d]).blocks.filter(b=>b.use==='occupied').length,0);
+ assert.equal(s.housing.events.filter(e=>e.year>E&&e.year<R&&e.after.siteId===SITES[d]&&['built','reused','repaired'].includes(e.kind)).length,0);
+
+ // --- vegetation and land use (#34's coupled environment): nothing cleared or newly used while empty; the patches
+ //     of the district grow through the empty years ---
+ const veg=w.terrain.vegetation,env=w.terrain.environment;
+ assert.equal(veg.events.filter(e=>e.site===SITES[d]&&e.year>E&&e.year<R).length,0);
+ assert.equal(env.uses.filter(u=>u.site===SITES[d]&&u.year>E&&u.year<R&&u.active).length,0);
+ // the growth itself follows #34's long-term climate (it can fall in a drying century), so what is checked is the land
+ // use: its accumulated effect on the patches (patch[2]) wears off while nobody farms there
+ const used=y=>environmentStateAt(env,veg,w.terrain.review,y).patches[SITES[d]].filter(Boolean).reduce((a,x)=>a+x[2],0);
+ assert.ok(used(E)>0&&used(R-1)<used(E),`the land recovers from its use while nobody lives there (${used(E)} → ${used(R-1)})`);
+
+ // --- the independent rechecks and the observation's checks ---
+ checkEpisodeHistory(s);
+ for(const [k,ps] of Object.entries({food:recheckFoodEpisodes(s,captures),trade:recheckTradeEpisodes(s,captures,links),recovery:recheckRecoveryEpisodes(s),society:recheckSocietyEpisodes(s,captures)}))assert.deepEqual(ps,[],k);
+ assert.deepEqual(checkObservation(s,H,phasesAt(s,H),linksAt(s,H),captures),[]);
+
+ // --- past observation: the middle of the empty years reads the same after the resettlement ---
+ const snap=r.snapshot;assert.equal(snap.year,M);
+ assert.equal(JSON.stringify(observationAt(s.observation,M)),snap.observation);
+ assert.equal(JSON.stringify(episodesAt(s,M)),snap.episodes);
+ assert.equal(JSON.stringify(s.history.filter(h=>h.year<=M)),snap.history);
+
+ // --- save and restore in the empty years, and after the resettlement: the same world, the same continuation ---
+ for(const world of [snap.world,w]){
+  const restored=await restoreReviewSave(JSON.parse(JSON.stringify(await prepareReviewSave(world))));
+  assert.equal(JSON.stringify(restored.terrain.review.state),JSON.stringify(world.terrain.review.state));
+  const next=async x=>{if(x.terrain.review.state.pending)x=await chooseReviewWorld(x,'random');return JSON.stringify((await advanceReviewWorld(x,60,'automatic')).terrain.review.state);};
+  assert.equal(await next(restored),await next(world));
+ }
+});

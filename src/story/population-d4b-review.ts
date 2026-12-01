@@ -32,6 +32,19 @@ export interface PopulationSettingD4b {
  readonly famineEffect:boolean;
  /** the D4a indicator setting under it */
  readonly indicators:'xkc'|'xkc-nofloor-k';
+ /**
+  * A controlled case for the integration test only (D4b comparison review Q5), never a natural run: the harvest of
+  * one district is 0 in the years [from, to) (its land yields nothing), so the district empties, stays empty, and can
+  * be settled again once its land yields. Not counted in the natural comparisons.
+  */
+ readonly control?:{readonly district:number;readonly from:number;readonly to:number};
+ /**
+  * How a loss is made whole people. 'round' (the reviewed P1): round(people × (1 + g)); a district of 20 or fewer
+  * never loses anyone at g ≥ −0.025 (20 × 0.975 = 19.5 rounds to 20), so P4's emptying under 20 cannot follow from
+  * P1 (found by the controlled case). 'up' (the controlled case only, a candidate for review): a loss is rounded up,
+  * people − ceil(people × −g); growth is rounded as before.
+  */
+ readonly lossRounding?:'round'|'up';
 }
 const S=(id:string,o:Partial<Omit<PopulationSettingD4b,'id'>>):PopulationSettingD4b=>Object.freeze({id,growth:true,keepPressureFood:false,c0:.95,a:.24,knowledgeYield:false,foodFromSupply:false,districts:false,famineEffect:true,indicators:'xkc',...o});
 export const POPULATION_SETTINGS_D4B=Object.freeze({
@@ -47,6 +60,14 @@ export const POPULATION_SETTINGS_D4B=Object.freeze({
  'p3-nofloor':S('p3-nofloor',{foodFromSupply:true,indicators:'xkc-nofloor-k'}),
  'p4':S('p4',{districts:true}),
  'p1234':S('p1234',{knowledgeYield:true,foodFromSupply:true,districts:true}),
+ // the base of the next comparison (D4b comparison review Q4: P1 + P3 + P4, without P2)
+ 'p134':S('p134',{foodFromSupply:true,districts:true}),
+ // the controlled case of the integration test (not a natural run): the hills yield nothing in the years 300..899
+ 'p134-control-hills':S('p134-control-hills',{foodFromSupply:true,districts:true,control:Object.freeze({district:1,from:300,to:900})}),
+ // the same controlled case with a loss rounded up (to follow emptying, the long empty years and resettlement)
+ 'p134-control-hills-up':S('p134-control-hills-up',{foodFromSupply:true,districts:true,control:Object.freeze({district:1,from:300,to:900}),lossRounding:'up'}),
+ // the river (the only district with practices in these worlds, and the irrigation's district), the same way
+ 'p134-control-river-up':S('p134-control-river-up',{foodFromSupply:true,districts:true,control:Object.freeze({district:0,from:300,to:900}),lossRounding:'up'}),
  'p1234-nofloor':S('p1234-nofloor',{knowledgeYield:true,foodFromSupply:true,districts:true,indicators:'xkc-nofloor-k'}),
 });
 export type PopulationSettingName=keyof typeof POPULATION_SETTINGS_D4B;
@@ -62,7 +83,8 @@ export function districtGrowth(coverage:number|undefined,setting:PopulationSetti
  return clamp(setting.a*(coverage-setting.c0)-(epidemic?EPIDEMIC:0),-.025,.012);
 }
 /** P1: the people after a year's growth; a district of 0 stays 0 (no natural growth from nobody). */
-export const grown=(people:number,g:number):number=>people<=0?0:Math.max(0,Math.round(people*(1+g)));
+export const grown=(people:number,g:number,lossRounding:'round'|'up'='round'):number=>people<=0?0:
+ lossRounding==='up'&&g<0?Math.max(0,people-Math.ceil(people*-g-1e-9)):Math.max(0,Math.round(people*(1+g)));
 /** P1: the floor 60 of the civilization, added to the most populated inhabited district only. Returns what was added. */
 export function applyFloor(people:number[],districts:number):number {
  const total=people.slice(0,districts).reduce((a,b)=>a+b,0);if(total>=FLOOR)return 0;

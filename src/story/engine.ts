@@ -106,6 +106,8 @@ function finishYear(s:CivilizationState,land?:ReviewLandProgression):void {
  const popSetting=land?.eventPolicyInternal?.population;
  if(popSetting?.knowledgeYield){const k=ledger.metrics?.values[s.year-1]?.[2];if(k===undefined)throw Error('population policy: no confirmed knowledge of the year before');
   for(let i=0;i<harvestFactors.length;i++)harvestFactors[i]=harvestFactors[i]!*knowledgeYield(k);}
+ // Issue #40 D4b (review-only controlled case, never a natural run): one district's land yields nothing for a while
+ const control=popSetting?.control;if(control&&s.year>=control.from&&s.year<control.to)harvestFactors[control.district]=0;
  s.economy??=createRegionalEconomy();
  const observer=land?.observeEconomy;if(observer!==undefined&&typeof observer!=='function')throw Error('Invalid economy observer');
  const receiptObserver=land?.captureCoupledReceiptInternal;if(receiptObserver!==undefined&&(land?.mode==='generated-review-only'||typeof receiptObserver!=='function'||observer!==undefined))throw Error('Private receipt capture requires an exclusive coupled writer');
@@ -464,7 +466,7 @@ export function step(s:CivilizationState,land?:ReviewLandProgression){migrateCiv
  if(population){
   // P1: each district from its own coverage of the year before; the civilization is their sum (D4b §7.1)
   const people=s.observation!.people,before=people.slice(0,3),growth=before.map((_,i)=>districtGrowth(coverageBefore?.[i],population,s.epidemic>0));
-  for(let i=0;i<3;i++)people[i]=grown(people[i]!,growth[i]!);
+  for(let i=0;i<3;i++)people[i]=grown(people[i]!,growth[i]!,population.lossRounding);
   const floorAdded=applyFloor(people,3);s.population=populationTotal(people);
   if(indicatorTap)districtTerms={coverage:coverageBefore??[],growth,before,after:people.slice(0,3),floorAdded,supply};
  }else setPopulation(s,Math.max(60,Math.round(s.population*(1+clamp(g,-.025,.012)))));

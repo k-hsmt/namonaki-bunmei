@@ -198,10 +198,15 @@ export function updateRegionalEconomy(
   }
 
   // every emptying and resettlement is recorded (no interval), with the people moved, the districts and its sources
+  // they also enter the bookkeeping of the last migration year of each pair, by the same rule as the moves above
+  // (architecture's interaction ledger replays that rule over every move between districts), but their own records
+  // are never held back by it
   for (const move of review) {
     people[move.from]! -= move.amount;
     people[move.to]! += move.amount;
     moves.push({ ...move });
+    const key = `${move.from}-${move.to}`;
+    if (year - (economy.migrationYears[key] ?? -Infinity) >= 10) economy.migrationYears[key] = year;
     if (move.kind === 'emptied') {
       economy.vacated = { ...economy.vacated, [move.from]: record({
         title: `${places[move.from]!.name}に人が住まなくなる`,

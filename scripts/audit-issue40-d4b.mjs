@@ -36,7 +36,7 @@ import {checkObservation} from './lib/history40-observation.mjs';
 const out='artifacts/history40-d4b',quick=process.env.HISTORY40_D4B_QUICK==='1';
 const [shard,shards]=(process.env.HISTORY40_D4B_SHARD??'0/1').split('/').map(Number),merge=Number(process.env.HISTORY40_D4B_MERGE??0);
 const HORIZON=quick?1500:5000,PER_BIOME=quick?1:10,BIOMES=quick?['steppe','grassland']:BIOME_KINDS,OBSERVE=quick?500:2500,SAVE_AFTER=quick?500:2500,SAVE_CONTINUE=quick?700:3000;
-const D3E='hardship-linked+decisions-d2b+episodes-all-d3e',SETTINGS=Object.keys(POPULATION_SETTINGS_D4B);
+const D3E='hardship-linked+decisions-d2b+episodes-all-d3e',SETTINGS=Object.keys(POPULATION_SETTINGS_D4B).filter(k=>!k.startsWith('p134'));// the D4b comparison as reviewed (p134 is the next comparison's base)
 const RUNS={xkc:`${D3E}+indicators-d4a-xkc`,base:D3E,...Object.fromEntries(SETTINGS.map(k=>[k,`${D3E}+population-d4b-${k}`]))};
 const LAND=[55000,17500,38000],YIELD=[1.2,1.1,1.15],CV_YEARS=[1000,2000,3000,4000,5000].filter(y=>y<=HORIZON);
 const SMALL=20000,SMALL_SPAN=500,FLOOR=60,LOCAL=2000;
