@@ -104,5 +104,8 @@ export interface IndicatorChange {readonly source:string;readonly dimension:'foo
 export type IndicatorReceipt=
  {readonly kind:'year';readonly year:number;readonly inputs:SupportInputs|null;readonly supports:IndicatorSupports;readonly changes:readonly IndicatorChange[];
   /** Issue #40 D4b: the terms of the year's food drift and population growth (capacity, pressure; read only) */
-  readonly annual?:AnnualTerms}|
+  readonly annual?:AnnualTerms;
+  /** Issue #40 D4b: with a population setting, each district's coverage of the year before, growth, people, the floor */
+  readonly districts?:{readonly coverage:readonly (number|undefined)[];readonly growth:readonly number[];readonly before:readonly number[];readonly after:readonly number[];readonly floorAdded:number;
+   readonly supply:{readonly target:number;readonly coverage:number;readonly reserveShare:number}|null}}|
  {readonly kind:'choice';readonly year:number;readonly changes:readonly IndicatorChange[]};

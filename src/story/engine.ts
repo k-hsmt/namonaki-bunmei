@@ -1,5 +1,6 @@
 import {decisionTemplatesV1 as decisionTemplates} from './decision-templates-v1.js';
 import {supportInputs,supportsOf} from './indicator-support-d4a-review.js';
+import {districtGrowth,grown,applyFloor,supplyFoodTarget,knowledgeYield} from './population-d4b-review.js';
 import {beginEconomyCapture,frozenEconomyCapture,frozenCoupledReceiptCaptureInternal,frozenInteractionCaptureInternal,type CoupledReceiptObserverInternal,type EconomyObserver,type InteractionObserverInternal} from './economy-observer.js';
 import {publicSpacesAt,overlapsPublicSpace,appendConfirmedPublicSpace,appendConfirmedPublicSpaceUse} from './public-space-history.js';
 import {proposePublicSpaceProgression} from './public-space-progression.js';
@@ -100,6 +101,11 @@ function finishYear(s:CivilizationState,land?:ReviewLandProgression):void {
   if((land.mode==='irrigation-economic-production-v1'||land.mode==='terrain-change-review-only'||land.mode==='terrain-production-v1')&&modifier.policy!=='combined')throw Error('Production requires combined economics');
   harvestFactors[0]=harvestFactors[0]!*(1+(modifier.gainBp-modifier.costBp)/10000);
  }
+ // Issue #40 D4b (review-only): P2, the harvest × the knowledge confirmed in the year before (its own factor, after
+ // the irrigation's; nothing else in the economy reads knowledge)
+ const popSetting=land?.eventPolicyInternal?.population;
+ if(popSetting?.knowledgeYield){const k=ledger.metrics?.values[s.year-1]?.[2];if(k===undefined)throw Error('population policy: no confirmed knowledge of the year before');
+  for(let i=0;i<harvestFactors.length;i++)harvestFactors[i]=harvestFactors[i]!*knowledgeYield(k);}
  s.economy??=createRegionalEconomy();
  const observer=land?.observeEconomy;if(observer!==undefined&&typeof observer!=='function')throw Error('Invalid economy observer');
  const receiptObserver=land?.captureCoupledReceiptInternal;if(receiptObserver!==undefined&&(land?.mode==='generated-review-only'||typeof receiptObserver!=='function'||observer!==undefined))throw Error('Private receipt capture requires an exclusive coupled writer');
@@ -109,6 +115,7 @@ function finishYear(s:CivilizationState,land?:ReviewLandProgression):void {
  const conditions={
   harvestFactors,blockedRegions:new Set(flood?['river']:[]),disruptionId:flood?.id,
   granaries:s.society?.sites.map(site=>site.practices.some(p=>p.kind==='granary'&&p.active)),
+  ...(popSetting?.districts?{reviewDistrictMoves:true}:{}),
  };
  const totals=updateRegionalEconomy(s.economy,ledger.people,s.year,conditions,event=>{const id=entry(s,'地域',event.title,event.body,event.causes,true,event.relatedIds);if(observer||receiptObserver||interactionObserver)records.push({id,event});return id;},ledger.legacy?.year);
  if(interactionObserver)interactionObserver(frozenInteractionCaptureInternal(s.year,totals,s.economy.routes,records.map(r=>r.id),s.economy.districts));
@@ -433,6 +440,9 @@ export function step(s:CivilizationState,land?:ReviewLandProgression){migrateCiv
  // year has changed it yet); no RNG. The inputs are also read for an observer alone (to measure the base). Production
  // passes no policy: nothing here runs.
  const indicators=policy?.indicators,supportIn=indicators||policy?.observeIndicators?supportInputs(s):null,support=indicators&&supportIn?supportsOf(supportIn,indicators):{};
+ // Issue #40 D4b: the districts' coverage and stores confirmed in the year before (review-only population setting)
+ const population=policy?.population,coverageBefore=population&&s.economy?s.economy.districts.map(d=>d.coverage.at(-1)):undefined;
+ const supply=population?.foodFromSupply&&s.economy?supplyFoodTarget(s.economy.districts.map(d=>d.coverage),s.observation!.people.slice(0,3),s.economy.districts.map(d=>d.reserve)):null;
  if(policy?.observeIndicators)indicatorTap={source:'annual',changes:[]};
  const rain=(rng.next()+rng.next()+rng.next())/3;const scarcity=rain<.29?1:0;s.drought=scarcity?s.drought+1:Math.max(0,s.drought-1);s.epidemic=Math.max(0,s.epidemic-1);
  ageLegacies(s,rng,support.legacy);
@@ -441,11 +451,20 @@ export function step(s:CivilizationState,land?:ReviewLandProgression){migrateCiv
  const trade=legacyStrength(s,'trade_network')/100;
  const care=legacyStrength(s,'care')/100;
  const carrying=14000+s.knowledge*560+s.exchange*220+waterways*5500+trade*2500;const pressure=clamp((s.population-carrying)/Math.max(1,carrying),0,2); const foodDrift=(rain-.5)*9*(1-waterways*.26) + (s.knowledge-35)*.025 - pressure*2.6 - .12 + waterways*.18 + reserve*(s.food<40?.28:0);
- {const before=s.food;s.food=clamp(s.food+foodDrift,0,100);tapChange('annual','food',foodDrift,before,s.food);}
+ // Issue #40 D4b: P3 moves the food toward the supply's target; P1 drops the pressure term (unless kept for analysis)
+ const foodStep=population?.foodFromSupply?(supply?.1*(supply.target-s.food):0):population&&!population.keepPressureFood?foodDrift+pressure*2.6:foodDrift;
+ {const before=s.food;s.food=clamp(s.food+foodStep,0,100);tapChange('annual','food',foodStep,before,s.food);}
  const g=(s.food-51)/4600 + .001 - pressure*.004 - (s.epidemic>0?.0012:0);
  // Issue #40 D4b: the terms of the year's food and population change, for a review-only observer (read only)
  const annualTerms=indicatorTap?Object.freeze({carrying,pressure,rain:(rain-.5)*9*(1-waterways*.26),knowledge:(s.knowledge-35)*.025,pressureFood:-pressure*2.6,rest:foodDrift-(rain-.5)*9*(1-waterways*.26)-(s.knowledge-35)*.025+pressure*2.6,growth:clamp(g,-.025,.012),populationBefore:s.population}):undefined;
- setPopulation(s,Math.max(60,Math.round(s.population*(1+clamp(g,-.025,.012)))));
+ let districtTerms:{coverage:readonly (number|undefined)[];growth:readonly number[];before:readonly number[];after:readonly number[];floorAdded:number;supply:typeof supply}|undefined;
+ if(population){
+  // P1: each district from its own coverage of the year before; the civilization is their sum (D4b §7.1)
+  const people=s.observation!.people,before=people.slice(0,3),growth=before.map((_,i)=>districtGrowth(coverageBefore?.[i],population,s.epidemic>0));
+  for(let i=0;i<3;i++)people[i]=grown(people[i]!,growth[i]!);
+  const floorAdded=applyFloor(people,3);s.population=populationTotal(people);
+  if(indicatorTap)districtTerms={coverage:coverageBefore??[],growth,before,after:people.slice(0,3),floorAdded,supply};
+ }else setPopulation(s,Math.max(60,Math.round(s.population*(1+clamp(g,-.025,.012)))));
  {const before=s.cohesion,d=(s.food<30?-.25:.035)-(s.population>50000?.035:0);s.cohesion=clamp(s.cohesion+d,0,100);tapChange('annual','cohesion',d,before,s.cohesion);}
  // Issue #40 D4a (Human review Q4): a setting without the archive's bonus keeps the same single draw against .018.
  if(rng.next()<.018+(indicators&&!indicators.archiveBonus?0:legacyStrength(s,'archive')/5000)){const before=s.knowledge;s.knowledge=clamp(s.knowledge+.55,0,100);tapChange('annual','knowledge',.55,before,s.knowledge);}
@@ -473,12 +492,14 @@ export function step(s:CivilizationState,land?:ReviewLandProgression){migrateCiv
    // the same draw on the same pool, in the same order, without the weights (audit only: no draw, no write)
    if(weighted){receipt.weights=weighted.report;receipt.weightMs=weighted.ms;receipt.selectedWithout=pick(unweighted,value)?.kind??null;}}
   if(selected){
-   const beforePopulation=s.population;const beforeFood=s.food;
+   const beforePopulation=s.population;const beforeFood=s.food,peopleBefore=population&&!population.famineEffect&&selected.kind==='famine'?[...s.observation!.people]:undefined;
    if(indicatorTap)indicatorTap.source='event:'+selected.kind;
    const [title,body,causes]=selected.apply(s,rng);
    // Shared practices moderate some crises, without guaranteeing a good outcome.
    if(['famine','drought','flood'].includes(selected.kind)){const before=s.food,d=(beforeFood-s.food)*reserve*.35;s.food=clamp(s.food+d,0,100);if(d)tapChange('event:'+selected.kind,'food',d,before,s.food);}
    if(['disease','famine'].includes(selected.kind))setPopulation(s,Math.round(s.population+(beforePopulation-s.population)*(selected.kind==='disease'?care*.40:reserve*.18)));
+   // Issue #40 D4b (cause analysis, Human review Q4): famine drawn and recorded, without its loss of people
+   if(peopleBefore){s.observation!.people.splice(0,peopleBefore.length,...peopleBefore);s.population=populationTotal(s.observation!.people);}
    if(['trade','arrival'].includes(selected.kind)&&trade>.35)bump(s,'culture',2);
    s.lastKind[selected.kind]=s.year;entry(s,selected.tag,title,body,causes,selected.important,undefined,selected.kind);
    recordLegacy(s,selected.kind,title);
@@ -505,7 +526,7 @@ export function step(s:CivilizationState,land?:ReviewLandProgression){migrateCiv
  if(s.year>=60&&s.year-last>=85&&rng.next()<.012)generateDecision(s,rng);
  }
  if(policy?.observeIndicators&&indicatorTap){const changes=Object.freeze(indicatorTap.changes);indicatorTap=undefined;
-  policy.observeIndicators(Object.freeze({kind:'year',year:s.year,inputs:supportIn?Object.freeze(supportIn):null,supports:Object.freeze(support),changes,...(annualTerms?{annual:annualTerms}:{})}));}
+  policy.observeIndicators(Object.freeze({kind:'year',year:s.year,inputs:supportIn?Object.freeze(supportIn):null,supports:Object.freeze(support),changes,...(annualTerms?{annual:annualTerms}:{}),...(districtTerms?{districts:Object.freeze(districtTerms)}:{})}));}
  indicatorTap=undefined;
  if(!s.pending)finishYear(s,land);s.rngState=rng.state;return s;
 }

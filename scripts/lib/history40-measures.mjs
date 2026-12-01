@@ -103,6 +103,8 @@ const untypedPatterns=[
  ['economy-shortage',/の食糧不足が続く$/],['economy-route-closed',/を結ぶ往来が途絶える$/],
  ['economy-route-shared',/が交易路を共同で維持する$/],['economy-route-paused',/の共同管理が休止する$/],
  ['economy-move',/(新たに定住する|住まいを移す)人々$/],
+ // Issue #40 D4b (review-only P4): a district emptied, and settled again
+ ['district-emptied',/^(川辺|丘陵|入り江)に人が住まなくなる$/],['district-resettled',/^(川辺|丘陵|入り江)に再び人が住む$/],
  ['society-practice-formed',/で.+が根づく$/],['society-practice-inherited',/が.+を受け継ぐ$/],['society-practice-lost',/で.+が途絶える$/],
  ['society-split',/が別の寄り合いを持つ$/],['society-rejoined',/が再び共同の寄り合いに加わる$/],
  ['settlement-scale',/と呼ばれるようになる$/],

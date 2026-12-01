@@ -40,7 +40,7 @@ export type CoupledReceiptObserverInternal=(capture:CoupledReceiptCaptureInterna
  */
 export interface InteractionCaptureInternal {
  readonly year:number;
- readonly moves:readonly {readonly from:number;readonly to:number;readonly amount:number}[];
+ readonly moves:readonly {readonly from:number;readonly to:number;readonly amount:number;readonly kind?:'emptied'|'resettled'}[];
  readonly traded:readonly number[];
  readonly routes:readonly {readonly blocked:boolean;readonly originRecord:string|null;readonly agreementRecord:string|null;readonly closureRecord:string|null}[];
  readonly recordIds:readonly string[];
@@ -57,7 +57,7 @@ export type InteractionObserverInternal=(capture:InteractionCaptureInternal)=>vo
 export function frozenInteractionCaptureInternal(year:number,totals:{readonly moves:readonly {from:number;to:number;amount:number}[];readonly traded:readonly number[];readonly harvest:readonly number[];readonly imports:readonly number[];readonly discarded:readonly number[]},
  routes:readonly {readonly blocked:boolean;readonly originRecord:string|null;readonly agreementRecord:string|null;readonly closureRecord:string|null}[],recordIds:readonly string[],
  districts:readonly {readonly coverage:readonly number[];readonly shortageYears:number;readonly reserve:number;readonly importShare:number}[]):InteractionCaptureInternal {
- return Object.freeze({year,moves:Object.freeze(totals.moves.map(m=>Object.freeze({from:m.from,to:m.to,amount:m.amount}))),traded:Object.freeze([...totals.traded]),
+ return Object.freeze({year,moves:Object.freeze(totals.moves.map(m=>{const kind=(m as {kind?:'emptied'|'resettled'}).kind;return Object.freeze({from:m.from,to:m.to,amount:m.amount,...(kind?{kind}:{})});})),traded:Object.freeze([...totals.traded]),
   routes:Object.freeze(routes.map(r=>Object.freeze({blocked:r.blocked,originRecord:r.originRecord,agreementRecord:r.agreementRecord,closureRecord:r.closureRecord}))),
   recordIds:Object.freeze([...recordIds]),
   economy:Object.freeze({harvest:Object.freeze([...totals.harvest]),imports:Object.freeze([...totals.imports]),discarded:Object.freeze([...totals.discarded]),

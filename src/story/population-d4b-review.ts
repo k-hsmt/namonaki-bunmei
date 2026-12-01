@@ -1,0 +1,104 @@
+/**
+ * Issue #40 D4b: review-only population of the districts from their own food supply (ruleId population-d4b-review).
+ * Never used by a production entry; a trial passes a setting through the review event policy. Design: D4b §3 and §7.
+ *
+ * P1  each district grows or shrinks by g = clamp(a × (c − c0) − e, −0.025, +0.012): c is the district's food coverage
+ *     confirmed in the year before, e the epidemic's 0.0012 (the same order as production's civilization-wide rate: the
+ *     terms first, then the bounds). A district of 0 stays 0. The civilization is the sum of its districts; the floor 60
+ *     is added to the most populated inhabited district only. Before the first confirmed year nothing grows.
+ *     With c0 = 1.00 the coverage (at most 1) never makes people grow: only events and choices do.
+ * P2  the harvest of each district × (0.85 + 0.30 × K/100), K the knowledge confirmed in the year before.
+ * P3  the civilization's food moves 10% a year toward clamp(100 × C − 20 + 40 × R, 0, 100): C the districts' coverage
+ *     (each the mean of its last five confirmed years) weighted by their people at the end of the year before; R the
+ *     districts' stores over their people at the end of the year before (0..0.25). Rain, knowledge, pressure and the
+ *     institutions' terms are not used. Events and choices still change the food.
+ * P4  a district with 0 < people < 20 moves wholly to its inhabited neighbour with the higher coverage (never the last
+ *     inhabited district; nothing when no neighbour is inhabited). An empty district is settled again from an inhabited
+ *     neighbour whose coverage (5-year mean) is under 0.95, when the empty district's yield × the year's harvest factor is
+ *     at least 1 (never its own coverage of an empty district): n = clamp(floor(people × 0.01), 20, 120), and the source
+ *     keeps at least 20. A district already moving this year (any move) is not used; each district at most once.
+ * Trial values (D4b Human review Q7); final values in D4c.
+ */
+export const POPULATION_D4B_ID='population-d4b-review' as const;
+export interface PopulationSettingD4b {
+ readonly id:string;
+ /** P1: the districts' growth from their coverage (replaces the civilization-wide capacity, pressure and food rate) */
+ readonly growth:boolean;
+ /** with P1, keep the food drift's pressure term (cause analysis only, D4b Human review Q2) */
+ readonly keepPressureFood:boolean;
+ readonly c0:number;readonly a:number;
+ readonly knowledgeYield:boolean;readonly foodFromSupply:boolean;readonly districts:boolean;
+ /** famine's population loss applied (false: cause analysis only, D4b Human review Q4) */
+ readonly famineEffect:boolean;
+ /** the D4a indicator setting under it */
+ readonly indicators:'xkc'|'xkc-nofloor-k';
+}
+const S=(id:string,o:Partial<Omit<PopulationSettingD4b,'id'>>):PopulationSettingD4b=>Object.freeze({id,growth:true,keepPressureFood:false,c0:.95,a:.24,knowledgeYield:false,foodFromSupply:false,districts:false,famineEffect:true,indicators:'xkc',...o});
+export const POPULATION_SETTINGS_D4B=Object.freeze({
+ 'p1':S('p1',{}),
+ 'p1-pressure':S('p1-pressure',{keepPressureFood:true}),
+ 'p1-c090':S('p1-c090',{c0:.90}),
+ 'p1-c100':S('p1-c100',{c0:1}),
+ 'p1-nofamine':S('p1-nofamine',{famineEffect:false}),
+ 'p1-nofloor':S('p1-nofloor',{indicators:'xkc-nofloor-k'}),
+ 'p2':S('p2',{knowledgeYield:true}),
+ 'p2-nofloor':S('p2-nofloor',{knowledgeYield:true,indicators:'xkc-nofloor-k'}),
+ 'p3':S('p3',{foodFromSupply:true}),
+ 'p3-nofloor':S('p3-nofloor',{foodFromSupply:true,indicators:'xkc-nofloor-k'}),
+ 'p4':S('p4',{districts:true}),
+ 'p1234':S('p1234',{knowledgeYield:true,foodFromSupply:true,districts:true}),
+ 'p1234-nofloor':S('p1234-nofloor',{knowledgeYield:true,foodFromSupply:true,districts:true,indicators:'xkc-nofloor-k'}),
+});
+export type PopulationSettingName=keyof typeof POPULATION_SETTINGS_D4B;
+export const isPopulationSetting=(x:unknown):x is PopulationSettingD4b=>Object.values(POPULATION_SETTINGS_D4B).includes(x as PopulationSettingD4b);
+
+export const P4=Object.freeze({emptyBelow:20,settleBelow:.95,settleShare:.01,settleMin:20,settleMax:120,keep:20});
+export const EPIDEMIC=.0012,FLOOR=60;
+const clamp=(v:number,a:number,b:number)=>Math.min(b,Math.max(a,v));
+
+/** P1: a district's growth rate from its coverage of the year before (undefined: no confirmed year yet → 0). */
+export function districtGrowth(coverage:number|undefined,setting:PopulationSettingD4b,epidemic:boolean):number {
+ if(coverage===undefined)return 0;
+ return clamp(setting.a*(coverage-setting.c0)-(epidemic?EPIDEMIC:0),-.025,.012);
+}
+/** P1: the people after a year's growth; a district of 0 stays 0 (no natural growth from nobody). */
+export const grown=(people:number,g:number):number=>people<=0?0:Math.max(0,Math.round(people*(1+g)));
+/** P1: the floor 60 of the civilization, added to the most populated inhabited district only. Returns what was added. */
+export function applyFloor(people:number[],districts:number):number {
+ const total=people.slice(0,districts).reduce((a,b)=>a+b,0);if(total>=FLOOR)return 0;
+ let at=-1;for(let i=0;i<districts;i++)if(people[i]!>0&&(at<0||people[i]!>people[at]!))at=i;
+ if(at<0)at=0;// nobody anywhere: production's floor (never reached while people move only between districts)
+ people[at]!+=FLOOR-total;return FLOOR-total;
+}
+/** P2: the knowledge factor of the harvest. */
+export const knowledgeYield=(knowledge:number):number=>.85+.30*clamp(knowledge,0,100)/100;
+/** P3: the target of the civilization's food from the districts' supply. */
+export function supplyFoodTarget(windows:readonly (readonly number[])[],people:readonly number[],reserves:readonly number[]):{target:number;coverage:number;reserveShare:number}|null {
+ const total=people.reduce((a,b)=>a+b,0);if(total<=0||windows.some(w=>w.length===0))return null;
+ const mean=(a:readonly number[])=>a.reduce((x,y)=>x+y,0)/a.length;
+ const coverage=windows.reduce((a,w,i)=>a+mean(w)*people[i]!,0)/total,reserveShare=reserves.reduce((a,b)=>a+b,0)/total;
+ return {target:clamp(100*coverage-20+40*reserveShare,0,100),coverage,reserveShare};
+}
+export interface DistrictMove {readonly from:number;readonly to:number;readonly amount:number;readonly kind:'emptied'|'resettled'}
+/**
+ * P4: the emptying and resettlement moves of a year (pure). `coverage` is each district's 5-year mean, `settle` each
+ * district's yield × this year's harvest factor, `busy` the districts already moving this year.
+ */
+export function districtMoves(people:readonly number[],coverage:readonly number[],settle:readonly number[],neighbours:readonly (readonly number[])[],busy:ReadonlySet<number>):DistrictMove[] {
+ const used=new Set(busy),moves:DistrictMove[]=[];
+ for(let i=0;i<people.length;i++){
+  if(used.has(i)||!(people[i]!>0&&people[i]!<P4.emptyBelow))continue;
+  const to=neighbours[i]!.filter(j=>!used.has(j)&&people[j]!>0).sort((a,b)=>coverage[b]!-coverage[a]!||a-b)[0];
+  if(to===undefined)continue;// no inhabited neighbour to take them (or the last inhabited district): not forced
+  moves.push({from:i,to,amount:people[i]!,kind:'emptied'});used.add(i);used.add(to);
+ }
+ for(let e=0;e<people.length;e++){
+  if(used.has(e)||people[e]!==0||!(settle[e]!>=1))continue;
+  const s=neighbours[e]!.filter(j=>!used.has(j)&&people[j]!>0&&coverage[j]!<P4.settleBelow).sort((a,b)=>coverage[a]!-coverage[b]!||a-b)[0];
+  if(s===undefined)continue;
+  const n=clamp(Math.floor(people[s]!*P4.settleShare),P4.settleMin,P4.settleMax);
+  if(people[s]!-n<P4.keep)continue;// the source would empty: no move
+  moves.push({from:s,to:e,amount:n,kind:'resettled'});used.add(s);used.add(e);
+ }
+ return moves;
+}
