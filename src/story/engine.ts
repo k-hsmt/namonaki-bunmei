@@ -45,6 +45,8 @@ export interface ReviewLandProgression {
  readonly observeInteractionInternal?:InteractionObserverInternal;
  /** Issue #40 D2a: review-only event policy (story/event-policy-d2a-review). Production never passes it. */
  readonly eventPolicyInternal?:import('./event-policy-d2a-review.js').EventPolicyInternal;
+ /** Issue #40 D4b-2: review-only land of the districts (story/land-productivity-d4b2-review). Production never passes it. */
+ readonly reviewProductivityInternal?:import('./land-productivity-d4b2-review.js').ReviewProductivity;
  readonly coupledEconomy?:()=>import('./coupled-economy-policy-internal.js').CoupledAnnualModifier;
  placeFacility:(state:CivilizationState,siteIndex:number,candidate:Readonly<import('./settlement-history.js').Building>)=>
   {status:'clear';x:number;y:number}|{status:'hold'};
@@ -108,6 +110,8 @@ function finishYear(s:CivilizationState,land?:ReviewLandProgression):void {
   for(let i=0;i<harvestFactors.length;i++)harvestFactors[i]=harvestFactors[i]!*knowledgeYield(k);}
  // Issue #40 D4b (review-only controlled case, never a natural run): one district's land yields nothing for a while
  const control=popSetting?.control;if(control&&s.year>=control.from&&s.year<control.to)harvestFactors[control.district]=0;
+ // Issue #40 D4b-2 (review-only): L2, #144's coefficient of each district's yield (1 in D4b-2), apart from the irrigation's
+ const productivity=land?.reviewProductivityInternal;if(productivity)for(let i=0;i<harvestFactors.length;i++)harvestFactors[i]=harvestFactors[i]!*productivity.q[i]!;
  s.economy??=createRegionalEconomy();
  const observer=land?.observeEconomy;if(observer!==undefined&&typeof observer!=='function')throw Error('Invalid economy observer');
  const receiptObserver=land?.captureCoupledReceiptInternal;if(receiptObserver!==undefined&&(land?.mode==='generated-review-only'||typeof receiptObserver!=='function'||observer!==undefined))throw Error('Private receipt capture requires an exclusive coupled writer');
@@ -118,6 +122,7 @@ function finishYear(s:CivilizationState,land?:ReviewLandProgression):void {
   harvestFactors,blockedRegions:new Set(flood?['river']:[]),disruptionId:flood?.id,
   granaries:s.society?.sites.map(site=>site.practices.some(p=>p.kind==='granary'&&p.active)),
   ...(popSetting?.districts?{reviewDistrictMoves:true}:{}),
+  ...(productivity?{reviewLand:{land:productivity.landAt(s.year),yield:productivity.yield}}:{}),
  };
  const totals=updateRegionalEconomy(s.economy,ledger.people,s.year,conditions,event=>{const id=entry(s,'地域',event.title,event.body,event.causes,true,event.relatedIds);if(observer||receiptObserver||interactionObserver)records.push({id,event});return id;},ledger.legacy?.year);
  if(interactionObserver)interactionObserver(frozenInteractionCaptureInternal(s.year,totals,s.economy.routes,records.map(r=>r.id),s.economy.districts));

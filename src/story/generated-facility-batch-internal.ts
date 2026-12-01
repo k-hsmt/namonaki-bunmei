@@ -1,3 +1,4 @@
+import {reviewProductivity} from './land-productivity-d4b2-review.js';
 import {bindTerrainReviewInternal,terrainForReviewAtInternal,type TerrainReviewProvider} from './terrain-review-binding-internal.js';
 import {runGeneratedLandBatch,type LandPhaseObserver} from './generated-land-batch-internal.js';
 import {assertProductionBoundary,coupledTrialBoundary,economicProductionBoundary,terrainChangeTrialBoundary,terrainProductionBoundary} from './trial-boundary.js';
@@ -153,5 +154,7 @@ export function chooseAutomaticallyGeneratedFacilityReview(input:GeneratedFacili
 /** Production terrain owns a separate land boundary, sharing only the private batch mechanics. */
 export function createTerrainProductionFacilityBatch(input:GeneratedFacilityReview,extension:GeneratedLandReviewExtension,prepare:()=>CoupledAnnualModifier,captureCoupledReceiptInternal:CoupledReceiptObserverInternal,terrainAt:TerrainReviewProvider,observeInteraction?:InteractionObserverInternal,eventPolicy?:import('./event-policy-d2a-review.js').EventPolicyInternal){
  const review=mutableCopy(input,'terrain-production');bindTerrainReviewInternal(review,terrainAt);const base=policyFor(review,extension);
- return batchFor(review,{...base,captureCoupledReceiptInternal,mode:'terrain-production-v1',coupledEconomy:prepare,...(observeInteraction?{observeInteractionInternal:observeInteraction}:{}),...(eventPolicy?{eventPolicyInternal:eventPolicy}:{})},prepare);
+ // Issue #40 D4b-2 (review-only): the land of the districts from this world's initial terrain and seed (never stored)
+ const population=eventPolicy?.population,productivity=population&&(population.land==='terrain-l1'||population.sensitivity)?reviewProductivity(population,review):undefined;
+ return batchFor(review,{...base,captureCoupledReceiptInternal,mode:'terrain-production-v1',coupledEconomy:prepare,...(observeInteraction?{observeInteractionInternal:observeInteraction}:{}),...(eventPolicy?{eventPolicyInternal:eventPolicy}:{}),...(productivity?{reviewProductivityInternal:productivity}:{})},prepare);
 }

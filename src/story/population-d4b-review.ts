@@ -20,7 +20,8 @@
  * Trial values (D4b Human review Q7); final values in D4c.
  */
 export const POPULATION_D4B_ID='population-d4b-review' as const;
-export interface PopulationSettingD4b {
+import type {LandSettingD4b2} from './land-productivity-d4b2-review.js';
+export interface PopulationSettingD4b extends LandSettingD4b2 {
  readonly id:string;
  /** P1: the districts' growth from their coverage (replaces the civilization-wide capacity, pressure and food rate) */
  readonly growth:boolean;
@@ -68,6 +69,13 @@ export const POPULATION_SETTINGS_D4B=Object.freeze({
  'p134-control-hills-up':S('p134-control-hills-up',{foodFromSupply:true,districts:true,control:Object.freeze({district:1,from:300,to:900}),lossRounding:'up'}),
  // the river (the only district with practices in these worlds, and the irrigation's district), the same way
  'p134-control-river-up':S('p134-control-river-up',{foodFromSupply:true,districts:true,control:Object.freeze({district:0,from:300,to:900}),lossRounding:'up'}),
+ // D4b-2 (Human review Q3, Q5; docs/issue40-d4b2-design.md): the land from the terrain (L1), and sensitivity only
+ 'p134-L1':S('p134-L1',{foodFromSupply:true,districts:true,land:'terrain-l1'}),
+ 'p134-L1-up':S('p134-L1-up',{foodFromSupply:true,districts:true,land:'terrain-l1',lossRounding:'up'}),
+ 'p134-S-world20':S('p134-S-world20',{foodFromSupply:true,districts:true,sensitivity:Object.freeze({world:.2})}),
+ 'p134-S-world40':S('p134-S-world40',{foodFromSupply:true,districts:true,sensitivity:Object.freeze({world:.4})}),
+ 'p134-S-district30':S('p134-S-district30',{foodFromSupply:true,districts:true,sensitivity:Object.freeze({district:.3})}),
+ 'p134-S-era':S('p134-S-era',{foodFromSupply:true,districts:true,sensitivity:Object.freeze({era:true})}),
  // the coast (D4b-2 review: the third district)
  'p134-control-coast-up':S('p134-control-coast-up',{foodFromSupply:true,districts:true,control:Object.freeze({district:2,from:300,to:900}),lossRounding:'up'}),
  'p1234-nofloor':S('p1234-nofloor',{knowledgeYield:true,foodFromSupply:true,districts:true,indicators:'xkc-nofloor-k'}),

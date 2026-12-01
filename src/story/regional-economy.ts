@@ -54,6 +54,8 @@ export interface AnnualConditions {
   granaries?: readonly boolean[];
   /** Issue #40 D4b (review-only P4): emptying and resettlement of districts. Production never sets it. */
   reviewDistrictMoves?: boolean;
+  /** Issue #40 D4b-2 (review-only): each district's land and yield in place of the table. Production never sets it. */
+  reviewLand?: { readonly land: readonly number[]; readonly yield: readonly number[] };
 }
 
 export interface AnnualEconomyTotals {harvest:number[];imports:number[];traded:number[];discarded:number[];moves:{from:number;to:number;amount:number;kind?:DistrictMove['kind']}[]}
@@ -88,11 +90,12 @@ export function updateRegionalEconomy(
   legacyYear?: number,
 ): AnnualEconomyTotals {
   const harvests:number[]=[];
+  const landOf = (i: number) => conditions.reviewLand?.land[i] ?? places[i]!.land;
+  const yieldOf = (i: number) => conditions.reviewLand?.yield[i] ?? places[i]!.yield;
   const population = people.slice(0, places.length);
   const balances = economy.districts.map((district, i) => {
-    const place = places[i]!;
     const demand = population[i]!;
-    const harvest = Math.floor(Math.min(demand, place.land) * place.yield * conditions.harvestFactors[i]!);
+    const harvest = Math.floor(Math.min(demand, landOf(i)) * yieldOf(i) * conditions.harvestFactors[i]!);
     harvests.push(harvest);
     return district.reserve + harvest - demand;
   });
@@ -180,9 +183,9 @@ export function updateRegionalEconomy(
     }
   }
   // Issue #40 D4b (review-only P4): read before any move of the year; a district already moving is not used
-  const review = conditions.reviewDistrictMoves ? districtMoves(population, coverage, places.map((place, i) => place.yield * conditions.harvestFactors[i]!),
+  const review = conditions.reviewDistrictMoves ? districtMoves(population, coverage, places.map((_, i) => yieldOf(i) * conditions.harvestFactors[i]!),
     regions.map(region => region.neighbors.map(id => regions.findIndex(candidate => candidate.id === id))), new Set(moves.flatMap(m => [m.from, m.to])),
-    balances.map(b => Math.max(0, b)), places.map(place => place.land)) : [];
+    balances.map(b => Math.max(0, b)), places.map((_, i) => landOf(i))) : [];
   for (const { from, to, amount } of moves) {
     people[from]! -= amount;
     people[to]! += amount;
