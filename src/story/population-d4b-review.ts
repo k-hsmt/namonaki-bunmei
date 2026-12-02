@@ -39,6 +39,8 @@ export interface PopulationSettingD4b extends LandSettingD4b2 {
   * be settled again once its land yields. Not counted in the natural comparisons.
   */
  readonly control?:{readonly districts:readonly number[];readonly from:number;readonly to:number};
+ /** A controlled case only (D4b final review): the districts' routes are closed in the years [from, to) (no trade, no aid) */
+ readonly isolate?:{readonly districts:readonly number[];readonly from:number;readonly to:number};
  /**
   * How a loss is made whole people. 'round' (the reviewed P1): round(people × (1 + g)); a district of 20 or fewer
   * never loses anyone at g ≥ −0.025 (20 × 0.975 = 19.5 rounds to 20), so P4's emptying under 20 cannot follow from
@@ -83,6 +85,9 @@ export const POPULATION_SETTINGS_D4B=Object.freeze({
  'p134-L1-up-C1':S('p134-L1-up-C1',{foodFromSupply:true,districts:true,land:'terrain-l1',lossRounding:'up',climate:'s1'}),
  'p134-L1-up-C1q':S('p134-L1-up-C1q',{foodFromSupply:true,districts:true,land:'terrain-l1',lossRounding:'up',climate:'s1-q'}),
  'p134-L1-up-C1-sea':S('p134-L1-up-C1-sea',{foodFromSupply:true,districts:true,land:'terrain-l1',lossRounding:'up',climate:'s1-sea'}),
+ // D4b final review: the adopted C1 with the hills cut off from any trade for 3000 years (run on a harsh world, where the
+ // hills are small: tundra-7, seed 126)
+ 'p134-L1-up-C1-control-isolate-hills':S('p134-L1-up-C1-control-isolate-hills',{foodFromSupply:true,districts:true,land:'terrain-l1',lossRounding:'up',climate:'s1',isolate:Object.freeze({districts:Object.freeze([1]),from:300,to:3300})}),
  // the coast (D4b-2 review: the third district)
  'p134-control-coast-up':S('p134-control-coast-up',{foodFromSupply:true,districts:true,control:Object.freeze({districts:Object.freeze([2]),from:300,to:900}),lossRounding:'up'}),
  'p1234-nofloor':S('p1234-nofloor',{knowledgeYield:true,foodFromSupply:true,districts:true,indicators:'xkc-nofloor-k'}),
@@ -106,7 +111,11 @@ export const grown=(people:number,g:number,lossRounding:'round'|'up'='round'):nu
 export function applyFloor(people:number[],districts:number):number {
  const total=people.slice(0,districts).reduce((a,b)=>a+b,0);if(total>=FLOOR)return 0;
  let at=-1;for(let i=0;i<districts;i++)if(people[i]!>0&&(at<0||people[i]!>people[at]!))at=i;
- if(at<0)at=0;// nobody anywhere: production's floor (never reached while people move only between districts)
+ // D4b final review: nobody anywhere is unreachable, and refused rather than refilled. The civilization has at least 60
+ // at the start of a year (this floor, and production's floor of 60 on every event and choice); a year's growth takes
+ // at most ceil(n × 0.025) ≤ n/40 + 1 from a district of n, so some district of at least 20 keeps at least 19; P4 never
+ // empties the last inhabited district. The extinction of the whole civilization is Issue #41's.
+ if(at<0)throw Error('population: no inhabited district to hold the floor (unreachable; extinction is Issue #41)');
  people[at]!+=FLOOR-total;return FLOOR-total;
 }
 /** P2: the knowledge factor of the harvest. */

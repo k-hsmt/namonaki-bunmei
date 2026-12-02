@@ -37,18 +37,22 @@ import {checkObservation} from './lib/history40-observation.mjs';
 
 // HISTORY40_D4B2_SET=c144: Issue #144 stage 1's comparison (the four settings of its Human review §9), out artifacts/issue144-s1
 const SET=process.env.HISTORY40_D4B2_SET??'d4b2';
-const out=SET==='c144'?'artifacts/issue144-s1':'artifacts/history40-d4b2',quick=process.env.HISTORY40_D4B2_QUICK==='1';
+// HISTORY40_D4B2_SET=final: D4b's final verification (Human review of #144 stage 1, Q3): the two bases with and without
+// the D3e experience weights A + B; HISTORY40_D4B2_GROUP=acceptance runs it on the independent seed group (the first ten
+// acceptance seeds of each biome, never used to set a value), tuning (default) on the 70 worlds of the comparisons
+const GROUP=process.env.HISTORY40_D4B2_GROUP??'tuning';if(!['tuning','acceptance'].includes(GROUP))throw Error('unknown seed group');
+const out=SET==='c144'?'artifacts/issue144-s1':SET==='final'?`artifacts/history40-d4b-final-${GROUP}`:'artifacts/history40-d4b2',quick=process.env.HISTORY40_D4B2_QUICK==='1';
 const [shard,shards]=(process.env.HISTORY40_D4B2_SHARD??'0/1').split('/').map(Number),merge=Number(process.env.HISTORY40_D4B2_MERGE??0);
 const HORIZON=quick?1500:5000,PER_BIOME=quick?1:10,BIOMES=quick?['steppe','grassland']:BIOME_KINDS,OBSERVE=quick?500:2500,SAVE_AFTER=quick?500:2500,SAVE_CONTINUE=quick?700:3000;
-const D3E='hardship-linked+decisions-d2b+episodes-all-d3e',SETTINGS=SET==='c144'?['p134-L1-up','p134-L1-up-C1','p134-L1-up-C1q','p134-L1-up-C1-sea']:['p134','p134-L1','p134-L1-up','p134-S-world20','p134-S-world40','p134-S-district30','p134-S-era'];
-const RUNS=Object.fromEntries(SETTINGS.map(k=>[k,`${D3E}+population-d4b-${k}`])),SAVED=SET==='c144'?['p134-L1-up-C1','p134-L1-up-C1q']:['p134-L1','p134-L1-up'],REF=SETTINGS[0];
+const D3E='hardship-linked+decisions-d2b+episodes-all-d3e',SETTINGS=SET==='final'?['p134-L1-up','p134-L1-up-C1','p134-L1-up+AB','p134-L1-up-C1+AB']:SET==='c144'?['p134-L1-up','p134-L1-up-C1','p134-L1-up-C1q','p134-L1-up-C1-sea']:['p134','p134-L1','p134-L1-up','p134-S-world20','p134-S-world40','p134-S-district30','p134-S-era'];
+const RUNS=Object.fromEntries(SETTINGS.map(k=>[k,k.endsWith('+AB')?`${D3E}+weights-d3e-ab+population-d4b-${k.slice(0,-3)}`:`${D3E}+population-d4b-${k}`])),SAVED=SET==='final'?['p134-L1-up-C1','p134-L1-up-C1+AB']:SET==='c144'?['p134-L1-up-C1','p134-L1-up-C1q']:['p134-L1','p134-L1-up'],REF=SETTINGS[0];
 const CV_YEARS=[1000,2000,3000,4000,5000].filter(y=>y<=HORIZON);
 const SMALL=20000,SMALL_SPAN=500,FLOOR=60,LOCAL=2000;
 const failures=[],check=(ok,m)=>{if(!ok){failures.push(m);if(failures.length<=50)console.error('FAIL',m);}return ok;};
 const sha=s=>createHash('sha256').update(s).digest('hex'),ms=t=>Math.round(performance.now()-t);
 const started=performance.now(),startedAt=new Date().toISOString();
 const allocation=allocateSeeds({tuning:10,acceptance:20});
-const cases=BIOMES.flatMap(b=>allocation.biomes[b].tuning.slice(0,PER_BIOME).map((seed,rank)=>({id:`${b}-${rank+1}`,biome:b,seed,rank})));
+const cases=BIOMES.flatMap(b=>allocation.biomes[b][GROUP].slice(0,PER_BIOME).map((seed,rank)=>({id:`${b}-${rank+1}`,biome:b,seed,rank})));
 const r3=v=>v===null||v===undefined||!Number.isFinite(v)?null:Math.round(v*1000)/1000,mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
 const median=a=>{const b=[...a].sort((x,y)=>x-y),n=b.length;return n?n%2?b[(n-1)/2]:(b[n/2-1]+b[n/2])/2:null;};
 const corr=(a,b)=>{const ma=mean(a),mb=mean(b);let sab=0,sa=0,sb=0;for(let i=0;i<a.length;i++){sab+=(a[i]-ma)*(b[i]-mb);sa+=(a[i]-ma)**2;sb+=(b[i]-mb)**2;}return sa&&sb?sab/Math.sqrt(sa*sb):null;};
@@ -117,11 +121,17 @@ function extraMeasures(c,name,r,{pop,dist,years,setting}){
  const legacies={active:Object.values(s.memory?.legacies??{}).filter(l=>l.strength>0).length,formed:s.history.filter(h=>/^legacy-formed-/.test(h.kind??'')).length};
  const events=Object.fromEntries(['fish','fishing_ban','navigation','first_port','famine','disease','migration'].map(k=>[k,s.history.filter(h=>h.kind===k).length]));
  const small=[0,1,2].map(i=>({min:Math.min(...dist.slice(1).map(p=>p[i])),under2000:dist.slice(1).filter(p=>p[i]>0&&p[i]<2000).length,under500:dist.slice(1).filter(p=>p[i]>0&&p[i]<500).length,lateCoverage:r3(mean(late(caps).map(x=>x.economy.districts[i].coverage??1)))}));
- return {episodes,legacies,events,small,decline,series,rounding:{bySize:rounding.map((o,k)=>({size:sizes[k][0],lossYears:o.lossYears,lossRatio:o.lossExact?r3(o.lossActual/o.lossExact):null,lossStall:o.lossStall,
+ // D4b final verification: the scale each district held, year by year from 1001; the people of each district from 1001;
+ // the crossings of 20,000 people; at each small-stable period, the practices, coverage and inhabited districts
+ const scaleYears=[0,1,2].map(i=>{const n=[0,0,0,0];for(let y=1001;y<=HORIZON;y++){const v=siteAt(s.observation.sites,i,y);if(v?.inhabited)n[v.scale]++;}return n;});
+ const lateMin=[0,1,2].map(i=>Math.min(...dist.slice(1001).map(p=>p[i])));
+ let crossings=0;for(let y=1001;y<=HORIZON;y++)if((pop[y]<20000)!==(pop[y-1]<20000))crossings++;
+ const minPop=Math.min(...pop.slice(1001)),under20k=pop.slice(1001).filter(v=>v<20000).length;
+ return {scaleYears,lateMin,crossings20k:crossings,minPopLate:minPop,under20kYears:under20k,episodes,legacies,events,small,decline,series,rounding:{bySize:rounding.map((o,k)=>({size:sizes[k][0],lossYears:o.lossYears,lossRatio:o.lossExact?r3(o.lossActual/o.lossExact):null,lossStall:o.lossStall,
   gainYears:o.gainYears,gainRatio:o.gainExact?r3(o.gainActual/o.gainExact):null,gainStall:o.gainStall})),emptiedByRounding},supports,emptyPeriods:empty};
 }
 function measure(c,name,r,ref){
- const s=r.s,years=r.receipts.filter(x=>x.kind==='year'),setting=POPULATION_SETTINGS_D4B[name];
+ const s=r.s,years=r.receipts.filter(x=>x.kind==='year'),setting=POPULATION_SETTINGS_D4B[name.replace(/\+AB$/,'')];
  check(years.length===HORIZON,`${c.id} ${name}: ${years.length} yearly receipts`);
  const pop=populationTotalsBetween(s.observation,0,HORIZON).map(x=>x.population);
  const dist=Array.from({length:HORIZON+1},(_,y)=>observationAt(s.observation,y).residents.slice(0,3).map(x=>x.population));
@@ -167,7 +177,10 @@ function measure(c,name,r,ref){
  const floorTouch=y=>pop[y]<=FLOOR||(setting&&years[y-1]?.districts?.floorAdded>0);
  const civ=stablePeriods(pop,SMALL,floorTouch).map(p=>({...p,scaleMax:Math.max(...[0,1,2].map(i=>siteAt(s.observation.sites,i,p.end)?.scale??0)),
   inhabitedMin:Math.min(...Array.from({length:Math.floor((p.end-p.start)/10)+1},(_,k)=>dist[p.start+10*k].filter(v=>v>0).length)),
-  coverage:r3(mean(cov.slice(p.start-1,p.end))),practices:s.society.sites.flatMap(x=>x.practices).filter(x=>x.active).length}));
+  coverage:r3(mean(cov.slice(p.start-1,p.end))),practices:s.society.sites.flatMap(x=>x.practices).filter(x=>x.active).length,
+  practicesMid:[0,1,2].reduce((a,i)=>a+(siteAt(s.observation.sites,i,Math.floor((p.start+p.end)/2))?.practices.filter(x=>x.active).length??0),0),
+  districtsMin:[0,1,2].map(i=>Math.min(...dist.slice(p.start,p.end+1).map(q=>q[i]))),
+  scales:[0,1,2].map(i=>{const n=[0,0,0,0];for(let y=p.start;y<=p.end;y++){const v=siteAt(s.observation.sites,i,y);if(v?.inhabited)n[v.scale]++;}return n;})}));
  const local=[0,1,2].flatMap(i=>stablePeriods(dist.map(p=>p[i]),LOCAL,()=>false).map(p=>({...p,district:i})));
  const kinds={};for(const h of s.history){const k=recordClass(h);kinds[k]=(kinds[k]??0)+1;}
  const late=k=>k.slice(-2000);
@@ -273,6 +286,15 @@ function summaryOf(name){
   climateCorr:(()=>{const ws=ok.filter(w=>R(w).population.basis.climate);if(!ws.length)return null;const s=w=>{const c=R(w).population.basis.climate;return mean(c.kappa);};
    return {popKappa:r3(corr(ws.map(w=>R(w).population.late),ws.map(s))),popCapacity:r3(corr(ws.map(w=>R(w).population.late),ws.map(w=>R(w).population.capacityLate))),
     riverYieldKappa:r3(corr(ws.map(w=>R(w).population.yield[0]),ws.map(w=>R(w).population.basis.climate.kappa[0])))};})(),
+  final:{scaleYears:[0,1,2].map(i=>[0,1,2,3].map(k=>pick(r=>r.scaleYears?.[i]?.[k]))),lateMin:[0,1,2].map(i=>pick(r=>r.lateMin?.[i])),
+   crossings20k:pick(r=>r.crossings20k),minPopLate:pick(r=>r.minPopLate),under20kWorlds:ok.filter(w=>R(w).under20kYears>0).length,
+   smallStableDetail:ok.flatMap(w=>R(w).smallStable.map(p=>({id:w.id,seed:w.seed,...p,crossings20k:R(w).crossings20k,lateMin:R(w).lateMin}))),
+   localStableDetail:ok.flatMap(w=>R(w).localStable.map(p=>({id:w.id,...p}))),
+   // L1 × #144 on the river where water matters (desert, steppe): each one's share of the river's capacity and yield
+   overlap:Object.fromEntries(['desert','steppe'].map(b=>{const ws=ok.filter(w=>w.biome===b&&R(w).population.basis.climate);if(!ws.length)return [b,null];
+    const arable=ws.map(w=>R(w).population.basis.arable[0]/23517.4),yieldF=ws.map(w=>R(w).population.yield[0]/1.2),kappa=ws.map(w=>R(w).population.basis.climate.kappa[0]);
+    return [b,{worlds:ws.length,arableRatio:r3(mean(arable)),yieldFactor:r3(mean(yieldF)),kappa:r3(mean(kappa)),corrYieldKappa:r3(corr(yieldF,kappa)),
+     logShare:{arable:r3(mean(arable.map(Math.log))),yield:r3(mean(yieldF.map(Math.log))),kappa:r3(mean(kappa.map(Math.log)))},riverShare:r3(mean(ws.map(w=>R(w).districts.shares?.[0]??0)))}];}))},
   kindsNotInP134:[...new Set(ok.flatMap(w=>Object.keys(R(w).kinds).filter(k=>!refKinds.has(k))))].sort()};
 }
 const results={issue:40,stage:'D4b',measureId:MEASURE_ID,quick,horizon:HORIZON,runs:RUNS,settings:POPULATION_SETTINGS_D4B,cases:cases.map(c=>({id:c.id,biome:c.biome,seed:c.seed})),
@@ -283,5 +305,5 @@ const resultsJson=JSON.stringify(results,(k,v)=>k==='ms'?undefined:v);
 const runtime={startedAt,finishedAt:new Date().toISOString(),totalMs:ms(started),commit,dirtyWorktree:dirty,node:process.version,platform:`${os.platform()} ${os.release()} ${os.arch()}`,cpu:os.cpus()[0]?.model??null};
 await mkdir(out,{recursive:true});
 await writeFile(`${out}/report.json`,JSON.stringify({status:failures.length?'FAILED':'PASSED',resultsSha256:sha(resultsJson),runtime,results},null,1)+'\n');
-console.log(JSON.stringify({type:SET==='c144'?'issue144-s1':'issue40-d4b2',status:failures.length?'FAILED':'PASSED',failures:failures.length,worlds:worlds.length,resultsSha256:sha(resultsJson),totalMs:runtime.totalMs,out}));
+console.log(JSON.stringify({type:SET==='c144'?'issue144-s1':SET==='final'?'issue40-d4b-final-'+GROUP:'issue40-d4b2',status:failures.length?'FAILED':'PASSED',failures:failures.length,worlds:worlds.length,resultsSha256:sha(resultsJson),totalMs:runtime.totalMs,out}));
 if(failures.length)process.exitCode=1;

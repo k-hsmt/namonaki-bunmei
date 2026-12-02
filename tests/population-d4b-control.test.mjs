@@ -148,3 +148,22 @@ test('controlled case hills-noroom-up (seed 11): the hills empty by their own de
  const restored=await restoreReviewSave(JSON.parse(JSON.stringify(await prepareReviewSave(r.snapshot.world))));
  assert.equal(JSON.stringify(restored.terrain.review.state),JSON.stringify(r.snapshot.world.terrain.review.state));
 });
+
+test('controlled case C1 isolate-hills (tundra-7, seed 126): a small district with no trade for 3000 years keeps its people', async () => {
+ const H=3400,r=await run(P+'p134-L1-up-C1-control-isolate-hills',H,1800,126),{s,captures}=r;
+ const capture=y=>captures.find(c=>c.year===y),at=y=>observationAt(s.observation,y).residents.map(x=>x.population);
+ const route=links.findIndex(l=>(l.from===0&&l.to===1)||(l.from===1&&l.to===0));
+ for(let y=300;y<3300;y++){const c=capture(y);
+  assert.equal(c.traded[route],0,`trade ${y}`);assert.equal(c.economy.imports[1],0,`imports ${y}`);// no aid by trade
+  assert.ok(at(y)[1]>=1000,`the hills ${y}: ${at(y)[1]}`);}
+ assert.equal(s.history.filter(h=>/^丘陵に人が住まなくなる$/.test(h.title)).length,0);
+ assert.ok(s.history.some(h=>h.year===300&&h.title==='川辺と丘陵を結ぶ往来が途絶える'));
+ const cov=captures.filter(c=>c.year>=1000&&c.year<3300).map(c=>c.economy.districts[1].coverage);
+ assert.ok(cov.reduce((a,b)=>a+b,0)/cov.length>.9,'the hills feed themselves on average');
+ // the civilization never needs the floor
+ for(let y=1;y<=H;y++)assert.ok(at(y).slice(0,3).reduce((a,b)=>a+b,0)>60);
+ checkEpisodeHistory(s);
+ for(const [k,ps] of Object.entries({food:recheckFoodEpisodes(s,captures),trade:recheckTradeEpisodes(s,captures,links),recovery:recheckRecoveryEpisodes(s),society:recheckSocietyEpisodes(s,captures)}))assert.deepEqual(ps,[],k);
+ assert.deepEqual(checkObservation(s,H,phasesAt(s,H),linksAt(s,H),captures),[]);
+ assert.equal(JSON.stringify(s.history.filter(h=>h.year<=1800)),r.snapshot.history);
+});

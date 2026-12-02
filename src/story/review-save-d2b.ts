@@ -34,7 +34,9 @@ export const REVIEW_POLICIES=['hardship-linked','hardship-linked+decisions-d2b',
  // Issue #40 D4a final check: the adopted plan (xkc) with the D3e experience weights A + B on it (reported apart)
  'hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-ab+indicators-d4a-xkc',
  // Issue #40 D4b: the population settings, each on its D4a indicator setting (xkc, or xkc without the knowledge floor)
- ...(Object.keys(POPULATION_SETTINGS_D4B) as PopulationSettingName[]).map(k=>`hardship-linked+decisions-d2b+episodes-all-d3e+population-d4b-${k}` as const)] as const;
+ ...(Object.keys(POPULATION_SETTINGS_D4B) as PopulationSettingName[]).map(k=>`hardship-linked+decisions-d2b+episodes-all-d3e+population-d4b-${k}` as const),
+ // Issue #40 D4b final verification: the bases with the D3e experience weights A + B on them (reported apart)
+ 'hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-ab+population-d4b-p134-L1-up','hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-ab+population-d4b-p134-L1-up-C1'] as const;
 export type ReviewPolicyName=typeof REVIEW_POLICIES[number];
 export type ReviewOperation=readonly ['advance',number,'stop'|'automatic']|readonly ['choose',number|'random'];
 export interface ReviewSave {
@@ -50,7 +52,11 @@ const WEIGHTS:Partial<Record<ReviewPolicyName,{weights?:typeof EXPERIENCE_WEIGHT
  'hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-ab':{weights:EXPERIENCE_WEIGHTS_POLICY_D3E_A,choiceWeights:EXPERIENCE_WEIGHTS_POLICY_D3E_B},
 };
 const INDICATORS_PREFIX='hardship-linked+decisions-d2b+episodes-all-d3e+indicators-d4a-',POPULATION_PREFIX='hardship-linked+decisions-d2b+episodes-all-d3e+population-d4b-';
+const AB_POPULATION_PREFIX='hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-ab+population-d4b-';
 const policyOf=(name:ReviewPolicyName,observeDraw?:(r:EventDrawReceipt)=>void,observeChoice?:(r:ChoiceDrawReceipt)=>void,observeIndicators?:(r:IndicatorReceipt)=>void):EventPolicyInternal=>
+ name.startsWith(AB_POPULATION_PREFIX)?(p=>createEventPolicyD2a('hardship-linked',{...(observeDraw?{observeDraw}:{}),decisions:true,episodes:EPISODE_ALL_D3E,
+  weights:EXPERIENCE_WEIGHTS_POLICY_D3E_A,choiceWeights:EXPERIENCE_WEIGHTS_POLICY_D3E_B,...(observeChoice?{observeChoice}:{}),
+  indicators:INDICATOR_SETTINGS_D4A[p.indicators],population:p,...(observeIndicators?{observeIndicators}:{})}))(POPULATION_SETTINGS_D4B[name.slice(AB_POPULATION_PREFIX.length) as PopulationSettingName]??fail('unknown population setting')):
  name.startsWith(POPULATION_PREFIX)?(p=>createEventPolicyD2a('hardship-linked',{...(observeDraw?{observeDraw}:{}),decisions:true,episodes:EPISODE_ALL_D3E,
   indicators:INDICATOR_SETTINGS_D4A[p.indicators],population:p,...(observeIndicators?{observeIndicators}:{})}))(POPULATION_SETTINGS_D4B[name.slice(POPULATION_PREFIX.length) as PopulationSettingName]??fail('unknown population setting')):
  name.startsWith(INDICATORS_PREFIX)?createEventPolicyD2a('hardship-linked',{...(observeDraw?{observeDraw}:{}),decisions:true,episodes:EPISODE_ALL_D3E,
@@ -71,7 +77,7 @@ export async function advanceReviewWorld(world:ArchitectureProductionWorld,years
  observe?:{readonly draw?:(r:EventDrawReceipt)=>void;readonly choice?:(r:ChoiceDrawReceipt)=>void;readonly economy?:(c:InteractionCaptureInternal)=>void;readonly indicators?:(r:IndicatorReceipt)=>void}):Promise<ArchitectureProductionWorld> {
  const log=logOf(world);if(!Number.isSafeInteger(years)||years<1)fail('invalid years');
  // an indicator observer is accepted on the D3e base and its weighted runs (to measure them) and on the D4a settings
- if(observe?.indicators&&log.policy!=='hardship-linked+decisions-d2b+episodes-all-d3e'&&!WEIGHTS[log.policy]&&!log.policy.startsWith(INDICATORS_PREFIX)&&!log.policy.startsWith(POPULATION_PREFIX))fail('indicator observer needs the D3e base or a D4a setting');
+ if(observe?.indicators&&log.policy!=='hardship-linked+decisions-d2b+episodes-all-d3e'&&!WEIGHTS[log.policy]&&!log.policy.startsWith(INDICATORS_PREFIX)&&!log.policy.startsWith(POPULATION_PREFIX)&&!log.policy.startsWith(AB_POPULATION_PREFIX))fail('indicator observer needs the D3e base or a D4a setting');
  const result=await advanceArchitectureWorld(world,years,choices,{},observe?.economy,policyOf(log.policy,observe?.draw,observe?.choice,observe?.indicators));
  // the years actually run (a 'stop' advance ends at the first branch): replaying them stops at the same branch, and the
  // save's bound on years counts the history, not what was asked for

@@ -164,7 +164,9 @@ test('boundaries (D4b-2 final review Q2): the last person, the floor 60 after th
  assert.equal(grown(20,-.025,'up'),19);assert.equal(grown(20,-.025,'round'),20);assert.equal(grown(0,.012,'up'),0);
  // the floor goes to the most populated inhabited district, after the growth; never to an empty one
  const a=[0,1,0];assert.equal(applyFloor(a,3),59);assert.deepEqual(a,[0,60,0]);
- const b=[0,0,0];applyFloor(b,3);assert.deepEqual(b,[60,0,0]);// nobody anywhere: production's floor (never reached while P4 moves people)
+ // nobody anywhere: unreachable (at least 60 at the start of a year; a year's growth leaves some district at 19 or more), refused
+ assert.throws(()=>applyFloor([0,0,0],3),/unreachable/);
+ for(let n=20;n<=60;n++)assert.ok(grown(n,-.025,'up')>=19&&grown(n,-.025,'round')>=19);
  // in a world: two empty districts and 30 people in the hills; the year's growth, then the floor in the hills only
  const land=p=>({mode:'generated-review-only',eventPolicyInternal:p,placeFacility:()=>({status:'hold'}),afterFacilities:()=>{}});
  const setting=T['p134-L1-up'],policy=createEventPolicyD2a('hardship-linked',{decisions:true,episodes:EPISODE_ALL_D3E,indicators:INDICATOR_SETTINGS_D4A.xkc,population:setting});

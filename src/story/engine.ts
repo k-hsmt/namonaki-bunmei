@@ -138,7 +138,9 @@ function finishYear(s:CivilizationState,land?:ReviewLandProgression):void {
  const interactionObserver=land?.observeInteractionInternal;if(interactionObserver!==undefined&&typeof interactionObserver!=='function')throw Error('Invalid interaction observer');
  const before=observer?beginEconomyCapture(s.economy,ledger.people):undefined,records:import('./economy-observer.js').EconomyCapture['records'][number][]=[];
  const conditions={
-  harvestFactors,blockedRegions:new Set(flood?['river']:[]),disruptionId:flood?.id,
+  harvestFactors,blockedRegions:new Set([...(flood?['river']:[]),
+   // Issue #40 D4b (review-only controlled case): districts cut off from every route for a while
+   ...(popSetting?.isolate&&s.year>=popSetting.isolate.from&&s.year<popSetting.isolate.to?popSetting.isolate.districts.map(d=>regions[d]!.id):[])]),disruptionId:flood?.id,
   granaries:s.society?.sites.map(site=>site.practices.some(p=>p.kind==='granary'&&p.active)),
   ...(popSetting?.districts?{reviewDistrictMoves:true,reviewBusy:justVacated}:{}),
   ...(productivity?{reviewLand:{land:productivity.landAt(s.year),yield:productivity.yield}}:{}),
