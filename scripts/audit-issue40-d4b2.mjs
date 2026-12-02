@@ -155,10 +155,11 @@ function d4cMeasures(c,name,r,{pop,dist,climate}){
   h.years++;if(food<55)h.food55++;if(food<40)h.food40++;if(coh<55)h.coh55++;if(coh<40)h.coh40++;if(drought>0)h.drought++;if(epi>0)h.epidemic++;h.pSum+=p;if(drawn)h.draws++;if(sel)h.events++;}
  const hardship=Object.fromEntries(Object.entries(hard).map(([k,h])=>[k,{years:h.years,...Object.fromEntries(['food55','food40','coh55','coh40','drought','epidemic'].map(q=>[q,r3(h[q]/h.years)])),probability:r3(h.pSum/h.years),drawRate:r3(h.draws/h.years),eventRate:r3(h.events/h.years)}]));
  // 2. cohesion: the yearly drift split (base, the people term above 50,000, food under 30), events, choices; years at 100
- const coh={base:0,population:0,famine:0,events:0,decisions:0,clampedYears:0,at100:0};
+ const coh={base:0,population:0,famine:0,clampLoss:0,events:0,decisions:0,clampedYears:0,at100:0};
  for(const rec of r.receipts){if(!inW(rec.year))continue;for(const x of rec.changes){if(x.dimension!=='cohesion')continue;const real=x.after-x.before;
   if(x.source==='annual'){const people=rec.districts?rec.districts.after.reduce((a,b)=>a+b,0):rec.annual?.populationBefore??0,popTerm=people>50000?-.035:0,food30=x.amount<-.1;
-   if(food30)coh.famine+=real;else{coh.base+=Math.min(real,.035);coh.population+=popTerm;if(Math.abs(real-x.amount)>1e-9)coh.clampedYears++;}}
+   // nominal terms (what the rule asks) and what the bounds 0..100 took away
+   if(food30){coh.famine+=x.amount-popTerm;coh.population+=popTerm;}else{coh.base+=.035;coh.population+=popTerm;}coh.clampLoss+=real-x.amount;if(Math.abs(real-x.amount)>1e-9)coh.clampedYears++;}
   else if(x.source.startsWith('event:'))coh.events+=real;else coh.decisions+=real;}}
  for(let y=W0;y<=HORIZON;y++)if(s.observation.metrics.values[y][1]>=99.999)coh.at100++;
  // 3. housing: transitions and the years each block stayed in a state
@@ -468,7 +469,7 @@ function summaryOf(name){
   d4c:(()=>{const xs=ok.map(w=>R(w).d4c).filter(Boolean);if(!xs.length)return null;const sum=(f)=>xs.reduce((a,x)=>a+(f(x)??0),0),dist_=f=>distribution(xs.map(f).filter(v=>v!==null&&v!==undefined&&Number.isFinite(v)));
    const phases=['normal','pre','decline','recovery'];
    return {hardship:Object.fromEntries(phases.map(ph=>[ph,Object.fromEntries(['years','food55','food40','coh55','coh40','drought','epidemic','probability','drawRate','eventRate'].map(k=>[k,dist_(x=>x.hardship[ph]?.[k])]))])),
-    cohesion:Object.fromEntries(['base','population','famine','events','decisions','clampedYears','at100'].map(k=>[k,dist_(x=>x.cohesion[k])])),
+    cohesion:Object.fromEntries(['base','population','famine','clampLoss','events','decisions','clampedYears','at100'].map(k=>[k,dist_(x=>x.cohesion[k])])),
     housing:{transitions:xs.reduce((o,x)=>{for(const [k,v] of Object.entries(x.housing.transitions))o[k]=(o[k]??0)+v;return o;},{}),atEnd:xs.reduce((o,x)=>{for(const [k,v] of Object.entries(x.housing.atEnd))o[k]=(o[k]??0)+v;return o;},{}),
      dwellMedian:Object.fromEntries([...new Set(xs.flatMap(x=>Object.keys(x.housing.dwell)))].map(k=>[k,dist_(x=>x.housing.dwell[k]?.median)]))},
     scale:[0,1,2].map(i=>Object.fromEntries(['years','atMax','pop','facility','trade','coverage','multiple','allMetRunShort','longestRun'].map(k=>[k,dist_(x=>x.scale[i][k])]))),
