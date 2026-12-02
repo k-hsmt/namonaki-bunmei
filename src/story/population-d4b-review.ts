@@ -79,6 +79,10 @@ export const POPULATION_SETTINGS_D4B=Object.freeze({
  // D4b-2 final review Q2: the river and the hills both fail, so the hills (whose only neighbour is the river) find no
  // room anywhere: they empty by their own decline (the loss rounded up to the last person), not by a move
  'p134-control-hills-noroom-up':S('p134-control-hills-noroom-up',{foodFromSupply:true,districts:true,control:Object.freeze({districts:Object.freeze([0,1]),from:300,to:900}),lossRounding:'up'}),
+ // Issue #144 stage 1 (docs/issue144-s1-productivity-design.md; D4b-2 final review: the base is p134-L1-up)
+ 'p134-L1-up-C1':S('p134-L1-up-C1',{foodFromSupply:true,districts:true,land:'terrain-l1',lossRounding:'up',climate:'s1'}),
+ 'p134-L1-up-C1q':S('p134-L1-up-C1q',{foodFromSupply:true,districts:true,land:'terrain-l1',lossRounding:'up',climate:'s1-q'}),
+ 'p134-L1-up-C1-sea':S('p134-L1-up-C1-sea',{foodFromSupply:true,districts:true,land:'terrain-l1',lossRounding:'up',climate:'s1-sea'}),
  // the coast (D4b-2 review: the third district)
  'p134-control-coast-up':S('p134-control-coast-up',{foodFromSupply:true,districts:true,control:Object.freeze({districts:Object.freeze([2]),from:300,to:900}),lossRounding:'up'}),
  'p1234-nofloor':S('p1234-nofloor',{knowledgeYield:true,foodFromSupply:true,districts:true,indicators:'xkc-nofloor-k'}),

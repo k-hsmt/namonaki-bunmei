@@ -23,11 +23,24 @@
  *    clamped to ±3: σ = 0.2 → 0.54..1.79; σ = 0.4 → 0.28..3.06.
  *  - district σ: one such factor per district (σ = 0.3 → 0.39..2.35).
  *  - era: a factor per century u_k = 0.6 + 0.6 × uniform (0.6..1.2, mean 0.9), linear between the centuries' starts.
+ * Issue #144 stage 1 (docs/issue144-s1-productivity-design.md §3, Human review §9; trial values climate-productivity-s1-v1,
+ * game assumptions, not measured coefficients): from the world's initial climate (#47 initial-climate-v1, a pure function
+ * of the seed) and each district's fresh water (#34's water buffer of its patches, the same proxy as L1):
+ *  - s_T = clamp((T − T₀)/(T₁ − T₀), 0, 1) with T the effective temperature, T₀ −110, T₁ −20
+ *  - M_i = M + W × (patches within reach of freshwater / 440) with M the effective moisture, W 80;
+ *    s_M,i = clamp((M_i − M₀)/(M₁ − M₀), 0, 1), M₀ −110, M₁ −20
+ *  - capacity κ_i = κ_min + (1 − κ_min) × s_T × s_M,i (κ_min 0.10, at most 1; no normalization): the land × κ_i
+ *  - yield (the C1q comparison only): q_i = 0.90 + 0.15 × s_T × s_M,i, through L2's entry; otherwise q_i = 1
+ *  - the coast's sea (the C1-sea comparison only): 30% of its land does not depend on the climate: × (0.3 + 0.7 κ)
+ *  Rain concentration, the annual range and tropical heat are not used (Human review Q6). The irrigation's modifier
+ *  (#34) and the yearly drought stay as they are, apart; L1's river yield reads the same water proxy as a yield (per
+ *  person), #144 as the moisture of the land (its capacity).
  */
 import {terrainHash} from '../terrain/terrain-hash-v1.js';
 import {readOwnedRecordPhysics} from '../terrain/owned-record-physics.js';
 import {waterBuffers} from '../environment/model-v1.js';
 import type {GeneratedFacilityReview} from './generated-facility-review.js';
+import {generateClimateBaseline} from '../climate/initial-climate-v1.js';
 
 export const LAND_PRODUCTIVITY_D4B2_ID='land-productivity-d4b2-review' as const;
 /** The reviewed table (story/regional-economy), repeated here as the scale L1 keeps. */
@@ -48,7 +61,17 @@ const unit=(seed:number,axis:string,n:number)=>(terrainHash(['d4b2-sensitivity',
 const normal=(seed:number,axis:string)=>Math.max(-3,Math.min(3,((unit(seed,axis,0)+unit(seed,axis,1)+unit(seed,axis,2)+unit(seed,axis,3))-2)*Math.sqrt(3)));
 export const lognormal=(z:number,sigma:number):number=>Math.exp(sigma*z-sigma*sigma/2);
 
-export interface LandSettingD4b2 {readonly land?:'table'|'terrain-l1';readonly sensitivity?:{readonly world?:number;readonly district?:number;readonly era?:boolean}}
+export interface LandSettingD4b2 {readonly land?:'table'|'terrain-l1';readonly sensitivity?:{readonly world?:number;readonly district?:number;readonly era?:boolean};
+ /** Issue #144 stage 1: κ only, κ and q, κ and the coast's sea */
+ readonly climate?:'s1'|'s1-q'|'s1-sea'}
+export const CLIMATE_S1=Object.freeze({id:'climate-productivity-s1-v1',T0:-110,T1:-20,M0:-110,M1:-20,W:80,kappaMin:.10,qMin:.90,qSpan:.15,sea:.30,patches:440});
+const clamp01=(v:number)=>Math.max(0,Math.min(1,v));
+/** #144 stage 1: the suitability s_T × s_M,i of each district and its κ and q (pure). */
+export function climateProductivity(temperature:number,moisture:number,nearWater:readonly number[]){
+ const C=CLIMATE_S1,sT=clamp01((temperature-C.T0)/(C.T1-C.T0));
+ return nearWater.map(n=>{const m=moisture+C.W*n/C.patches,sM=clamp01((m-C.M0)/(C.M1-C.M0)),s=sT*sM;
+  return {sT,sM,kappa:C.kappaMin+(1-C.kappaMin)*s,q:C.qMin+C.qSpan*s};});
+}
 export interface ReviewProductivity {
  readonly id:typeof LAND_PRODUCTIVITY_D4B2_ID;
  /** the land of each district in a year (people fed at a factor of 1) */
@@ -57,19 +80,26 @@ export interface ReviewProductivity {
  /** L2: #144's coefficients (1 in D4b-2) */
  readonly q:readonly number[];
  /** what the land was derived from (for the audit) */
- readonly basis:{readonly arable?:readonly number[];readonly nearWater?:number;readonly world?:number;readonly district?:readonly number[]};
+ readonly basis:{readonly arable?:readonly number[];readonly nearWater?:number;readonly world?:number;readonly district?:readonly number[];
+  readonly climate?:{readonly temperature:number;readonly moisture:number;readonly nearWater:readonly number[];readonly kappa:readonly number[];readonly q:readonly number[];readonly land:readonly number[]}};
 }
 /** The productivity of a world under a setting (pure; from the initial terrain and the seed). */
 export function reviewProductivity(setting:LandSettingD4b2,review:GeneratedFacilityReview):ReviewProductivity {
- const seed=review.state.seed;let land=[...LAND_TABLE.land],yields=[...LAND_TABLE.yield];const basis:{arable?:number[];nearWater?:number;world?:number;district?:number[]}={};
+ const seed=review.state.seed;let land=[...LAND_TABLE.land],yields=[...LAND_TABLE.yield],q=[1,1,1];const basis:{arable?:number[];nearWater?:number;world?:number;district?:number[];climate?:NonNullable<ReviewProductivity['basis']['climate']>}={};
  if(setting.land==='terrain-l1'){
   const arable=SITES.map(s=>arableOf(review,s)),near=nearWaterOf(review,'river-bank');
   land=land.map((v,i)=>v*arable[i]!/LAND_L1_BASE.arable[i]!);yields[0]=yields[0]!*riverYieldFactor(near);basis.arable=arable;basis.nearWater=near;
+ }
+ if(setting.climate){
+  const c=generateClimateBaseline(seed),near=SITES.map(s=>nearWaterOf(review,s)),k=climateProductivity(c.effectiveTemperature,c.effectiveMoisture,near);
+  const factor=k.map((x,i)=>setting.climate==='s1-sea'&&i===2?CLIMATE_S1.sea+(1-CLIMATE_S1.sea)*x.kappa:x.kappa);
+  land=land.map((v,i)=>v*factor[i]!);if(setting.climate==='s1-q')q=k.map(x=>x.q);
+  basis.climate={temperature:c.effectiveTemperature,moisture:c.effectiveMoisture,nearWater:near,kappa:k.map(x=>x.kappa),q,land:factor};
  }
  const sens=setting.sensitivity;
  if(sens?.world){const m=lognormal(normal(seed,'world'),sens.world);land=land.map(v=>v*m);basis.world=m;}
  if(sens?.district){const m=SITES.map((_,i)=>lognormal(normal(seed,'district-'+i),sens.district!));land=land.map((v,i)=>v*m[i]!);basis.district=m;}
  const era=sens?.era?(year:number)=>{const k=Math.floor(year/100),a=.6+.6*unit(seed,'era',k),b=.6+.6*unit(seed,'era',k+1);return a+(b-a)*(year%100)/100;}:null;
  const frozen=Object.freeze(land);
- return Object.freeze({id:LAND_PRODUCTIVITY_D4B2_ID,landAt:era?(year:number)=>{const e=era(year);return land.map(v=>v*e);}:()=>frozen,yield:Object.freeze(yields),q:Object.freeze([1,1,1]),basis:Object.freeze(basis)});
+ return Object.freeze({id:LAND_PRODUCTIVITY_D4B2_ID,landAt:era?(year:number)=>{const e=era(year);return land.map(v=>v*e);}:()=>frozen,yield:Object.freeze(yields),q:Object.freeze(q),basis:Object.freeze(basis)});
 }
