@@ -189,7 +189,7 @@ function d4cMeasures(c,name,r,{pop,dist,climate}){
  const issueAt={'shortage-recorded':y=>of(y,h=>/の食糧不足が続く$/.test(h.title)),arrival:y=>of(y,h=>h.kind==='arrival'),
   'bridge-lost-to-flood':y=>of(y,h=>h.kind==='building-damaged'&&/の橋が損傷する$/.test(h.title)&&(h.relatedIds??[]).some(id=>s.history.find(x=>x.id===id)?.kind==='flood')),
   'record-keeping-began':y=>of(y,h=>h.kind==='first_archive'||/で記録の慣習が根づく$/.test(h.title)),'homes-vacated':y=>of(y,h=>h.kind==='housing-vacated'),
-  'plenty-reached':y=>y>=6&&m[y]?.[0]>=70&&m[y-1]?.[0]<70&&[0,1,2].every(i=>[0,1,2,3,4].every(k=>(caps.find(x=>x.year===y-k)?.economy.districts[i].coverage??0)>=.9))};
+  'plenty-reached':y=>y>=5&&m[y]?.[0]>=70&&m[y-1]?.[0]<70&&[0,1,2].every(i=>[0,1,2,3,4].every(k=>(caps.find(x=>x.year===y-k)?.economy.districts[i].coverage??0)>=.9))};
  const CATALOG=[['scarce-stores','shortage-recorded'],['visitors','arrival'],['bridge-lost','bridge-lost-to-flood'],['records-memory','record-keeping-began'],['vacant-homes','homes-vacated'],['surplus','plenty-reached']];
  const branches=Object.fromEntries(CATALOG.map(([k])=>[k,{held:0,presented:0,gap:0,interval:0,order:0}])),actual=s.decisions.filter(d=>d.templateId).map(d=>d.year+':'+d.templateId),made=[];
  let last=null;const lastOf={};
