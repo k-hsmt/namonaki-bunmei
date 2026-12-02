@@ -26,7 +26,8 @@ import {checkEpisodeHistory,episodesAt} from '../dist/story/episode-d2c-review.j
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,prepareReviewSave,restoreReviewSave} from '../dist/story/review-save-d2b.js';
 import {phasesAt,linksAt} from '../dist/story/episode-phases-d3e-review.js';
 import {POPULATION_SETTINGS_D4B,districtGrowth} from '../dist/story/population-d4b-review.js';
-import {reviewProductivity,LAND_TABLE} from '../dist/story/land-productivity-d4b2-review.js';
+import {reviewProductivity,LAND_TABLE,climateDeviation,CLIMATE_S1} from '../dist/story/land-productivity-d4b2-review.js';
+import {calmClimateTarget} from '../dist/environment/progression-v1.js';
 import {regionalHarvestFactors} from '../dist/story/regional-economy.js';
 import {MEASURE_ID,allocateSeeds,distribution,economyMeasures,chronicleMeasures,recordClass} from './lib/history40-measures.mjs';
 import {recheckFoodEpisodes} from './lib/history40-food.mjs';
@@ -41,11 +42,11 @@ const SET=process.env.HISTORY40_D4B2_SET??'d4b2';
 // the D3e experience weights A + B; HISTORY40_D4B2_GROUP=acceptance runs it on the independent seed group (the first ten
 // acceptance seeds of each biome, never used to set a value), tuning (default) on the 70 worlds of the comparisons
 const GROUP=process.env.HISTORY40_D4B2_GROUP??'tuning';if(!['tuning','acceptance'].includes(GROUP))throw Error('unknown seed group');
-const out=SET==='c144'?'artifacts/issue144-s1':SET==='final'?`artifacts/history40-d4b-final-${GROUP}`:'artifacts/history40-d4b2',quick=process.env.HISTORY40_D4B2_QUICK==='1';
+const out=SET==='c2'?'artifacts/issue144-s2':SET==='c144'?'artifacts/issue144-s1':SET==='final'?`artifacts/history40-d4b-final-${GROUP}`:'artifacts/history40-d4b2',quick=process.env.HISTORY40_D4B2_QUICK==='1';
 const [shard,shards]=(process.env.HISTORY40_D4B2_SHARD??'0/1').split('/').map(Number),merge=Number(process.env.HISTORY40_D4B2_MERGE??0);
 const HORIZON=quick?1500:5000,PER_BIOME=quick?1:10,BIOMES=quick?['steppe','grassland']:BIOME_KINDS,OBSERVE=quick?500:2500,SAVE_AFTER=quick?500:2500,SAVE_CONTINUE=quick?700:3000;
-const D3E='hardship-linked+decisions-d2b+episodes-all-d3e',SETTINGS=SET==='final'?['p134-L1-up','p134-L1-up-C1','p134-L1-up+AB','p134-L1-up-C1+AB']:SET==='c144'?['p134-L1-up','p134-L1-up-C1','p134-L1-up-C1q','p134-L1-up-C1-sea']:['p134','p134-L1','p134-L1-up','p134-S-world20','p134-S-world40','p134-S-district30','p134-S-era'];
-const RUNS=Object.fromEntries(SETTINGS.map(k=>[k,k.endsWith('+AB')?`${D3E}+weights-d3e-ab+population-d4b-${k.slice(0,-3)}`:`${D3E}+population-d4b-${k}`])),SAVED=SET==='final'?['p134-L1-up-C1','p134-L1-up-C1+AB']:SET==='c144'?['p134-L1-up-C1','p134-L1-up-C1q']:['p134-L1','p134-L1-up'],REF=SETTINGS[0];
+const D3E='hardship-linked+decisions-d2b+episodes-all-d3e',SETTINGS=SET==='c2'?['p134-L1-up-C1','p134-L1-up-C2','p134-L1-up-C2-half','p134-L1-up-C2-yield','p134-L1-up-C2-mean']:SET==='final'?['p134-L1-up','p134-L1-up-C1','p134-L1-up+AB','p134-L1-up-C1+AB']:SET==='c144'?['p134-L1-up','p134-L1-up-C1','p134-L1-up-C1q','p134-L1-up-C1-sea']:['p134','p134-L1','p134-L1-up','p134-S-world20','p134-S-world40','p134-S-district30','p134-S-era'];
+const RUNS=Object.fromEntries(SETTINGS.map(k=>[k,k.endsWith('+AB')?`${D3E}+weights-d3e-ab+population-d4b-${k.slice(0,-3)}`:`${D3E}+population-d4b-${k}`])),SAVED=SET==='c2'?['p134-L1-up-C2','p134-L1-up-C2-half']:SET==='final'?['p134-L1-up-C1','p134-L1-up-C1+AB']:SET==='c144'?['p134-L1-up-C1','p134-L1-up-C1q']:['p134-L1','p134-L1-up'],REF=SETTINGS[0];
 const CV_YEARS=[1000,2000,3000,4000,5000].filter(y=>y<=HORIZON);
 const SMALL=20000,SMALL_SPAN=500,FLOOR=60,LOCAL=2000;
 const failures=[],check=(ok,m)=>{if(!ok){failures.push(m);if(failures.length<=50)console.error('FAIL',m);}return ok;};
@@ -130,6 +131,34 @@ function extraMeasures(c,name,r,{pop,dist,years,setting}){
  return {scaleYears,lateMin,crossings20k:crossings,minPopLate:minPop,under20kYears:under20k,episodes,legacies,events,small,decline,series,rounding:{bySize:rounding.map((o,k)=>({size:sizes[k][0],lossYears:o.lossYears,lossRatio:o.lossExact?r3(o.lossActual/o.lossExact):null,lossStall:o.lossStall,
   gainYears:o.gainYears,gainRatio:o.gainExact?r3(o.gainActual/o.gainExact):null,gainStall:o.gainStall})),emptiedByRounding},supports,emptyPeriods:empty};
 }
+/** #144 stage 2: κ's changes, following and lag, the excursions and what came back, the 500-year rhythm, overlaps. */
+function climateMeasures(c,name,r,{pop,dist,prod,s}){
+ const k0=prod.basis.climate.kappa,L=prod.landAt(1).map((v,i)=>v/k0[i]),kap=y=>prod.landAt(y).map((v,i)=>v/L[i]);
+ const yearly=[0,1,2].map(i=>{let maxAbs=0,sumAbs=0,maxRel=0,atMin=0,minK=1;for(let y=2;y<=HORIZON;y++){const a=kap(y-1)[i],b=kap(y)[i],d=Math.abs(b-a);maxAbs=Math.max(maxAbs,d);sumAbs+=d;maxRel=Math.max(maxRel,d/a);if(b<=CLIMATE_S1.kappaMin+1e-9)atMin++;minK=Math.min(minK,b);}
+  return {maxAbs:r3(maxAbs),meanAbs:Math.round(sumAbs/(HORIZON-1)*1e5)/1e5,maxRel:r3(maxRel),yearsAtKappaMin:atMin,minKappa:r3(minK)};});
+ // the district of the lowest mean κ: how its people follow its land (the lag of the best correlation, 0..80 years)
+ const meanK=[0,1,2].map(i=>mean(Array.from({length:HORIZON},(_,k)=>kap(k+1)[i]))),low=meanK.indexOf(Math.min(...meanK));
+ const land=Array.from({length:HORIZON-999},(_,k)=>prod.landAt(1000+k)[low]),people=dist.slice(1000).map(p=>p[low]);let best={lag:null,corr:-2};
+ for(let lag=0;lag<=80;lag+=2){const a=land.slice(0,land.length-lag),b=people.slice(lag,lag+a.length),v=corr(a,b);if(v!==null&&v>best.corr)best={lag,corr:r3(v)};}
+ // each excursion: its kind; the people from its start to 300 years on (the deepest and the highest); what came back
+ const excursions=[];
+ for(let Y=200;Y+300<=HORIZON;Y+=500){const g=calmClimateTarget(s.seed,Y,0),kind=Math.abs(g.humidity)>=32?(g.humidity<0?'dry':'wet'):Math.abs(g.temperature)>=32?(g.temperature<0?'cold':'hot'):'none';
+  const before=pop[Y],win=pop.slice(Y,Y+301),low_=Math.min(...win),high=Math.max(...win),trough=Y+win.indexOf(low_);
+  const shares=y=>dist[y].map(v=>v/pop[y]),practices=y=>[0,1,2].reduce((a,i)=>a+(siteAt(s.observation.sites,i,y)?.practices.filter(p=>p.active).length??0),0),inhabited=y=>dist[y].filter(v=>v>0).length;
+  const back=pop.slice(trough).findIndex(v=>v>=.95*before);
+  excursions.push({year:Y,kind,change:r3(low_<before*.99?low_/before-1:high/before-1),fall:r3(low_/before-1),rise:r3(high/before-1),troughLag:trough-Y,
+   recoveredIn:back<0?null:trough+back-Y,after300:{people:r3(pop[Y+300]/before),inhabited:[inhabited(Y),inhabited(Y+300)],practices:[practices(Y),practices(Y+300)],shares:[shares(Y).map(r3),shares(Y+300).map(r3)]}});}
+ // the district shares over time; the 500-year rhythm of the chronicle (records in the excursion centuries)
+ const shareRange=[0,1,2].map(i=>{const a=dist.slice(1001).map((p,k)=>p[i]/pop[1001+k]);return r3(Math.max(...a)-Math.min(...a));});
+ const inEx=y=>(y%500)>=200&&(y%500)<400,recs=s.history.filter(h=>h.year>=1000),regional=recs.filter(h=>h.tag==='地域');
+ const rhythm={all:r3(recs.filter(h=>inEx(h.year)).length/recs.length/.4),regional:regional.length?r3(regional.filter(h=>inEx(h.year)).length/regional.length/.4):null};
+ // overlaps: the irrigation's gain while dry, the drought against the humidity
+ const rs=r.world.terrain.economicCoupling.receipts,H=y=>climateDeviation(s.seed,Math.max(0,y-1)).humidity;
+ const dry=rs.filter(x=>H(x.year)<=-30),wet=rs.filter(x=>H(x.year)>-30);
+ const overlap={gainDry:r3(mean(dry.map(x=>x.gainBp))??0),gainElse:r3(mean(wet.map(x=>x.gainBp))??0),dryYears:dry.length,
+  droughtCorr:r3(corr(rs.map(x=>x.input[1]>0?1:0),rs.map(x=>H(x.year)))),gainCorr:r3(corr(rs.map(x=>x.gainBp),rs.map(x=>H(x.year))))};
+ return {yearly,lowDistrict:low,lowMeanKappa:r3(meanK[low]),follow:best,excursions,shareRange,rhythm,overlap};
+}
 function measure(c,name,r,ref){
  const s=r.s,years=r.receipts.filter(x=>x.kind==='year'),setting=POPULATION_SETTINGS_D4B[name.replace(/\+AB$/,'')];
  check(years.length===HORIZON,`${c.id} ${name}: ${years.length} yearly receipts`);
@@ -168,11 +197,15 @@ function measure(c,name,r,ref){
  // --- the land of this world (D4b-2): every year's harvest derived again from it ---
  const prod=reviewProductivity(setting,r.world.terrain.review),rs=r.world.terrain.economicCoupling.receipts,byYear=new Map(rs.map(x=>[x.year,x]));
  const factors=Array.from({length:HORIZON+1},(_,y)=>{if(!y)return null;const x=byYear.get(y);if(!check(!!x,`${c.id} ${name}: no economic receipt in ${y}`))return [1,1,1];
-  const f=regionalHarvestFactors(y,s.seed,x.input[1]).map((v,i)=>v*prod.q[i]);f[0]*=1+(x.gainBp-x.costBp)/10000;
+  const qy=prod.qAt?prod.qAt(y):prod.q,f=regionalHarvestFactors(y,s.seed,x.input[1]).map((v,i)=>v*qy[i]);f[0]*=1+(x.gainBp-x.costBp)/10000;
   const want=[0,1,2].map(i=>Math.floor(Math.min(x.input[0][i],prod.landAt(y)[i])*prod.yield[i]*f[i]));
   if(JSON.stringify(want)!==JSON.stringify(x.harvest))check(false,`${c.id} ${name}@${y}: the harvest does not follow the world's land`);return f;});
  const capacity=Array.from({length:HORIZON+1},(_,y)=>y?prod.landAt(y).reduce((a,v,i)=>a+v*prod.yield[i]*factors[y][i],0):null);
  const extra=extraMeasures(c,name,r,{pop,dist,years,setting,prod});
+ // #144 stage 2: the deviations against the environment the world records (its checkpoints and its confirmed state)
+ {const e=r.world.terrain.environment,pts=[...e.checkpoints,e.current];let bad=0;for(const p of pts){const d=climateDeviation(s.seed,p.year);if(d.humidity!==p.humidity||d.temperature!==p.temperature)bad++;}
+  check(bad===0,`${c.id} ${name}: ${bad} recorded climate states differ from the deviations`);}
+ const climate=setting.climate?.startsWith('s2')?climateMeasures(c,name,r,{pop,dist,prod,s}):null;
  // --- small populations that last: the civilization, and each district (local) ---
  const floorTouch=y=>pop[y]<=FLOOR||(setting&&years[y-1]?.districts?.floorAdded>0);
  const civ=stablePeriods(pop,SMALL,floorTouch).map(p=>({...p,scaleMax:Math.max(...[0,1,2].map(i=>siteAt(s.observation.sites,i,p.end)?.scale??0)),
@@ -199,7 +232,7 @@ function measure(c,name,r,ref){
   dispersion:chron.civilizationWindowDispersion,unclassified:chron.unclassified,
   settlement:{scale:[0,1,2].map(i=>siteAt(s.observation.sites,i,HORIZON)?.scale??null),
    kinds:Object.fromEntries(['building-abandoned','building-reused','building-built','housing-vacated','housing-reused','society-practice-lost','settlement-scale'].map(k=>[k,kinds[k]??0]))},
-  smallStable:civ,localStable:local,kinds,...extra};
+  smallStable:civ,localStable:local,kinds,...extra,...(climate?{climate}:{})};
 }
 
 async function saveAndContinue(c,policy,world,mode){
@@ -295,6 +328,16 @@ function summaryOf(name){
     const arable=ws.map(w=>R(w).population.basis.arable[0]/23517.4),yieldF=ws.map(w=>R(w).population.yield[0]/1.2),kappa=ws.map(w=>R(w).population.basis.climate.kappa[0]);
     return [b,{worlds:ws.length,arableRatio:r3(mean(arable)),yieldFactor:r3(mean(yieldF)),kappa:r3(mean(kappa)),corrYieldKappa:r3(corr(yieldF,kappa)),
      logShare:{arable:r3(mean(arable.map(Math.log))),yield:r3(mean(yieldF.map(Math.log))),kappa:r3(mean(kappa.map(Math.log)))},riverShare:r3(mean(ws.map(w=>R(w).districts.shares?.[0]??0)))}];}))},
+  climate:(()=>{const xs=ok.map(w=>R(w).climate).filter(Boolean);if(!xs.length)return null;const ex=xs.flatMap(x=>x.excursions);
+   return {yearly:[0,1,2].map(i=>Object.fromEntries(['maxAbs','meanAbs','maxRel','yearsAtKappaMin','minKappa'].map(k=>[k,distribution(xs.map(x=>x.yearly[i][k]))]))),
+    kappaMinWorlds:xs.filter(x=>x.yearly.some(d=>d.yearsAtKappaMin>0)).length,
+    follow:{lag:distribution(xs.map(x=>x.follow.lag).filter(v=>v!==null)),corr:distribution(xs.map(x=>x.follow.corr))},
+    byKind:Object.fromEntries(['dry','wet','cold','hot'].map(k=>{const e=ex.filter(x=>x.kind===k);return [k,{n:e.length,fall:distribution(e.map(x=>x.fall)),rise:distribution(e.map(x=>x.rise)),troughLag:distribution(e.map(x=>x.troughLag)),
+     unrecovered:e.filter(x=>x.recoveredIn===null&&x.fall<-.1).length,recoveredIn:distribution(e.filter(x=>x.fall<-.1).map(x=>x.recoveredIn).filter(v=>v!==null)),
+     practicesLost:e.filter(x=>x.after300.practices[1]<x.after300.practices[0]).length,inhabitedLost:e.filter(x=>x.after300.inhabited[1]<x.after300.inhabited[0]).length}];})),
+    unrecoveredDetail:ok.flatMap(w=>(R(w).climate?.excursions??[]).filter(x=>x.recoveredIn===null&&x.fall<-.1).map(x=>({id:w.id,...x}))).slice(0,40),
+    shareRange:[0,1,2].map(i=>distribution(xs.map(x=>x.shareRange[i]))),rhythm:{all:distribution(xs.map(x=>x.rhythm.all)),regional:distribution(xs.map(x=>x.rhythm.regional))},
+    overlap:{gainDry:distribution(xs.map(x=>x.overlap.gainDry)),gainElse:distribution(xs.map(x=>x.overlap.gainElse)),droughtCorr:distribution(xs.map(x=>x.overlap.droughtCorr)),gainCorr:distribution(xs.map(x=>x.overlap.gainCorr))}};})(),
   kindsNotInP134:[...new Set(ok.flatMap(w=>Object.keys(R(w).kinds).filter(k=>!refKinds.has(k))))].sort()};
 }
 const results={issue:40,stage:'D4b',measureId:MEASURE_ID,quick,horizon:HORIZON,runs:RUNS,settings:POPULATION_SETTINGS_D4B,cases:cases.map(c=>({id:c.id,biome:c.biome,seed:c.seed})),
@@ -305,5 +348,5 @@ const resultsJson=JSON.stringify(results,(k,v)=>k==='ms'?undefined:v);
 const runtime={startedAt,finishedAt:new Date().toISOString(),totalMs:ms(started),commit,dirtyWorktree:dirty,node:process.version,platform:`${os.platform()} ${os.release()} ${os.arch()}`,cpu:os.cpus()[0]?.model??null};
 await mkdir(out,{recursive:true});
 await writeFile(`${out}/report.json`,JSON.stringify({status:failures.length?'FAILED':'PASSED',resultsSha256:sha(resultsJson),runtime,results},null,1)+'\n');
-console.log(JSON.stringify({type:SET==='c144'?'issue144-s1':SET==='final'?'issue40-d4b-final-'+GROUP:'issue40-d4b2',status:failures.length?'FAILED':'PASSED',failures:failures.length,worlds:worlds.length,resultsSha256:sha(resultsJson),totalMs:runtime.totalMs,out}));
+console.log(JSON.stringify({type:SET==='c2'?'issue144-s2':SET==='c144'?'issue144-s1':SET==='final'?'issue40-d4b-final-'+GROUP:'issue40-d4b2',status:failures.length?'FAILED':'PASSED',failures:failures.length,worlds:worlds.length,resultsSha256:sha(resultsJson),totalMs:runtime.totalMs,out}));
 if(failures.length)process.exitCode=1;

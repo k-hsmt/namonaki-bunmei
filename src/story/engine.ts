@@ -122,7 +122,7 @@ function finishYear(s:CivilizationState,land?:ReviewLandProgression):void {
  // Issue #40 D4b (review-only controlled case, never a natural run): one district's land yields nothing for a while
  const control=popSetting?.control;if(control&&s.year>=control.from&&s.year<control.to)for(const d of control.districts)harvestFactors[d]=0;
  // Issue #40 D4b-2 (review-only): L2, #144's coefficient of each district's yield (1 in D4b-2), apart from the irrigation's
- const productivity=land?.reviewProductivityInternal;if(productivity)for(let i=0;i<harvestFactors.length;i++)harvestFactors[i]=harvestFactors[i]!*productivity.q[i]!;
+ const productivity=land?.reviewProductivityInternal,qYear=productivity?(productivity.qAt?productivity.qAt(s.year):productivity.q):null;if(qYear)for(let i=0;i<harvestFactors.length;i++)harvestFactors[i]=harvestFactors[i]!*qYear[i]!;
  s.economy??=createRegionalEconomy();
  // D4b-2 final review Q2: an event's loss shared among the districts can take a district's last people (no move)
  const justVacated:number[]=[];

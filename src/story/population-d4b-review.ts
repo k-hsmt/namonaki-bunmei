@@ -88,6 +88,11 @@ export const POPULATION_SETTINGS_D4B=Object.freeze({
  // D4b final review: the adopted C1 with the hills cut off from any trade for 3000 years (run on a harsh world, where the
  // hills are small: tundra-7, seed 126)
  'p134-L1-up-C1-control-isolate-hills':S('p134-L1-up-C1-control-isolate-hills',{foodFromSupply:true,districts:true,land:'terrain-l1',lossRounding:'up',climate:'s1',isolate:Object.freeze({districts:Object.freeze([1]),from:300,to:3300})}),
+ // Issue #144 stage 2 (docs/issue144-s2-climate-design.md): C2 replaces C1; s2-yield compares; s2-mean is ANALYSIS ONLY
+ 'p134-L1-up-C2':S('p134-L1-up-C2',{foodFromSupply:true,districts:true,land:'terrain-l1',lossRounding:'up',climate:'s2'}),
+ 'p134-L1-up-C2-half':S('p134-L1-up-C2-half',{foodFromSupply:true,districts:true,land:'terrain-l1',lossRounding:'up',climate:'s2-half'}),
+ 'p134-L1-up-C2-yield':S('p134-L1-up-C2-yield',{foodFromSupply:true,districts:true,land:'terrain-l1',lossRounding:'up',climate:'s2-yield'}),
+ 'p134-L1-up-C2-mean':S('p134-L1-up-C2-mean',{foodFromSupply:true,districts:true,land:'terrain-l1',lossRounding:'up',climate:'s2-mean'}),
  // the coast (D4b-2 review: the third district)
  'p134-control-coast-up':S('p134-control-coast-up',{foodFromSupply:true,districts:true,control:Object.freeze({districts:Object.freeze([2]),from:300,to:900}),lossRounding:'up'}),
  'p1234-nofloor':S('p1234-nofloor',{knowledgeYield:true,foodFromSupply:true,districts:true,indicators:'xkc-nofloor-k'}),
