@@ -1,6 +1,7 @@
 import {decisionTemplatesV1 as decisionTemplates} from './decision-templates-v1.js';
 import {supportInputs,supportsOf} from './indicator-support-d4a-review.js';
 import {districtGrowth,grown,applyFloor,supplyFoodTarget,knowledgeYield} from './population-d4b-review.js';
+import {burdenOf,cohesionChangeD4c1,w1Factor,W1_KINDS} from './hardship-d4c1-review.js';
 import {beginEconomyCapture,frozenEconomyCapture,frozenCoupledReceiptCaptureInternal,frozenInteractionCaptureInternal,type CoupledReceiptObserverInternal,type EconomyObserver,type InteractionObserverInternal} from './economy-observer.js';
 import {publicSpacesAt,overlapsPublicSpace,appendConfirmedPublicSpace,appendConfirmedPublicSpaceUse} from './public-space-history.js';
 import {proposePublicSpaceProgression} from './public-space-progression.js';
@@ -470,7 +471,9 @@ export function step(s:CivilizationState,land?:ReviewLandProgression){migrateCiv
  const indicators=policy?.indicators,supportIn=indicators||policy?.observeIndicators?supportInputs(s):null,support=indicators&&supportIn?supportsOf(supportIn,indicators):{};
  // Issue #40 D4b: the districts' coverage and stores confirmed in the year before (review-only population setting)
  const population=policy?.population,coverageBefore=population&&s.economy?s.economy.districts.map(d=>d.coverage.at(-1)):undefined;
- const supply=population?.foodFromSupply&&s.economy?supplyFoodTarget(s.economy.districts.map(d=>d.coverage),s.observation!.people.slice(0,3),s.economy.districts.map(d=>d.reserve)):null;
+ // Issue #40 D4c-1 (review-only H2): the same supply read from the last confirmed year only, the food moving 30% a year
+ const hardshipSetting=policy?.hardship,h2=hardshipSetting?.foodResponse==='h2';
+ const supply=population?.foodFromSupply&&s.economy?supplyFoodTarget(s.economy.districts.map(d=>h2?d.coverage.slice(-1):d.coverage),s.observation!.people.slice(0,3),s.economy.districts.map(d=>d.reserve)):null;
  if(policy?.observeIndicators)indicatorTap={source:'annual',changes:[]};
  const rain=(rng.next()+rng.next()+rng.next())/3;const scarcity=rain<.29?1:0;s.drought=scarcity?s.drought+1:Math.max(0,s.drought-1);s.epidemic=Math.max(0,s.epidemic-1);
  ageLegacies(s,rng,support.legacy);
@@ -483,7 +486,7 @@ export function step(s:CivilizationState,land?:ReviewLandProgression){migrateCiv
  const rainFood=(rain-.5)*9*(1-waterways*.26),knowledgeFood=(s.knowledge-35)*.025,pressureFood=pressure*2.6;
  const foodDrift=rainFood + knowledgeFood - pressureFood - .12 + waterways*.18 + reserve*(s.food<40?.28:0);
  // Issue #40 D4b: P3 moves the food toward the supply's target; P1 drops the pressure term (unless kept for analysis)
- const foodStep=population?.foodFromSupply?(supply?.1*(supply.target-s.food):0):population&&!population.keepPressureFood?foodDrift+pressureFood:foodDrift;
+ const foodStep=population?.foodFromSupply?(supply?(h2?.3:.1)*(supply.target-s.food):0):population&&!population.keepPressureFood?foodDrift+pressureFood:foodDrift;
  {const before=s.food;s.food=clamp(s.food+foodStep,0,100);tapChange('annual','food',foodStep,before,s.food);}
  const g=(s.food-51)/4600 + .001 - pressure*.004 - (s.epidemic>0?.0012:0);
  // Issue #40 D4b: the terms of the year's food and population change, for a review-only observer (read only)
@@ -498,7 +501,7 @@ export function step(s:CivilizationState,land?:ReviewLandProgression){migrateCiv
   if(population.districts)for(let i=0;i<3;i++)if(before[i]!>0&&people[i]===0)vacateByDecline(s,i,before[i]!,'growth');
   if(indicatorTap)districtTerms={coverage:coverageBefore??[],growth,before,after:people.slice(0,3),floorAdded,supply};
  }else setPopulation(s,Math.max(60,Math.round(s.population*(1+clamp(g,-.025,.012)))));
- {const before=s.cohesion,d=(s.food<30?-.25:.035)-(s.population>50000?.035:0);s.cohesion=clamp(s.cohesion+d,0,100);tapChange('annual','cohesion',d,before,s.cohesion);}
+ {const before=s.cohesion,d=hardshipSetting?cohesionChangeD4c1(s,hardshipSetting):(s.food<30?-.25:.035)-(s.population>50000?.035:0);s.cohesion=clamp(s.cohesion+d,0,100);tapChange('annual','cohesion',d,before,s.cohesion);}
  // Issue #40 D4a (Human review Q4): a setting without the archive's bonus keeps the same single draw against .018.
  if(rng.next()<.018+(indicators&&!indicators.archiveBonus?0:legacyStrength(s,'archive')/5000)){const before=s.knowledge;s.knowledge=clamp(s.knowledge+.55,0,100);tapChange('annual','knowledge',.55,before,s.knowledge);}
  if(rng.next()<.016){const before=s.exchange;s.exchange=clamp(s.exchange+.4,0,100);tapChange('annual','exchange',.4,before,s.exchange);}
@@ -510,7 +513,7 @@ export function step(s:CivilizationState,land?:ReviewLandProgression){migrateCiv
  // yearly probability; the RNG draws stay the same. Without it, this is production's draw unchanged.
  const facts=policy?.facts(s),probability=policy?policy.drawProbability(s):(s.year<30?.12:.19);
  if(policy&&!(probability>=0&&probability<=1))throw Error('event policy: draw probability out of range');
- const receipt=policy?.observeDraw?{year:s.year,probability,inputs:{food:s.food,cohesion:s.cohesion,drought:s.drought,epidemic:s.epidemic},facts:facts!,drawn:false,candidates:0,selected:null as string|null,weights:undefined as readonly CandidateWeight[]|undefined,weightMs:undefined as number|undefined,selectedWithout:undefined as string|null|undefined}:undefined;
+ const receipt=policy?.observeDraw?{year:s.year,probability,inputs:{food:s.food,cohesion:s.cohesion,drought:s.drought,epidemic:s.epidemic},facts:facts!,drawn:false,candidates:0,selected:null as string|null,burden:(hardshipSetting?burdenOf(s)?.B??0:undefined) as number|undefined,w1:undefined as {burden:number;shareBefore:number;shareAfter:number;selectedWithout:string|null}|undefined,weights:undefined as readonly CandidateWeight[]|undefined,weightMs:undefined as number|undefined,selectedWithout:undefined as string|null|undefined}:undefined;
  if(rng.next()<probability){
   const candidates=policy?rules.filter(rule=>policy.eligible(rule.kind,facts!)):rules;
   const eligible=candidates.map(rule=>({rule,weight:(turningPoints.includes(rule)&&s.lastKind[rule.kind]!==undefined?0:rule.weight(s))*(s.year-(s.lastKind[rule.kind]??-100)>55?1:0.015)})).filter(x=>x.weight>0);
@@ -519,11 +522,16 @@ export function step(s:CivilizationState,land?:ReviewLandProgression){migrateCiv
   const unweighted=eligible.map(x=>x.weight);
   const weighted=policy?.weights?.factors(s,eligible.map(x=>({kind:x.rule.kind,weight:x.weight})),kind=>policy.eligible(kind,facts!));
   if(weighted){if(weighted.factors.length!==eligible.length)throw Error('event policy: weight factors');weighted.factors.forEach((f,i)=>{if(!(f>0&&Number.isFinite(f)))throw Error('event policy: invalid weight factor');eligible[i]!.weight*=f;});}
+  // Issue #40 D4c-1 (review-only W1): the crisis candidates' relative weights × (1 + 2B); the probability is unchanged
+  const beforeW1=eligible.map(x=>x.weight),burden=hardshipSetting?.weights==='w1'?burdenOf(s)?.B??0:null;
+  if(burden!==null)eligible.forEach(x=>{x.weight*=w1Factor(x.rule.kind,burden);});
   const pick=(weights:readonly number[],value:number)=>{const sum=weights.reduce((a,w)=>a+w,0);let draw=value*sum;const i=weights.findIndex(w=>(draw-=w)<=0);return eligible[i<0?eligible.length-1:i]?.rule;};
   const value=rng.next(),selected=pick(eligible.map(x=>x.weight),value);
   if(receipt){receipt.drawn=true;receipt.candidates=eligible.length;receipt.selected=selected?.kind??null;
    // the same draw on the same pool, in the same order, without the weights (audit only: no draw, no write)
-   if(weighted){receipt.weights=weighted.report;receipt.weightMs=weighted.ms;receipt.selectedWithout=pick(unweighted,value)?.kind??null;}}
+   if(weighted){receipt.weights=weighted.report;receipt.weightMs=weighted.ms;receipt.selectedWithout=pick(unweighted,value)?.kind??null;}
+   if(burden!==null){const sum=(w:readonly number[])=>w.reduce((a,b)=>a+b,0),share=(w:readonly number[])=>eligible.reduce((a,x,i)=>a+(W1_KINDS.includes(x.rule.kind)?w[i]!:0),0)/Math.max(1e-12,sum(w));
+    receipt.w1={burden,shareBefore:share(beforeW1),shareAfter:share(eligible.map(x=>x.weight)),selectedWithout:pick(beforeW1,value)?.kind??null};}}
   if(selected){
    const beforePopulation=s.population;const beforeFood=s.food,peopleBefore=population&&!population.famineEffect&&selected.kind==='famine'?[...s.observation!.people]:undefined;
    if(indicatorTap)indicatorTap.source='event:'+selected.kind;
