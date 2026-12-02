@@ -54,6 +54,8 @@ export interface AnnualConditions {
   granaries?: readonly boolean[];
   /** Issue #40 D4b (review-only P4): emptying and resettlement of districts. Production never sets it. */
   reviewDistrictMoves?: boolean;
+  /** Issue #40 D4b-2 (review-only P4): districts emptied by decline this year (not settled again the same year). */
+  reviewBusy?: readonly number[];
   /** Issue #40 D4b-2 (review-only): each district's land and yield in place of the table. Production never sets it. */
   reviewLand?: { readonly land: readonly number[]; readonly yield: readonly number[] };
 }
@@ -184,7 +186,7 @@ export function updateRegionalEconomy(
   }
   // Issue #40 D4b (review-only P4): read before any move of the year; a district already moving is not used
   const review = conditions.reviewDistrictMoves ? districtMoves(population, coverage, places.map((_, i) => yieldOf(i) * conditions.harvestFactors[i]!),
-    regions.map(region => region.neighbors.map(id => regions.findIndex(candidate => candidate.id === id))), new Set(moves.flatMap(m => [m.from, m.to])),
+    regions.map(region => region.neighbors.map(id => regions.findIndex(candidate => candidate.id === id))), new Set([...moves.flatMap(m => [m.from, m.to]), ...(conditions.reviewBusy ?? [])]),
     balances.map(b => Math.max(0, b)), places.map((_, i) => landOf(i))) : [];
   for (const { from, to, amount } of moves) {
     people[from]! -= amount;
@@ -217,7 +219,7 @@ export function updateRegionalEconomy(
       economy.vacated = { ...economy.vacated, [move.from]: record({
         title: `${places[move.from]!.name}に人が住まなくなる`,
         body: `${places[move.from]!.name}に残っていた${move.amount}人が、${places[move.to]!.name}へ移った。`,
-        causes: ['住む人の減少'],
+        causes: ['住む人の減少', '隣の地区への移住'],
         relatedIds: [economy.districts[move.from]!.shortageRecord].filter((id): id is string => Boolean(id)),
       }) };
     } else {

@@ -38,7 +38,7 @@ export interface PopulationSettingD4b extends LandSettingD4b2 {
   * one district is 0 in the years [from, to) (its land yields nothing), so the district empties, stays empty, and can
   * be settled again once its land yields. Not counted in the natural comparisons.
   */
- readonly control?:{readonly district:number;readonly from:number;readonly to:number};
+ readonly control?:{readonly districts:readonly number[];readonly from:number;readonly to:number};
  /**
   * How a loss is made whole people. 'round' (the reviewed P1): round(people × (1 + g)); a district of 20 or fewer
   * never loses anyone at g ≥ −0.025 (20 × 0.975 = 19.5 rounds to 20), so P4's emptying under 20 cannot follow from
@@ -64,11 +64,11 @@ export const POPULATION_SETTINGS_D4B=Object.freeze({
  // the base of the next comparison (D4b comparison review Q4: P1 + P3 + P4, without P2)
  'p134':S('p134',{foodFromSupply:true,districts:true}),
  // the controlled case of the integration test (not a natural run): the hills yield nothing in the years 300..899
- 'p134-control-hills':S('p134-control-hills',{foodFromSupply:true,districts:true,control:Object.freeze({district:1,from:300,to:900})}),
+ 'p134-control-hills':S('p134-control-hills',{foodFromSupply:true,districts:true,control:Object.freeze({districts:Object.freeze([1]),from:300,to:900})}),
  // the same controlled case with a loss rounded up (to follow emptying, the long empty years and resettlement)
- 'p134-control-hills-up':S('p134-control-hills-up',{foodFromSupply:true,districts:true,control:Object.freeze({district:1,from:300,to:900}),lossRounding:'up'}),
+ 'p134-control-hills-up':S('p134-control-hills-up',{foodFromSupply:true,districts:true,control:Object.freeze({districts:Object.freeze([1]),from:300,to:900}),lossRounding:'up'}),
  // the river (the only district with practices in these worlds, and the irrigation's district), the same way
- 'p134-control-river-up':S('p134-control-river-up',{foodFromSupply:true,districts:true,control:Object.freeze({district:0,from:300,to:900}),lossRounding:'up'}),
+ 'p134-control-river-up':S('p134-control-river-up',{foodFromSupply:true,districts:true,control:Object.freeze({districts:Object.freeze([0]),from:300,to:900}),lossRounding:'up'}),
  // D4b-2 (Human review Q3, Q5; docs/issue40-d4b2-design.md): the land from the terrain (L1), and sensitivity only
  'p134-L1':S('p134-L1',{foodFromSupply:true,districts:true,land:'terrain-l1'}),
  'p134-L1-up':S('p134-L1-up',{foodFromSupply:true,districts:true,land:'terrain-l1',lossRounding:'up'}),
@@ -76,8 +76,11 @@ export const POPULATION_SETTINGS_D4B=Object.freeze({
  'p134-S-world40':S('p134-S-world40',{foodFromSupply:true,districts:true,sensitivity:Object.freeze({world:.4})}),
  'p134-S-district30':S('p134-S-district30',{foodFromSupply:true,districts:true,sensitivity:Object.freeze({district:.3})}),
  'p134-S-era':S('p134-S-era',{foodFromSupply:true,districts:true,sensitivity:Object.freeze({era:true})}),
+ // D4b-2 final review Q2: the river and the hills both fail, so the hills (whose only neighbour is the river) find no
+ // room anywhere: they empty by their own decline (the loss rounded up to the last person), not by a move
+ 'p134-control-hills-noroom-up':S('p134-control-hills-noroom-up',{foodFromSupply:true,districts:true,control:Object.freeze({districts:Object.freeze([0,1]),from:300,to:900}),lossRounding:'up'}),
  // the coast (D4b-2 review: the third district)
- 'p134-control-coast-up':S('p134-control-coast-up',{foodFromSupply:true,districts:true,control:Object.freeze({district:2,from:300,to:900}),lossRounding:'up'}),
+ 'p134-control-coast-up':S('p134-control-coast-up',{foodFromSupply:true,districts:true,control:Object.freeze({districts:Object.freeze([2]),from:300,to:900}),lossRounding:'up'}),
  'p1234-nofloor':S('p1234-nofloor',{knowledgeYield:true,foodFromSupply:true,districts:true,indicators:'xkc-nofloor-k'}),
 });
 export type PopulationSettingName=keyof typeof POPULATION_SETTINGS_D4B;

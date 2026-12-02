@@ -19,9 +19,9 @@ import {commitEpisodeYear} from './episode-d2c-review.js';
 import type {CandidateWeight} from './experience-weights-d3e-review.js';
 import {DECISION_CATALOG,DECISION_POLICY_D2B_ID,proposeReviewDecision,autonomousWeights,weightedIndex} from './decision-policy-d2b-review.js';
 import { changePopulation, initialPopulation, populationTotal, regions } from './population.js';
-import { commitObservation, createMetricLedger, type ConfirmedMetrics, type ObservationLedger } from './observations.js';
+import { commitObservation, createMetricLedger, observationAt, type ConfirmedMetrics, type ObservationLedger } from './observations.js';
 import { createRegionalEconomy, regionalHarvestFactors, tradeYearsFor, updateRegionalEconomy, type RegionalEconomy } from './regional-economy.js';
-import { createSociety, practiceNames, updateSociety, type Society } from './society.js';
+import { createSociety, practiceNames, siteNames, updateSociety, type Society } from './society.js';
 import { createSettlementHistory, updateSettlements, siteAt } from './settlement-history.js';
 export type Trait = '川沿いの農耕'|'高原の放牧'|'沿岸の漁撈'|'森林の採集';
 export type Dimension = 'population'|'food'|'cohesion'|'knowledge'|'exchange'|'culture';
@@ -89,6 +89,17 @@ function setPopulation(s:CivilizationState,next:number):void {
  changePopulation(ledger.people,next);
  s.population=populationTotal(ledger.people);
 }
+/**
+ * Issue #40 D4b-2 (review-only, with P4): a district whose last people are gone without a move (its own decline: P1's
+ * loss, or an event's loss shared among the districts) is recorded as emptied by decline, apart from P4's emptying by a
+ * move. Its record is the one a resettlement cites.
+ */
+function vacateByDecline(s:CivilizationState,i:number,people:number,path:'growth'|'event'):void {
+ const name=siteNames[i]!,shortage=s.economy?.districts[i]?.shortageRecord;
+ const id=entry(s,'地域',`${name}に人が住まなくなる`,`${name}に残っていた${people}人が、この年のうちにいなくなった。移り住んだ記録はない。`,
+  path==='growth'?['人口の減少']:['人口の減少','この年の出来事'],true,shortage?[shortage]:[]);
+ if(s.economy)s.economy.vacated={...s.economy.vacated,[i]:id};
+}
 function finishYear(s:CivilizationState,land?:ReviewLandProgression):void {
  if(land&&!['generated-review-only','irrigation-coupled-review-only','irrigation-economic-production-v1','terrain-change-review-only','terrain-production-v1'].includes(land.mode))throw Error('Unsupported land progression mode');
  if(land?.mode==='generated-review-only'&&land.coupledEconomy!==undefined)throw Error('Coupled economy requires a trial mode');
@@ -109,10 +120,18 @@ function finishYear(s:CivilizationState,land?:ReviewLandProgression):void {
  if(popSetting?.knowledgeYield){const k=ledger.metrics?.values[s.year-1]?.[2];if(k===undefined)throw Error('population policy: no confirmed knowledge of the year before');
   for(let i=0;i<harvestFactors.length;i++)harvestFactors[i]=harvestFactors[i]!*knowledgeYield(k);}
  // Issue #40 D4b (review-only controlled case, never a natural run): one district's land yields nothing for a while
- const control=popSetting?.control;if(control&&s.year>=control.from&&s.year<control.to)harvestFactors[control.district]=0;
+ const control=popSetting?.control;if(control&&s.year>=control.from&&s.year<control.to)for(const d of control.districts)harvestFactors[d]=0;
  // Issue #40 D4b-2 (review-only): L2, #144's coefficient of each district's yield (1 in D4b-2), apart from the irrigation's
  const productivity=land?.reviewProductivityInternal;if(productivity)for(let i=0;i<harvestFactors.length;i++)harvestFactors[i]=harvestFactors[i]!*productivity.q[i]!;
  s.economy??=createRegionalEconomy();
+ // D4b-2 final review Q2: an event's loss shared among the districts can take a district's last people (no move)
+ const justVacated:number[]=[];
+ const prev=popSetting?.districts&&s.year>1&&ledger.lastYear===s.year-1?observationAt(ledger,s.year-1)?.residents:undefined;
+ if(prev){
+  const economy=s.economy,thisYear=(i:number)=>{const id=economy.vacated?.[i];return id!==undefined&&s.history.some(h=>h.id===id&&h.year===s.year);};
+  for(let i=0;i<3;i++){
+   if(prev[i]!.population>0&&ledger.people[i]===0&&!thisYear(i))vacateByDecline(s,i,prev[i]!.population,'event');
+   if(ledger.people[i]===0&&thisYear(i))justVacated.push(i);}}
  const observer=land?.observeEconomy;if(observer!==undefined&&typeof observer!=='function')throw Error('Invalid economy observer');
  const receiptObserver=land?.captureCoupledReceiptInternal;if(receiptObserver!==undefined&&(land?.mode==='generated-review-only'||typeof receiptObserver!=='function'||observer!==undefined))throw Error('Private receipt capture requires an exclusive coupled writer');
  const beforePeople=receiptObserver?[...ledger.people]:undefined;
@@ -121,7 +140,7 @@ function finishYear(s:CivilizationState,land?:ReviewLandProgression):void {
  const conditions={
   harvestFactors,blockedRegions:new Set(flood?['river']:[]),disruptionId:flood?.id,
   granaries:s.society?.sites.map(site=>site.practices.some(p=>p.kind==='granary'&&p.active)),
-  ...(popSetting?.districts?{reviewDistrictMoves:true}:{}),
+  ...(popSetting?.districts?{reviewDistrictMoves:true,reviewBusy:justVacated}:{}),
   ...(productivity?{reviewLand:{land:productivity.landAt(s.year),yield:productivity.yield}}:{}),
  };
  const totals=updateRegionalEconomy(s.economy,ledger.people,s.year,conditions,event=>{const id=entry(s,'地域',event.title,event.body,event.causes,true,event.relatedIds);if(observer||receiptObserver||interactionObserver)records.push({id,event});return id;},ledger.legacy?.year);
@@ -473,6 +492,8 @@ export function step(s:CivilizationState,land?:ReviewLandProgression){migrateCiv
   const people=s.observation!.people,before=people.slice(0,3),growth=before.map((_,i)=>districtGrowth(coverageBefore?.[i],population,s.epidemic>0));
   for(let i=0;i<3;i++)people[i]=grown(people[i]!,growth[i]!,population.lossRounding);
   const floorAdded=applyFloor(people,3);s.population=populationTotal(people);
+  // D4b-2 final review Q2: a district emptied by its own decline (not by a move) is recorded as such
+  if(population.districts)for(let i=0;i<3;i++)if(before[i]!>0&&people[i]===0)vacateByDecline(s,i,before[i]!,'growth');
   if(indicatorTap)districtTerms={coverage:coverageBefore??[],growth,before,after:people.slice(0,3),floorAdded,supply};
  }else setPopulation(s,Math.max(60,Math.round(s.population*(1+clamp(g,-.025,.012)))));
  {const before=s.cohesion,d=(s.food<30?-.25:.035)-(s.population>50000?.035:0);s.cohesion=clamp(s.cohesion+d,0,100);tapChange('annual','cohesion',d,before,s.cohesion);}

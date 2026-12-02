@@ -132,7 +132,12 @@ function measure(c,name,r,ref){
  if(setting)for(const fy of famines){const a=years[fy-1]?.districts,b=years[fy]?.districts;if(a&&b)famineLoss+=a.after.reduce((p,q)=>p+q,0)-b.before.reduce((p,q)=>p+q,0);}
  // --- the districts ---
  const moves=r.captures.flatMap(x=>x.moves),p4=moves.filter(m=>m.kind),emptied=p4.filter(m=>m.kind==='emptied'),resettled=p4.filter(m=>m.kind==='resettled');
- const empRec=s.history.filter(h=>/に人が住まなくなる$/.test(h.title)),resRec=s.history.filter(h=>/に再び人が住む$/.test(h.title));
+ // D4b-2 final review Q2: emptying by a move (P4) and by decline (no move) are told apart by their causes
+ const allEmp=s.history.filter(h=>/に人が住まなくなる$/.test(h.title)),empRec=allEmp.filter(h=>h.causes.includes('隣の地区への移住')),declineRec=allEmp.filter(h=>h.causes.includes('人口の減少'));
+ check(empRec.length+declineRec.length===allEmp.length,`${c.id} ${name}: an emptying record of no known path`);
+ for(const h of declineRec){const i=['川辺','丘陵','入り江'].findIndex(n=>h.title.startsWith(n)),y=h.year;
+  check(dist[y]?.[i]===0&&dist[y-1]?.[i]>0&&!r.captures.find(x=>x.year===y)?.moves.some(m=>m.from===i),`${c.id} ${name}@${y}: a decline emptying that is not one`);}
+ const resRec=s.history.filter(h=>/に再び人が住む$/.test(h.title));
  check(empRec.length===emptied.length&&resRec.length===resettled.length,`${c.id} ${name}: P4 moves ${emptied.length}/${resettled.length}, records ${empRec.length}/${resRec.length}`);
  for(const [i,m] of emptied.entries())check(empRec[i]&&empRec[i].body.includes(`${m.amount}人`),`${c.id} ${name}: the emptying record does not hold its people`);
  for(const [i,m] of resettled.entries())check(resRec[i]&&resRec[i].body.includes(`${m.amount}人`)&&m.amount>=20&&m.amount<=120,`${c.id} ${name}: the resettlement record or its people`);
@@ -164,7 +169,7 @@ function measure(c,name,r,ref){
    // D4b-2 §1.1: the actual capacity (the world's land × yield × the year's actual factor), the late means
    landRatioLate:r3(mean(late(pop))/mean(late(capacity))),capacityLate:Math.round(mean(late(capacity))),districtLandLate:[0,1,2].map(i=>r3(mean(late(dist).map((p,k)=>p[i]/prod.landAt(HORIZON-2000+1+k)[i])))),
    land:prod.landAt(1).map(Math.round),yield:prod.yield.map(r3),basis:prod.basis},
-  districts:{shares:pop[HORIZON]?dist[HORIZON].map(v=>r3(v/pop[HORIZON])):null,emptyYears,emptied:emptied.length,resettled:resettled.length,stalls,growthLoss,minPeople:[0,1,2].map(i=>Math.min(...dist.slice(1).map(p=>p[i])))},
+  districts:{shares:pop[HORIZON]?dist[HORIZON].map(v=>r3(v/pop[HORIZON])):null,emptyYears,emptied:emptied.length,emptiedByDecline:declineRec.length,resettled:resettled.length,stalls,growthLoss,minPeople:[0,1,2].map(i=>Math.min(...dist.slice(1).map(p=>p[i])))},
   famine:{count:famines.length,loss:famineLoss},
   coverage:r3(mean(cov)),shortageShare:r3(econ.districts.reduce((a,d)=>a+d.shortageYears,0)/econ.districts.length/econ.years),
   food:{mean:r3(mean(food)),below30:r3(food.filter(v=>v<30).length/HORIZON),at100:r3(food.filter(v=>v>=99.5).length/HORIZON),coverageCorr:r3(corr(food,cov))},
@@ -224,7 +229,7 @@ function summaryOf(name){
   population:{end:pick(r=>r.population.end),late:pick(r=>r.population.late),cv:Object.fromEntries(CV_YEARS.map(y=>[y,cv(ok.map(w=>R(w).population.at[y]))])),lateCv:cv(ok.map(w=>R(w).population.late)),
    landRatioLate:pick(r=>r.population.landRatioLate),districtLandLate:[0,1,2].map(i=>pick(r=>r.population.districtLandLate[i])),
    floorWorlds:ok.filter(w=>R(w).population.floorYears>0).length,floorYears:pick(r=>r.population.floorYears),floorAddedWorlds:ok.filter(w=>R(w).population.floorAdded>0).length,floorAdded:pick(r=>r.population.floorAdded)},
-  districts:{emptyWorlds:ok.filter(w=>R(w).districts.emptyYears.some(v=>v>0)).length,emptyYears:pick(r=>r.districts.emptyYears.reduce((a,b)=>a+b,0)),emptied:pick(r=>r.districts.emptied),resettled:pick(r=>r.districts.resettled),
+  districts:{emptyWorlds:ok.filter(w=>R(w).districts.emptyYears.some(v=>v>0)).length,emptyYears:pick(r=>r.districts.emptyYears.reduce((a,b)=>a+b,0)),emptied:pick(r=>r.districts.emptied),emptiedByDecline:pick(r=>r.districts.emptiedByDecline),resettled:pick(r=>r.districts.resettled),
    stalls:pick(r=>r.districts.stalls),growthLoss:pick(r=>r.districts.growthLoss),minPeople:[0,1,2].map(i=>pick(r=>r.districts.minPeople[i])),shares:[0,1,2].map(i=>pick(r=>r.districts.shares?.[i]))},
   famine:{count:pick(r=>r.famine.count),loss:pick(r=>r.famine.loss),lossShareOfGrowthLoss:pick(r=>r.districts.growthLoss?r3(r.famine.loss/(r.famine.loss+r.districts.growthLoss)):null)},
   coverage:pick(r=>r.coverage),shortageShare:pick(r=>r.shortageShare),

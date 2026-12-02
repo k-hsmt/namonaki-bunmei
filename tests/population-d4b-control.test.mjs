@@ -121,3 +121,30 @@ for(const [name,d,seed] of [['river-up',0,11],['hills-up',1,11],['coast-up',2,11
   assert.equal(await next(restored),await next(world));
  }
 });
+
+test('controlled case hills-noroom-up (seed 11): the hills empty by their own decline, the river by a move; both paths recorded and resettled', async () => {
+ const H=1300,r=await run(P+'p134-control-hills-noroom-up',H,700),{s,captures}=r;
+ const capture=y=>captures.find(c=>c.year===y),at=y=>observationAt(s.observation,y).residents.map(x=>x.population);
+ const rec=(d,t)=>s.history.filter(h=>h.title===`${NAMES[d]}に${t}`);
+ const [river]=rec(0,'人が住まなくなる'),[hills]=rec(1,'人が住まなくなる'),[riverBack]=rec(0,'再び人が住む'),[hillsBack]=rec(1,'再び人が住む');
+ assert.ok(river&&hills&&riverBack&&hillsBack);
+ // the river: by a move (P4) to the coast; the hills: by decline (no room at the river), with no move of theirs that year
+ assert.ok(river.causes.includes('隣の地区への移住')&&capture(river.year).moves.some(m=>m.kind==='emptied'&&m.from===0));
+ assert.deepEqual(hills.causes,['人口の減少']);assert.match(hills.body,/移り住んだ記録はない/);
+ assert.equal(capture(hills.year).moves.filter(m=>m.from===1||m.to===1).length,0,'no move of the hills in the year they emptied');
+ assert.ok(at(hills.year-1)[1]>0&&at(hills.year)[1]===0);
+ // each resettlement cites the record of how its district emptied
+ assert.ok(riverBack.relatedIds.includes(river.id)&&hillsBack.relatedIds.includes(hills.id));
+ // nobody is put into an empty district (no floor, no growth, no move) until its resettlement
+ for(let y=hills.year;y<hillsBack.year;y++)assert.equal(at(y)[1],0,`hills ${y}`);
+ for(let y=river.year;y<riverBack.year;y++)assert.equal(at(y)[0],0,`river ${y}`);
+ for(let y=1;y<=H;y++)assert.equal(at(y).slice(0,3).reduce((a,b)=>a+b,0),populationTotalsBetween(s.observation,y,y)[0].population);
+ // the checks, the past and a save in the empty years
+ checkEpisodeHistory(s);
+ for(const [k,ps] of Object.entries({food:recheckFoodEpisodes(s,captures),trade:recheckTradeEpisodes(s,captures,links),recovery:recheckRecoveryEpisodes(s),society:recheckSocietyEpisodes(s,captures)}))assert.deepEqual(ps,[],k);
+ assert.deepEqual(checkObservation(s,H,phasesAt(s,H),linksAt(s,H),captures),[]);
+ assert.equal(JSON.stringify(observationAt(s.observation,700)),r.snapshot.observation);
+ assert.equal(JSON.stringify(s.history.filter(h=>h.year<=700)),r.snapshot.history);
+ const restored=await restoreReviewSave(JSON.parse(JSON.stringify(await prepareReviewSave(r.snapshot.world))));
+ assert.equal(JSON.stringify(restored.terrain.review.state),JSON.stringify(r.snapshot.world.terrain.review.state));
+});

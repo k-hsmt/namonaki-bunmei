@@ -5,7 +5,7 @@ import {updateRegionalEconomy,createRegionalEconomy} from '../dist/story/regiona
 import {createEventPolicyD2a} from '../dist/story/event-policy-d2a-review.js';
 import {INDICATOR_SETTINGS_D4A} from '../dist/story/indicator-support-d4a-review.js';
 import {EPISODE_ALL_D3E} from '../dist/story/episode-all-d3e-review.js';
-import {step,clone} from '../dist/story/engine.js';
+import {step,clone,chooseAutomatically} from '../dist/story/engine.js';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,prepareReviewSave,restoreReviewSave} from '../dist/story/review-save-d2b.js';
 
 // Issue #40 D4b: the districts' population from their own supply (review-only).
@@ -156,4 +156,25 @@ test('a save restores a world with P1–P4 at a branch and in an ordinary year (
   const on=async y=>{const d=[];const z=(await advanceReviewWorld(y,200,'automatic',{indicators:r=>d.push(r)})).terrain.review.state;return JSON.stringify({z,d});};
   assert.equal(await on(restored),await on(x));
  }
+});
+
+test('boundaries (D4b-2 final review Q2): the last person, the floor 60 after the growth, and no one put into an empty district', async () => {
+ // the loss rounded up takes the last person; the reviewed rounding keeps them; a gain never rounds up (1 stays 1)
+ assert.equal(grown(1,-.001,'up'),0);assert.equal(grown(1,-.001,'round'),1);assert.equal(grown(1,.012,'up'),1);
+ assert.equal(grown(20,-.025,'up'),19);assert.equal(grown(20,-.025,'round'),20);assert.equal(grown(0,.012,'up'),0);
+ // the floor goes to the most populated inhabited district, after the growth; never to an empty one
+ const a=[0,1,0];assert.equal(applyFloor(a,3),59);assert.deepEqual(a,[0,60,0]);
+ const b=[0,0,0];applyFloor(b,3);assert.deepEqual(b,[60,0,0]);// nobody anywhere: production's floor (never reached while P4 moves people)
+ // in a world: two empty districts and 30 people in the hills; the year's growth, then the floor in the hills only
+ const land=p=>({mode:'generated-review-only',eventPolicyInternal:p,placeFacility:()=>({status:'hold'}),afterFacilities:()=>{}});
+ const setting=T['p134-L1-up'],policy=createEventPolicyD2a('hardship-linked',{decisions:true,episodes:EPISODE_ALL_D3E,indicators:INDICATOR_SETTINGS_D4A.xkc,population:setting});
+ const {s:at}=await run(P+'p134-L1-up',400);const s=clone(at);
+ s.observation.people.splice(0,4,0,30,0,0);s.population=30;
+ for(let k=0;k<3;k++){step(s,land(policy));if(s.pending)chooseAutomatically(s,land(policy));
+  assert.equal(s.observation.people[0],0,`river ${k}`);assert.equal(s.observation.people[2],0,`coast ${k}`);assert.ok(s.observation.people[1]>=60,`hills ${k}`);
+  assert.equal(s.population,s.observation.people.reduce((x,y)=>x+y,0));}
+ // the two districts that became empty without a move are recorded as emptied by decline, once each
+ const out=s.history.filter(h=>/に人が住まなくなる$/.test(h.title));
+ assert.deepEqual(out.map(h=>h.title).sort(),['入り江に人が住まなくなる','川辺に人が住まなくなる']);
+ assert.ok(out.every(h=>h.causes.includes('人口の減少')&&/移り住んだ記録はない/.test(h.body)));
 });
