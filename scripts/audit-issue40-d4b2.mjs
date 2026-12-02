@@ -25,6 +25,8 @@ import {siteAt} from '../dist/story/settlement-history.js';
 import {checkEpisodeHistory,episodesAt} from '../dist/story/episode-d2c-review.js';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,prepareReviewSave,restoreReviewSave} from '../dist/story/review-save-d2b.js';
 import {phasesAt,linksAt} from '../dist/story/episode-phases-d3e-review.js';
+import {EXPERIENCE_MAP_D3E_A,CHOICE_MAP_D3E_B} from '../dist/story/experience-weights-d3e-review.js';
+import {housingAt} from '../dist/story/housing-history.js';
 import {POPULATION_SETTINGS_D4B,districtGrowth} from '../dist/story/population-d4b-review.js';
 import {reviewProductivity as rp,LAND_TABLE,CLIMATE_S1} from '../dist/story/land-productivity-d4b2-review.js';
 import {climateDeviation} from '../dist/story/climate-deviation-s2-review.js';
@@ -44,11 +46,11 @@ const SET=process.env.HISTORY40_D4B2_SET??'d4b2';
 // the D3e experience weights A + B; HISTORY40_D4B2_GROUP=acceptance runs it on the independent seed group (the first ten
 // acceptance seeds of each biome, never used to set a value), tuning (default) on the 70 worlds of the comparisons
 const GROUP=process.env.HISTORY40_D4B2_GROUP??'tuning';if(!['tuning','acceptance'].includes(GROUP))throw Error('unknown seed group');
-const out=SET==='c2'?'artifacts/issue144-s2':SET==='c144'?'artifacts/issue144-s1':SET==='final'?`artifacts/history40-d4b-final-${GROUP}`:'artifacts/history40-d4b2',quick=process.env.HISTORY40_D4B2_QUICK==='1';
+const out=SET==='final2'?`artifacts/issue144-s2-final-${GROUP}`:SET==='c2'?'artifacts/issue144-s2':SET==='c144'?'artifacts/issue144-s1':SET==='final'?`artifacts/history40-d4b-final-${GROUP}`:'artifacts/history40-d4b2',quick=process.env.HISTORY40_D4B2_QUICK==='1';
 const [shard,shards]=(process.env.HISTORY40_D4B2_SHARD??'0/1').split('/').map(Number),merge=Number(process.env.HISTORY40_D4B2_MERGE??0);
 const HORIZON=quick?1500:5000,PER_BIOME=quick?1:10,BIOMES=quick?['steppe','grassland']:BIOME_KINDS,OBSERVE=quick?500:2500,SAVE_AFTER=quick?500:2500,SAVE_CONTINUE=quick?700:3000;
-const D3E='hardship-linked+decisions-d2b+episodes-all-d3e',SETTINGS=SET==='c2'?['p134-L1-up-C1','p134-L1-up-C2','p134-L1-up-C2-half','p134-L1-up-C2-yield','p134-L1-up-C2-mean']:SET==='final'?['p134-L1-up','p134-L1-up-C1','p134-L1-up+AB','p134-L1-up-C1+AB']:SET==='c144'?['p134-L1-up','p134-L1-up-C1','p134-L1-up-C1q','p134-L1-up-C1-sea']:['p134','p134-L1','p134-L1-up','p134-S-world20','p134-S-world40','p134-S-district30','p134-S-era'];
-const RUNS=Object.fromEntries(SETTINGS.map(k=>[k,k.endsWith('+AB')?`${D3E}+weights-d3e-ab+population-d4b-${k.slice(0,-3)}`:`${D3E}+population-d4b-${k}`])),SAVED=SET==='c2'?['p134-L1-up-C2','p134-L1-up-C2-half']:SET==='final'?['p134-L1-up-C1','p134-L1-up-C1+AB']:SET==='c144'?['p134-L1-up-C1','p134-L1-up-C1q']:['p134-L1','p134-L1-up'],REF=SETTINGS[0];
+const D3E='hardship-linked+decisions-d2b+episodes-all-d3e',SETTINGS=SET==='final2'?['p134-L1-up-C1','p134-L1-up-C2','p134-L1-up-C1+AB','p134-L1-up-C2+AB']:SET==='c2'?['p134-L1-up-C1','p134-L1-up-C2','p134-L1-up-C2-half','p134-L1-up-C2-yield','p134-L1-up-C2-mean']:SET==='final'?['p134-L1-up','p134-L1-up-C1','p134-L1-up+AB','p134-L1-up-C1+AB']:SET==='c144'?['p134-L1-up','p134-L1-up-C1','p134-L1-up-C1q','p134-L1-up-C1-sea']:['p134','p134-L1','p134-L1-up','p134-S-world20','p134-S-world40','p134-S-district30','p134-S-era'];
+const RUNS=Object.fromEntries(SETTINGS.map(k=>[k,k.endsWith('+AB')?`${D3E}+weights-d3e-ab+population-d4b-${k.slice(0,-3)}`:`${D3E}+population-d4b-${k}`])),SAVED=SET==='final2'?['p134-L1-up-C2','p134-L1-up-C2+AB']:SET==='c2'?['p134-L1-up-C2','p134-L1-up-C2-half']:SET==='final'?['p134-L1-up-C1','p134-L1-up-C1+AB']:SET==='c144'?['p134-L1-up-C1','p134-L1-up-C1q']:['p134-L1','p134-L1-up'],REF=SETTINGS[0];
 const CV_YEARS=[1000,2000,3000,4000,5000].filter(y=>y<=HORIZON);
 const SMALL=20000,SMALL_SPAN=500,FLOOR=60,LOCAL=2000;
 const failures=[],check=(ok,m)=>{if(!ok){failures.push(m);if(failures.length<=50)console.error('FAIL',m);}return ok;};
@@ -61,11 +63,12 @@ const median=a=>{const b=[...a].sort((x,y)=>x-y),n=b.length;return n?n%2?b[(n-1)
 const corr=(a,b)=>{const ma=mean(a),mb=mean(b);let sab=0,sa=0,sb=0;for(let i=0;i<a.length;i++){sab+=(a[i]-ma)*(b[i]-mb);sa+=(a[i]-ma)**2;sb+=(b[i]-mb)**2;}return sa&&sb?sab/Math.sqrt(sa*sb):null;};
 
 async function run(c,policy){
- const captures=[],receipts=[],draws=[],o={economy:x=>captures.push(x),indicators:r=>receipts.push(r),draw:r=>draws.push(r.probability)};let w=await createReviewWorld(c.seed,policy);
+ const ab=policy.includes('+weights-d3e-ab+'),drawReceipts=[],choiceReceipts=[];
+ const captures=[],receipts=[],draws=[],o={economy:x=>captures.push(x),indicators:r=>receipts.push(r),draw:r=>{draws.push(r.probability);if(ab)drawReceipts.push(r);},...(ab?{choice:r=>choiceReceipts.push(r)}:{})};let w=await createReviewWorld(c.seed,policy);
  while(w.terrain.review.state.year<HORIZON||w.terrain.review.state.pending){const s=w.terrain.review.state;
   w=s.pending?await chooseReviewWorld(w,'random',{economy:o.economy}):await advanceReviewWorld(w,Math.min(HORIZON,(Math.floor(s.year/500)+1)*500)-s.year,'automatic',o);
   const y=w.terrain.review.state;if(!y.pending&&y.year%1000===0)checkEpisodeHistory(y);if(!y.pending&&y.year===OBSERVE)run.observed=JSON.stringify(episodesAt(y,OBSERVE));}
- return {world:w,s:w.terrain.review.state,captures,receipts,draws,observed:run.observed};
+ return {world:w,s:w.terrain.review.state,captures,receipts,draws,drawReceipts,choiceReceipts,observed:run.observed};
 }
 function checkRun(c,name,r){
  const s=r.s;
@@ -133,6 +136,24 @@ function extraMeasures(c,name,r,{pop,dist,years,setting}){
  return {scaleYears,lateMin,crossings20k:crossings,minPopLate:minPop,under20kYears:under20k,episodes,legacies,events,small,decline,series,rounding:{bySize:rounding.map((o,k)=>({size:sizes[k][0],lossYears:o.lossYears,lossRatio:o.lossExact?r3(o.lossActual/o.lossExact):null,lossStall:o.lossStall,
   gainYears:o.gainYears,gainRatio:o.gainExact?r3(o.gainActual/o.gainExact):null,gainStall:o.gainStall})),emptiedByRounding},supports,emptyPeriods:empty};
 }
+/** D3e's measures of the experience weights A + B (audit-issue40-d3e3: opportunities, applied, the change of the mapped
+ * candidates' probability, direct changes involving a mapped candidate, swaps between unmapped candidates). */
+const MAPPED_A=Object.keys(EXPERIENCE_MAP_D3E_A),MAPPED_B=Object.keys(CHOICE_MAP_D3E_B);
+function abMeasures(draws,choices){
+ const weighted=draws.filter(r=>r.weights?.length),changedA=weighted.filter(r=>r.selected!==r.selectedWithout);
+ const applied=weighted.flatMap(r=>r.weights.filter(w=>w.status==='applied'));
+ const a={opportunities:weighted.length,applied:applied.length,shareChange:r3(mean(applied.map(w=>w.shareWith-w.shareWithout))),
+  direct:changedA.filter(r=>MAPPED_A.includes(r.selected)||MAPPED_A.includes(r.selectedWithout)).length,
+  unmappedSwaps:changedA.filter(r=>!MAPPED_A.includes(r.selected)&&!MAPPED_A.includes(r.selectedWithout)).length,
+  firstApplied:weighted.find(r=>r.weights.some(w=>w.status==='applied'))?.year??null,firstDirect:changedA[0]?.year??null};
+ const withEx=choices.filter(r=>r.report.length),changedB=choices.filter(r=>r.autonomousIndex!==r.indexWithout);let shareChange=[],directB=0;
+ for(const r of choices){const sum=r.weights.reduce((x,y)=>x+y,0),sumBase=r.base.reduce((x,y)=>x+y,0),mapped=[];
+  for(const w of r.report)if(w.status==='applied'){const i=r.actionIds.indexOf(w.kind.split('/')[1]);mapped.push(i);shareChange.push(r.weights[i]/sum-r.base[i]/sumBase);}
+  if(r.autonomousIndex!==r.indexWithout&&(mapped.includes(r.autonomousIndex)||mapped.includes(r.indexWithout)))directB++;}
+ const b={presented:choices.length,withExperience:withEx.length,applied:shareChange.length,shareChange:r3(mean(shareChange)),direct:directB,unmappedSwaps:changedB.length-directB,
+  firstApplied:choices.find(r=>r.report.some(w=>w.status==='applied'))?.year??null,firstDirect:changedB[0]?.year??null};
+ return {a,b};
+}
 /** #144 stage 2: κ's changes, following and lag, the excursions and what came back, the 500-year rhythm, overlaps. */
 function climateMeasures(c,name,r,{pop,dist,prod,s}){
  const k0=prod.basis.climate.kappa,L=prod.landAt(1).map((v,i)=>v/k0[i]),kap=y=>prod.landAt(y).map((v,i)=>v/L[i]);
@@ -148,7 +169,17 @@ function climateMeasures(c,name,r,{pop,dist,prod,s}){
   const before=pop[Y],win=pop.slice(Y,Y+301),low_=Math.min(...win),high=Math.max(...win),trough=Y+win.indexOf(low_);
   const shares=y=>dist[y].map(v=>v/pop[y]),practices=y=>[0,1,2].reduce((a,i)=>a+(siteAt(s.observation.sites,i,y)?.practices.filter(p=>p.active).length??0),0),inhabited=y=>dist[y].filter(v=>v>0).length;
   const back=pop.slice(trough).findIndex(v=>v>=.95*before);
-  excursions.push({year:Y,kind,change:r3(low_<before*.99?low_/before-1:high/before-1),fall:r3(low_/before-1),rise:r3(high/before-1),troughLag:trough-Y,
+  // the state at the start, at the trough, 300 years on: practices, buildings out of use, scale, occupied housing blocks
+  const state=y=>({practices:practices(y),ruined:[0,1,2].reduce((a,i)=>a+(siteAt(s.observation.sites,i,y)?.buildings.filter(b=>b.condition==='ruined').length??0),0),
+   scale:[0,1,2].reduce((a,i)=>a+(siteAt(s.observation.sites,i,y)?.scale??0),0),
+   housing:['river-bank','hill-side','coast-inlet'].reduce((a,site)=>a+housingAt(s.housing,y,site).blocks.filter(b=>b.use==='occupied').length,0)});
+  const states={start:state(Y),trough:state(trough),after:state(Y+300)};
+  const extreme=low_/before-1<=-.6?(()=>{const caps_=r.captures.filter(x=>x.year>=Y&&x.year<=Y+300);
+   return {kappaMin:[0,1,2].map(i=>r3(Math.min(...Array.from({length:301},(_,k)=>kap(Y+k)[i])))),coverageMin:[0,1,2].map(i=>r3(Math.min(...caps_.map(x=>x.economy.districts[i].coverage??1)))),
+    moves:caps_.reduce((a,x)=>a+x.moves.length,0),moved:caps_.reduce((a,x)=>a+x.moves.reduce((b,m)=>b+m.amount,0),0),peopleAt:[pop[Y],low_,pop[Y+300]],
+    districts:[dist[Y],dist[trough],dist[Y+300]],records:s.history.filter(h=>h.year>=Y&&h.year<=Y+300&&h.tag==='地域').length,
+    kinds:Object.fromEntries(['building-abandoned','building-reused','housing-vacated','housing-ruined','housing-reused'].map(k=>[k,s.history.filter(h=>h.year>=Y&&h.year<=Y+300&&h.kind===k).length]))};})():null;
+  excursions.push({year:Y,kind,change:r3(low_<before*.99?low_/before-1:high/before-1),fall:r3(low_/before-1),rise:r3(high/before-1),troughLag:trough-Y,states,...(extreme?{extreme}:{}),
    recoveredIn:back<0?null:trough+back-Y,after300:{people:r3(pop[Y+300]/before),inhabited:[inhabited(Y),inhabited(Y+300)],practices:[practices(Y),practices(Y+300)],shares:[shares(Y).map(r3),shares(Y+300).map(r3)]}});}
  // the district shares over time; the 500-year rhythm of the chronicle (records in the excursion centuries)
  const shareRange=[0,1,2].map(i=>{const a=dist.slice(1001).map((p,k)=>p[i]/pop[1001+k]);return r3(Math.max(...a)-Math.min(...a));});
@@ -234,7 +265,8 @@ function measure(c,name,r,ref){
   dispersion:chron.civilizationWindowDispersion,unclassified:chron.unclassified,
   settlement:{scale:[0,1,2].map(i=>siteAt(s.observation.sites,i,HORIZON)?.scale??null),
    kinds:Object.fromEntries(['building-abandoned','building-reused','building-built','housing-vacated','housing-reused','society-practice-lost','settlement-scale'].map(k=>[k,kinds[k]??0]))},
-  smallStable:civ,localStable:local,kinds,...extra,...(climate?{climate}:{})};
+  smallStable:civ,localStable:local,kinds,...extra,...(climate?{climate}:{}),...(name.endsWith('+AB')?{ab:abMeasures(r.drawReceipts,r.choiceReceipts)}:{}),
+  trail:s.history.map(h=>h.year+'|'+h.title)};
 }
 
 async function saveAndContinue(c,policy,world,mode){
@@ -246,7 +278,11 @@ async function saveAndContinue(c,policy,world,mode){
  return {status:'ok',policy,mode,year:s.year,pending:!!s.pending,saveBytes:json.length};
 }
 async function saves(c,policy){
- const out=[];let world=await advanceReviewWorld(await createReviewWorld(c.seed,policy),SAVE_AFTER,'automatic');
+ const out=[];let world=await createReviewWorld(c.seed,policy);
+ // #144 stage 2 final: a save in the middle of an excursion (the fifth era's control century 2200..2299; 2350 is on the way back)
+ if(SET==='final2'&&!quick){world=await advanceReviewWorld(world,2350,'automatic');while(world.terrain.review.state.pending)world=await chooseReviewWorld(world,'random');
+  const d=climateDeviation(world.terrain.review.state.seed,world.terrain.review.state.year);out.push({...await saveAndContinue(c,policy,world,'excursion'),deviation:d});}
+ world=await advanceReviewWorld(world,SAVE_AFTER-world.terrain.review.state.year,'automatic');
  if(!world.terrain.review.state.pending)out.push(await saveAndContinue(c,policy,world,'ordinary'));
  world=await advanceReviewWorld(world,HORIZON-world.terrain.review.state.year,'stop');
  out.push(world.terrain.review.state.pending?await saveAndContinue(c,policy,world,'branch'):{status:'none',policy,mode:'branch'});
@@ -261,6 +297,11 @@ async function runWorld(c,i){
    if(i===0&&SAVED.includes(name)){run.observed=null;const again=(await run(c,policy)).s;check(JSON.stringify(again)===JSON.stringify(r.s),`${c.id} ${name}: not deterministic`);}
   }catch(e){check(false,`${c.id} ${name}: ${e.message}`);row.runs[name]={status:'failed',error:String(e.message)};}
  }
+ // A + B: each world's first divergence of the course from its run without the weights (the first record that differs)
+ for(const [name,v] of Object.entries(row.runs)){if(!name.endsWith('+AB')||v.status!=='ok')continue;const base=row.runs[name.slice(0,-3)];if(base?.status!=='ok')continue;
+  let k=0;while(k<v.trail.length&&k<base.trail.length&&v.trail[k]===base.trail[k])k++;
+  v.ab.firstDivergence=k<Math.max(v.trail.length,base.trail.length)?Number((v.trail[k]??base.trail[k]).split('|')[0]):null;}
+ for(const v of Object.values(row.runs))delete v.trail;
  if(c.rank===0)try{row.saves=[];for(const k of SAVED)row.saves.push(...await saves(c,RUNS[k]));}catch(e){check(false,`${c.id} save: ${e.message}`);row.saves=[{status:'failed',error:String(e.message)}];}
  row.status='ok';
  console.log(c.id,'seed',c.seed,ms(t)+'ms',Object.entries(row.runs).map(([k,v])=>v.status!=='ok'?`${k}:FAILED`:`${k}:${v.population.end}/${v.shortageShare}/${v.districts.emptied}+${v.districts.resettled}`).join(' '));
@@ -337,9 +378,19 @@ function summaryOf(name){
     byKind:Object.fromEntries(['dry','wet','cold','hot'].map(k=>{const e=ex.filter(x=>x.kind===k);return [k,{n:e.length,fall:distribution(e.map(x=>x.fall)),rise:distribution(e.map(x=>x.rise)),troughLag:distribution(e.map(x=>x.troughLag)),
      unrecovered:e.filter(x=>x.recoveredIn===null&&x.fall<-.1).length,recoveredIn:distribution(e.filter(x=>x.fall<-.1).map(x=>x.recoveredIn).filter(v=>v!==null)),
      practicesLost:e.filter(x=>x.after300.practices[1]<x.after300.practices[0]).length,inhabitedLost:e.filter(x=>x.after300.inhabited[1]<x.after300.inhabited[0]).length}];})),
+    extremes:ok.flatMap(w=>(R(w).climate?.excursions??[]).filter(x=>x.extreme).map(x=>({id:w.id,seed:w.seed,year:x.year,kind:x.kind,fall:x.fall,troughLag:x.troughLag,recoveredIn:x.recoveredIn,states:x.states,...x.extreme}))),
+    losses:Object.fromEntries(['dry','wet','cold','hot'].map(k=>{const e=ex.filter(x=>x.kind===k&&x.fall<-.1);const dur=f=>e.filter(x=>f(x.states.trough,x.states.start)).length,kept=f=>e.filter(x=>f(x.states.after,x.states.start)).length;
+     return [k,{n:e.length,practicesLostDuring:dur((a,b)=>a.practices<b.practices),practicesLostAfter300:kept((a,b)=>a.practices<b.practices),moreRuinedDuring:dur((a,b)=>a.ruined>b.ruined),moreRuinedAfter300:kept((a,b)=>a.ruined>b.ruined),
+      scaleDownDuring:dur((a,b)=>a.scale<b.scale),scaleDownAfter300:kept((a,b)=>a.scale<b.scale),housingDownDuring:dur((a,b)=>a.housing<b.housing),housingDownAfter300:kept((a,b)=>a.housing<b.housing)}];})),
     unrecoveredDetail:ok.flatMap(w=>(R(w).climate?.excursions??[]).filter(x=>x.recoveredIn===null&&x.fall<-.1).map(x=>({id:w.id,...x}))).slice(0,40),
     shareRange:[0,1,2].map(i=>distribution(xs.map(x=>x.shareRange[i]))),rhythm:{all:distribution(xs.map(x=>x.rhythm.all)),regional:distribution(xs.map(x=>x.rhythm.regional))},
     overlap:{gainDry:distribution(xs.map(x=>x.overlap.gainDry)),gainElse:distribution(xs.map(x=>x.overlap.gainElse)),droughtCorr:distribution(xs.map(x=>x.overlap.droughtCorr)),gainCorr:distribution(xs.map(x=>x.overlap.gainCorr))}};})(),
+  ab:(()=>{const xs=ok.map(w=>R(w).ab).filter(Boolean);if(!xs.length)return null;const sum=f=>xs.reduce((a,x)=>a+f(x),0);
+   return {a:{opportunities:sum(x=>x.a.opportunities),applied:sum(x=>x.a.applied),shareChange:distribution(xs.map(x=>x.a.shareChange).filter(v=>v!==null)),direct:sum(x=>x.a.direct),unmappedSwaps:sum(x=>x.a.unmappedSwaps),
+     worldsDirect:xs.filter(x=>x.a.direct>0).length,firstApplied:distribution(xs.map(x=>x.a.firstApplied).filter(v=>v!==null)),firstDirect:distribution(xs.map(x=>x.a.firstDirect).filter(v=>v!==null))},
+    b:{presented:sum(x=>x.b.presented),withExperience:sum(x=>x.b.withExperience),applied:sum(x=>x.b.applied),shareChange:distribution(xs.map(x=>x.b.shareChange).filter(v=>v!==null)),direct:sum(x=>x.b.direct),unmappedSwaps:sum(x=>x.b.unmappedSwaps),
+     worldsDirect:xs.filter(x=>x.b.direct>0).length,firstApplied:distribution(xs.map(x=>x.b.firstApplied).filter(v=>v!==null)),firstDirect:distribution(xs.map(x=>x.b.firstDirect).filter(v=>v!==null))},
+    firstDivergence:distribution(xs.map(x=>x.firstDivergence).filter(v=>v!==null&&v!==undefined)),worldsDiverged:xs.filter(x=>x.firstDivergence!==null&&x.firstDivergence!==undefined).length};})(),
   kindsNotInP134:[...new Set(ok.flatMap(w=>Object.keys(R(w).kinds).filter(k=>!refKinds.has(k))))].sort()};
 }
 const results={issue:40,stage:'D4b',measureId:MEASURE_ID,quick,horizon:HORIZON,runs:RUNS,settings:POPULATION_SETTINGS_D4B,cases:cases.map(c=>({id:c.id,biome:c.biome,seed:c.seed})),
@@ -350,5 +401,5 @@ const resultsJson=JSON.stringify(results,(k,v)=>k==='ms'?undefined:v);
 const runtime={startedAt,finishedAt:new Date().toISOString(),totalMs:ms(started),commit,dirtyWorktree:dirty,node:process.version,platform:`${os.platform()} ${os.release()} ${os.arch()}`,cpu:os.cpus()[0]?.model??null};
 await mkdir(out,{recursive:true});
 await writeFile(`${out}/report.json`,JSON.stringify({status:failures.length?'FAILED':'PASSED',resultsSha256:sha(resultsJson),runtime,results},null,1)+'\n');
-console.log(JSON.stringify({type:SET==='c2'?'issue144-s2':SET==='c144'?'issue144-s1':SET==='final'?'issue40-d4b-final-'+GROUP:'issue40-d4b2',status:failures.length?'FAILED':'PASSED',failures:failures.length,worlds:worlds.length,resultsSha256:sha(resultsJson),totalMs:runtime.totalMs,out}));
+console.log(JSON.stringify({type:SET==='final2'?'issue144-s2-final-'+GROUP:SET==='c2'?'issue144-s2':SET==='c144'?'issue144-s1':SET==='final'?'issue40-d4b-final-'+GROUP:'issue40-d4b2',status:failures.length?'FAILED':'PASSED',failures:failures.length,worlds:worlds.length,resultsSha256:sha(resultsJson),totalMs:runtime.totalMs,out}));
 if(failures.length)process.exitCode=1;

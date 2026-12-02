@@ -37,7 +37,8 @@ export const REVIEW_POLICIES=['hardship-linked','hardship-linked+decisions-d2b',
  // Issue #40 D4b: the population settings, each on its D4a indicator setting (xkc, or xkc without the knowledge floor)
  ...(Object.keys(POPULATION_SETTINGS_D4B) as PopulationSettingName[]).map(k=>`hardship-linked+decisions-d2b+episodes-all-d3e+population-d4b-${k}` as const),
  // Issue #40 D4b final verification: the bases with the D3e experience weights A + B on them (reported apart)
- 'hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-ab+population-d4b-p134-L1-up','hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-ab+population-d4b-p134-L1-up-C1'] as const;
+ 'hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-ab+population-d4b-p134-L1-up','hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-ab+population-d4b-p134-L1-up-C1',
+ 'hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-ab+population-d4b-p134-L1-up-C2'] as const;
 export type ReviewPolicyName=typeof REVIEW_POLICIES[number];
 export type ReviewOperation=readonly ['advance',number,'stop'|'automatic']|readonly ['choose',number|'random'];
 export interface ReviewSave {
