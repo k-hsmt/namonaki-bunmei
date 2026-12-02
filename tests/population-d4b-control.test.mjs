@@ -4,7 +4,7 @@ import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,prepareReviewSave
 import {populationTotalsBetween,observationAt} from '../dist/story/observations.js';
 import {siteAt} from '../dist/story/settlement-history.js';
 import {housingAt} from '../dist/story/housing-history.js';
-import {environmentStateAt} from '../dist/environment/history-v1.js';
+import {recordedEnvironmentStateInternal} from '../dist/irrigation/production-history-v1.js';
 import {links} from '../dist/story/regional-economy.js';
 import {checkEpisodeHistory,episodesAt} from '../dist/story/episode-d2c-review.js';
 import {phasesAt,linksAt} from '../dist/story/episode-phases-d3e-review.js';
@@ -99,7 +99,8 @@ for(const [name,d,seed] of [['river-up',0,11],['hills-up',1,11],['coast-up',2,11
  assert.equal(env.uses.filter(u=>u.site===SITES[d]&&u.year>E&&u.year<R&&u.active).length,0);
  // the growth itself follows #34's long-term climate (it can fall in a drying century), so what is checked is the land
  // use: its accumulated effect on the patches (patch[2]) wears off while nobody farms there
- const used=y=>environmentStateAt(env,veg,w.terrain.review,y).patches[SITES[d]].filter(Boolean).reduce((a,x)=>a+x[2],0);
+ // the full path's environment is environment-irrigated-v1: read through its own reader (the coupled reader does not apply)
+ const used=y=>recordedEnvironmentStateInternal(w.terrain,y).patches[SITES[d]].filter(Boolean).reduce((a,x)=>a+x[2],0);
  assert.ok(used(E)>0&&used(R-1)<used(E),`the land recovers from its use while nobody lives there (${used(E)} → ${used(R-1)})`);
 
  // --- the independent rechecks and the observation's checks ---
