@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {CLIMATE_S2,climateDeviation,climateProductivity,reviewProductivity,nearWaterOf} from '../dist/story/land-productivity-d4b2-review.js';
+import {CLIMATE_S2,climateProductivity,reviewProductivity as rp,nearWaterOf} from '../dist/story/land-productivity-d4b2-review.js';
+import {climateDeviation} from '../dist/story/climate-deviation-s2-review.js';
+const reviewProductivity=(s,r)=>rp(s,r,climateDeviation);
 import {generateClimateBaseline} from '../dist/climate/initial-climate-v1.js';
 import {calmClimateTarget} from '../dist/environment/progression-v1.js';
 import {POPULATION_SETTINGS_D4B} from '../dist/story/population-d4b-review.js';

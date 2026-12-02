@@ -26,6 +26,7 @@ import {EPISODE_ALL_D3E} from './episode-all-d3e-review.js';
 import {EXPERIENCE_WEIGHTS_POLICY_D3E_A,EXPERIENCE_WEIGHTS_POLICY_D3E_B} from './experience-weights-d3e-review.js';
 import {INDICATOR_SETTINGS_D4A,type IndicatorReceipt,type IndicatorSettingName} from './indicator-support-d4a-review.js';
 import {POPULATION_SETTINGS_D4B,type PopulationSettingName} from './population-d4b-review.js';
+import {climateDeviation} from './climate-deviation-s2-review.js';
 
 export const REVIEW_SAVE_FORMAT='namonaki-review-save' as const;
 export const REVIEW_POLICIES=['hardship-linked','hardship-linked+decisions-d2b','hardship-linked+decisions-d2b+episodes-food-d3a','hardship-linked+decisions-d2b+episodes-trade-d3b','hardship-linked+decisions-d2b+episodes-recovery-d3c','hardship-linked+decisions-d2b+episodes-society-d3d','hardship-linked+decisions-d2b+episodes-all-d3e','hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-a','hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-b','hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-ab',
@@ -56,9 +57,9 @@ const AB_POPULATION_PREFIX='hardship-linked+decisions-d2b+episodes-all-d3e+weigh
 const policyOf=(name:ReviewPolicyName,observeDraw?:(r:EventDrawReceipt)=>void,observeChoice?:(r:ChoiceDrawReceipt)=>void,observeIndicators?:(r:IndicatorReceipt)=>void):EventPolicyInternal=>
  name.startsWith(AB_POPULATION_PREFIX)?(p=>createEventPolicyD2a('hardship-linked',{...(observeDraw?{observeDraw}:{}),decisions:true,episodes:EPISODE_ALL_D3E,
   weights:EXPERIENCE_WEIGHTS_POLICY_D3E_A,choiceWeights:EXPERIENCE_WEIGHTS_POLICY_D3E_B,...(observeChoice?{observeChoice}:{}),
-  indicators:INDICATOR_SETTINGS_D4A[p.indicators],population:p,...(observeIndicators?{observeIndicators}:{})}))(POPULATION_SETTINGS_D4B[name.slice(AB_POPULATION_PREFIX.length) as PopulationSettingName]??fail('unknown population setting')):
+  indicators:INDICATOR_SETTINGS_D4A[p.indicators],population:p,...(p.climate?.startsWith('s2')?{climateDeviation}:{}),...(observeIndicators?{observeIndicators}:{})}))(POPULATION_SETTINGS_D4B[name.slice(AB_POPULATION_PREFIX.length) as PopulationSettingName]??fail('unknown population setting')):
  name.startsWith(POPULATION_PREFIX)?(p=>createEventPolicyD2a('hardship-linked',{...(observeDraw?{observeDraw}:{}),decisions:true,episodes:EPISODE_ALL_D3E,
-  indicators:INDICATOR_SETTINGS_D4A[p.indicators],population:p,...(observeIndicators?{observeIndicators}:{})}))(POPULATION_SETTINGS_D4B[name.slice(POPULATION_PREFIX.length) as PopulationSettingName]??fail('unknown population setting')):
+  indicators:INDICATOR_SETTINGS_D4A[p.indicators],population:p,...(p.climate?.startsWith('s2')?{climateDeviation}:{}),...(observeIndicators?{observeIndicators}:{})}))(POPULATION_SETTINGS_D4B[name.slice(POPULATION_PREFIX.length) as PopulationSettingName]??fail('unknown population setting')):
  name.startsWith(INDICATORS_PREFIX)?createEventPolicyD2a('hardship-linked',{...(observeDraw?{observeDraw}:{}),decisions:true,episodes:EPISODE_ALL_D3E,
   indicators:INDICATOR_SETTINGS_D4A[name.slice(INDICATORS_PREFIX.length) as IndicatorSettingName]??fail('unknown indicator setting'),...(observeIndicators?{observeIndicators}:{})}):
  name==='hardship-linked+decisions-d2b+episodes-all-d3e'&&observeIndicators?createEventPolicyD2a('hardship-linked',{...(observeDraw?{observeDraw}:{}),decisions:true,episodes:EPISODE_ALL_D3E,observeIndicators}):

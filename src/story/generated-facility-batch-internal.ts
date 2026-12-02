@@ -155,6 +155,6 @@ export function chooseAutomaticallyGeneratedFacilityReview(input:GeneratedFacili
 export function createTerrainProductionFacilityBatch(input:GeneratedFacilityReview,extension:GeneratedLandReviewExtension,prepare:()=>CoupledAnnualModifier,captureCoupledReceiptInternal:CoupledReceiptObserverInternal,terrainAt:TerrainReviewProvider,observeInteraction?:InteractionObserverInternal,eventPolicy?:import('./event-policy-d2a-review.js').EventPolicyInternal){
  const review=mutableCopy(input,'terrain-production');bindTerrainReviewInternal(review,terrainAt);const base=policyFor(review,extension);
  // Issue #40 D4b-2 (review-only): the land of the districts from this world's initial terrain and seed (never stored)
- const population=eventPolicy?.population,productivity=population&&(population.land==='terrain-l1'||population.sensitivity||population.climate)?reviewProductivity(population,review):undefined;
+ const population=eventPolicy?.population,productivity=population&&(population.land==='terrain-l1'||population.sensitivity||population.climate)?reviewProductivity(population,review,eventPolicy?.climateDeviation):undefined;
  return batchFor(review,{...base,captureCoupledReceiptInternal,mode:'terrain-production-v1',coupledEconomy:prepare,...(observeInteraction?{observeInteractionInternal:observeInteraction}:{}),...(eventPolicy?{eventPolicyInternal:eventPolicy}:{}),...(productivity?{reviewProductivityInternal:productivity}:{})},prepare);
 }

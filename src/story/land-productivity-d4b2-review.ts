@@ -41,8 +41,6 @@ import {readOwnedRecordPhysics} from '../terrain/owned-record-physics.js';
 import {waterBuffers} from '../environment/model-v1.js';
 import type {GeneratedFacilityReview} from './generated-facility-review.js';
 import {generateClimateBaseline} from '../climate/initial-climate-v1.js';
-import {calmClimateTarget} from '../environment/progression-v1.js';
-import type {ClimateTarget} from '../environment/model-v1.js';
 
 export const LAND_PRODUCTIVITY_D4B2_ID='land-productivity-d4b2-review' as const;
 /** The reviewed table (story/regional-economy), repeated here as the scale L1 keeps. */
@@ -77,20 +75,14 @@ const clamp01=(v:number)=>Math.max(0,Math.min(1,v));
  *    with s = s_T × s_M at a = 1 (1 at no deviation)
  *  - s2-mean (ANALYSIS ONLY, never a candidate: it reads the future): κ_i fixed at the mean of κ_i(y), a = 1, over the
  *    fixed window y = 1..5000 (the window never depends on how far a world runs)
- * The deviations are #34's calm controls (calmClimateTarget, from year 0) moved by 1 every second year toward the
- * century's control: rebuilt from the seed, the same rule as the environment writer; tests check them against the
- * environment the world records.
+ * The deviations (story/climate-deviation-s2-review) are #34's calm controls moved by 1 every second year toward the
+ * century's control, rebuilt from the seed by the environment writer's rule; tests check them against the environment
+ * the world records.
  */
 export const CLIMATE_S2=Object.freeze({id:'climate-productivity-s2-v1',a:1,aHalf:.5,yieldSpan:.10,qMin:.95,qMax:1.05,meanWindow:Object.freeze([1,5000])});
-const deviations=new Map<number,{humidity:number[];temperature:number[];targets:ClimateTarget[]}>();
-/** #34's humidity and temperature deviations at the end of a year (pure; rebuilt from the seed, cached by prefix). */
-export function climateDeviation(seed:number,year:number):{humidity:number;temperature:number} {
- if(!Number.isSafeInteger(year)||year<0)throw Error('climate deviation: invalid year');
- let d=deviations.get(seed);if(!d){d={humidity:[0],temperature:[0],targets:[calmClimateTarget(seed,0,0)]};deviations.set(seed,d);}
- for(let y=d.humidity.length;y<=year;y++){if(y%100===0)d.targets.push(calmClimateTarget(seed,y,0));const g=d.targets[Math.floor(y/100)]!;
-  const h=d.humidity[y-1]!,te=d.temperature[y-1]!;d.humidity.push(y%2===0?h+Math.sign(g.humidity-h):h);d.temperature.push(y%2===0?te+Math.sign(g.temperature-te):te);}
- return {humidity:d.humidity[year]!,temperature:d.temperature[year]!};
-}
+/** The deviations of #34's long-term climate at the end of a year: supplied by the review entry (story/climate-deviation-
+ * s2-review), never imported here, so that no save reader loads a climate producer through this module. */
+export type ClimateDeviationSource=(seed:number,year:number)=>{readonly humidity:number;readonly temperature:number};
 /** #144 stage 1: the suitability s_T × s_M,i of each district and its κ and q (pure). */
 export function climateProductivity(temperature:number,moisture:number,nearWater:readonly number[]){
  const C=CLIMATE_S1,sT=clamp01((temperature-C.T0)/(C.T1-C.T0));
@@ -111,7 +103,7 @@ export interface ReviewProductivity {
   readonly climate?:{readonly temperature:number;readonly moisture:number;readonly nearWater:readonly number[];readonly kappa:readonly number[];readonly q:readonly number[];readonly land:readonly number[]}};
 }
 /** The productivity of a world under a setting (pure; from the initial terrain and the seed). */
-export function reviewProductivity(setting:LandSettingD4b2,review:GeneratedFacilityReview):ReviewProductivity {
+export function reviewProductivity(setting:LandSettingD4b2,review:GeneratedFacilityReview,climateDeviation?:ClimateDeviationSource):ReviewProductivity {
  const seed=review.state.seed;let land=[...LAND_TABLE.land],yields=[...LAND_TABLE.yield],q=[1,1,1];const basis:{arable?:number[];nearWater?:number;world?:number;district?:number[];climate?:NonNullable<ReviewProductivity['basis']['climate']>}={};
  if(setting.land==='terrain-l1'){
   const arable=SITES.map(s=>arableOf(review,s)),near=nearWaterOf(review,'river-bank');
@@ -119,6 +111,7 @@ export function reviewProductivity(setting:LandSettingD4b2,review:GeneratedFacil
  }
  let landYear:((year:number)=>readonly number[])|null=null,qYear:((year:number)=>readonly number[])|null=null;
  if(setting.climate&&setting.climate.startsWith('s2')){
+  if(typeof climateDeviation!=='function')throw Error('land productivity: C2 needs the climate deviations of the review entry');
   const c=generateClimateBaseline(seed),near=SITES.map(s=>nearWaterOf(review,s)),base=[...land],k0=climateProductivity(c.effectiveTemperature,c.effectiveMoisture,near);
   const at=(year:number,a:number)=>{const d=climateDeviation(seed,Math.max(0,year-1));return climateProductivity(c.effectiveTemperature+a*d.temperature,c.effectiveMoisture+a*d.humidity,near);};
   if(setting.climate==='s2'||setting.climate==='s2-half'){const a=setting.climate==='s2'?CLIMATE_S2.a:CLIMATE_S2.aHalf;landYear=year=>at(year,a).map((x,i)=>base[i]!*x.kappa);}

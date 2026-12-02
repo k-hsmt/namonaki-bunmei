@@ -26,7 +26,9 @@ import {checkEpisodeHistory,episodesAt} from '../dist/story/episode-d2c-review.j
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,prepareReviewSave,restoreReviewSave} from '../dist/story/review-save-d2b.js';
 import {phasesAt,linksAt} from '../dist/story/episode-phases-d3e-review.js';
 import {POPULATION_SETTINGS_D4B,districtGrowth} from '../dist/story/population-d4b-review.js';
-import {reviewProductivity,LAND_TABLE,climateDeviation,CLIMATE_S1} from '../dist/story/land-productivity-d4b2-review.js';
+import {reviewProductivity as rp,LAND_TABLE,CLIMATE_S1} from '../dist/story/land-productivity-d4b2-review.js';
+import {climateDeviation} from '../dist/story/climate-deviation-s2-review.js';
+const reviewProductivity=(s,r)=>rp(s,r,climateDeviation);
 import {calmClimateTarget} from '../dist/environment/progression-v1.js';
 import {regionalHarvestFactors} from '../dist/story/regional-economy.js';
 import {MEASURE_ID,allocateSeeds,distribution,economyMeasures,chronicleMeasures,recordClass} from './lib/history40-measures.mjs';
