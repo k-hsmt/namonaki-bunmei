@@ -27,6 +27,8 @@ import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,prepareReviewSave
 import {phasesAt,linksAt} from '../dist/story/episode-phases-d3e-review.js';
 import {EXPERIENCE_MAP_D3E_A,CHOICE_MAP_D3E_B} from '../dist/story/experience-weights-d3e-review.js';
 import {housingAt} from '../dist/story/housing-history.js';
+import {RECOVERY_SETTINGS_D4C2} from '../dist/story/recovery-d4c2-review.js';
+import {historicalSourceOf,historicalSubjectAt,housingTargetOfRoofPart} from '../dist/story/historical-records.js';
 import {POPULATION_SETTINGS_D4B,districtGrowth} from '../dist/story/population-d4b-review.js';
 import {reviewProductivity as rp,LAND_TABLE,CLIMATE_S1} from '../dist/story/land-productivity-d4b2-review.js';
 import {climateDeviation} from '../dist/story/climate-deviation-s2-review.js';
@@ -46,12 +48,12 @@ const SET=process.env.HISTORY40_D4B2_SET??'d4b2';
 // the D3e experience weights A + B; HISTORY40_D4B2_GROUP=acceptance runs it on the independent seed group (the first ten
 // acceptance seeds of each biome, never used to set a value), tuning (default) on the 70 worlds of the comparisons
 const GROUP=process.env.HISTORY40_D4B2_GROUP??'tuning';if(!['tuning','acceptance'].includes(GROUP))throw Error('unknown seed group');
-const out=SET==='d4c1'?'artifacts/history40-d4c1':SET==='d4c0'?'artifacts/history40-d4c0':SET==='final2'?`artifacts/issue144-s2-final-${GROUP}`:SET==='c2'?'artifacts/issue144-s2':SET==='c144'?'artifacts/issue144-s1':SET==='final'?`artifacts/history40-d4b-final-${GROUP}`:'artifacts/history40-d4b2',quick=process.env.HISTORY40_D4B2_QUICK==='1';
+const out=SET==='d4c2'?'artifacts/history40-d4c2':SET==='d4c1'?'artifacts/history40-d4c1':SET==='d4c0'?'artifacts/history40-d4c0':SET==='final2'?`artifacts/issue144-s2-final-${GROUP}`:SET==='c2'?'artifacts/issue144-s2':SET==='c144'?'artifacts/issue144-s1':SET==='final'?`artifacts/history40-d4b-final-${GROUP}`:'artifacts/history40-d4b2',quick=process.env.HISTORY40_D4B2_QUICK==='1';
 const [shard,shards]=(process.env.HISTORY40_D4B2_SHARD??'0/1').split('/').map(Number),merge=Number(process.env.HISTORY40_D4B2_MERGE??0);
 const HORIZON=quick?1500:5000,PER_BIOME=quick?1:10,BIOMES=quick?['steppe','grassland']:BIOME_KINDS,OBSERVE=quick?500:2500,SAVE_AFTER=quick?500:2500,SAVE_CONTINUE=quick?700:3000;
-const D3E='hardship-linked+decisions-d2b+episodes-all-d3e',SETTINGS=SET==='d4c1'?['base','c1n','c2b-only','h1','h1-max','h2','h1c','h1c-x','w1','h1w']:SET==='d4c0'?['p134-L1-up-C2','p134-L1-up-C2+AB']:SET==='final2'?['p134-L1-up-C1','p134-L1-up-C2','p134-L1-up-C1+AB','p134-L1-up-C2+AB']:SET==='c2'?['p134-L1-up-C1','p134-L1-up-C2','p134-L1-up-C2-half','p134-L1-up-C2-yield','p134-L1-up-C2-mean']:SET==='final'?['p134-L1-up','p134-L1-up-C1','p134-L1-up+AB','p134-L1-up-C1+AB']:SET==='c144'?['p134-L1-up','p134-L1-up-C1','p134-L1-up-C1q','p134-L1-up-C1-sea']:['p134','p134-L1','p134-L1-up','p134-S-world20','p134-S-world40','p134-S-district30','p134-S-era'];
+const D3E='hardship-linked+decisions-d2b+episodes-all-d3e',SETTINGS=SET==='d4c2'?['base','r1','rp','rc','r1b1','r1b2','s1','s2','s3']:SET==='d4c1'?['base','c1n','c2b-only','h1','h1-max','h2','h1c','h1c-x','w1','h1w']:SET==='d4c0'?['p134-L1-up-C2','p134-L1-up-C2+AB']:SET==='final2'?['p134-L1-up-C1','p134-L1-up-C2','p134-L1-up-C1+AB','p134-L1-up-C2+AB']:SET==='c2'?['p134-L1-up-C1','p134-L1-up-C2','p134-L1-up-C2-half','p134-L1-up-C2-yield','p134-L1-up-C2-mean']:SET==='final'?['p134-L1-up','p134-L1-up-C1','p134-L1-up+AB','p134-L1-up-C1+AB']:SET==='c144'?['p134-L1-up','p134-L1-up-C1','p134-L1-up-C1q','p134-L1-up-C1-sea']:['p134','p134-L1','p134-L1-up','p134-S-world20','p134-S-world40','p134-S-district30','p134-S-era'];
 const C2BASE=`${D3E}+population-d4b-p134-L1-up-C2`;
-const RUNS=Object.fromEntries(SETTINGS.map(k=>[k,SET==='d4c1'?(k==='base'?C2BASE:`${C2BASE}+hardship-d4c1-${k}`):k.endsWith('+AB')?`${D3E}+weights-d3e-ab+population-d4b-${k.slice(0,-3)}`:`${D3E}+population-d4b-${k}`])),SAVED=SET==='d4c1'?['h1','h1c','h1w']:SET==='d4c0'?['p134-L1-up-C2','p134-L1-up-C2+AB']:SET==='final2'?['p134-L1-up-C2','p134-L1-up-C2+AB']:SET==='c2'?['p134-L1-up-C2','p134-L1-up-C2-half']:SET==='final'?['p134-L1-up-C1','p134-L1-up-C1+AB']:SET==='c144'?['p134-L1-up-C1','p134-L1-up-C1q']:['p134-L1','p134-L1-up'],REF=SETTINGS[0];
+const RUNS=Object.fromEntries(SETTINGS.map(k=>[k,SET==='d4c2'?(k==='base'?C2BASE:`${C2BASE}+recovery-d4c2-${k}`):SET==='d4c1'?(k==='base'?C2BASE:`${C2BASE}+hardship-d4c1-${k}`):k.endsWith('+AB')?`${D3E}+weights-d3e-ab+population-d4b-${k.slice(0,-3)}`:`${D3E}+population-d4b-${k}`])),SAVED=SET==='d4c2'?['r1','r1b2','s1','s3']:SET==='d4c1'?['h1','h1c','h1w']:SET==='d4c0'?['p134-L1-up-C2','p134-L1-up-C2+AB']:SET==='final2'?['p134-L1-up-C2','p134-L1-up-C2+AB']:SET==='c2'?['p134-L1-up-C2','p134-L1-up-C2-half']:SET==='final'?['p134-L1-up-C1','p134-L1-up-C1+AB']:SET==='c144'?['p134-L1-up-C1','p134-L1-up-C1q']:['p134-L1','p134-L1-up'],REF=SETTINGS[0];
 const CV_YEARS=[1000,2000,3000,4000,5000].filter(y=>y<=HORIZON);
 const SMALL=20000,SMALL_SPAN=500,FLOOR=60,LOCAL=2000;
 const failures=[],check=(ok,m)=>{if(!ok){failures.push(m);if(failures.length<=50)console.error('FAIL',m);}return ok;};
@@ -65,16 +67,17 @@ const corr=(a,b)=>{const ma=mean(a),mb=mean(b);let sab=0,sa=0,sb=0;for(let i=0;i
 
 async function run(c,policy){
  const ab=policy.includes('+weights-d3e-ab+'),drawReceipts=[],choiceReceipts=[],drawLog=[];
- const captures=[],receipts=[],draws=[],o={economy:x=>captures.push(x),indicators:r=>receipts.push(r),draw:r=>{draws.push(r.probability);if(ab)drawReceipts.push(r);if(SET==='d4c0'||SET==='d4c1')drawLog.push([r.year,r.probability,r.drawn?1:0,r.selected,r.inputs.food,r.inputs.cohesion,r.inputs.drought,r.inputs.epidemic,r.burden??null,r.w1?[r.w1.shareBefore,r.w1.shareAfter,r.w1.selectedWithout]:null]);},...(ab?{choice:r=>choiceReceipts.push(r)}:{})};let w=await createReviewWorld(c.seed,policy);
+ const captures=[],receipts=[],draws=[],o={economy:x=>captures.push(x),indicators:r=>receipts.push(r),draw:r=>{draws.push(r.probability);if(ab)drawReceipts.push(r);if(SET==='d4c0'||SET==='d4c1'||SET==='d4c2')drawLog.push([r.year,r.probability,r.drawn?1:0,r.selected,r.inputs.food,r.inputs.cohesion,r.inputs.drought,r.inputs.epidemic,r.burden??null,r.w1?[r.w1.shareBefore,r.w1.shareAfter,r.w1.selectedWithout]:null]);},...(ab?{choice:r=>choiceReceipts.push(r)}:{})};let w=await createReviewWorld(c.seed,policy);
  while(w.terrain.review.state.year<HORIZON||w.terrain.review.state.pending){const s=w.terrain.review.state;
   w=s.pending?await chooseReviewWorld(w,'random',{economy:o.economy}):await advanceReviewWorld(w,Math.min(HORIZON,(Math.floor(s.year/500)+1)*500)-s.year,'automatic',o);
-  const y=w.terrain.review.state;if(!y.pending&&y.year%1000===0)checkEpisodeHistory(y);if(!y.pending&&y.year===OBSERVE)run.observed=JSON.stringify(episodesAt(y,OBSERVE));}
- return {world:w,s:w.terrain.review.state,captures,receipts,draws,drawReceipts,choiceReceipts,drawLog,observed:run.observed};
+  const y=w.terrain.review.state;if(!y.pending&&y.year%1000===0)checkEpisodeHistory(y);if(!y.pending&&y.year===OBSERVE){run.observed=JSON.stringify(episodesAt(y,OBSERVE));run.observedLand=JSON.stringify([housingAt(y.housing,OBSERVE),[0,1,2].map(i=>siteAt(y.observation.sites,i,OBSERVE))]);}}
+ return {world:w,s:w.terrain.review.state,captures,receipts,draws,drawReceipts,choiceReceipts,drawLog,observed:run.observed,observedLand:run.observedLand};
 }
 function checkRun(c,name,r){
  const s=r.s;
  check(lastObservedYear(s)===HORIZON&&!s.pending&&s.episodes.committedThrough===HORIZON,`${c.id} ${name}: not committed to ${HORIZON}`);
  check(r.observed&&JSON.stringify(episodesAt(s,OBSERVE))===r.observed,`${c.id} ${name}: the episodes of ${OBSERVE} changed later`);
+ if(SET==='d4c2')check(r.observedLand&&JSON.stringify([housingAt(s.housing,OBSERVE),[0,1,2].map(i=>siteAt(s.observation.sites,i,OBSERVE))])===r.observedLand,`${c.id} ${name}: the housing or the settlements of ${OBSERVE} changed later`);
  const rechecks={food:recheckFoodEpisodes(s,r.captures),trade:recheckTradeEpisodes(s,r.captures,links),recovery:recheckRecoveryEpisodes(s),society:recheckSocietyEpisodes(s,r.captures)};
  for(const [k,ps] of Object.entries(rechecks))for(const p of ps)check(false,`${c.id} ${name} ${k} ${p}`);
  for(const p of checkObservation(s,HORIZON,phasesAt(s,HORIZON),linksAt(s,HORIZON),r.captures))check(false,`${c.id} ${name} observation ${p}`);
@@ -293,8 +296,108 @@ function climateMeasures(c,name,r,{pop,dist,prod,s}){
   droughtCorr:r3(corr(rs.map(x=>x.input[1]>0?1:0),rs.map(x=>H(x.year)))),gainCorr:r3(corr(rs.map(x=>x.gainBp),rs.map(x=>H(x.year))))};
  return {yearly,lowDistrict:low,lowMeanKappa:r3(meanK[low]),follow:best,excursions,shareRange,rhythm,overlap};
 }
+/**
+ * D4c-2 measures (docs/issue40-d4c2-design.md §10.6). Every value is read again from the run's confirmed state and the
+ * economy captured each year (never from the rule's own code):
+ *  - housing: a replay of the housing history, year by year. Each reoccupation's conditions and demand (the run's
+ *    form) recomputed; a year with a block meeting them and no transition of the district is a failure. For every run,
+ *    the underused blocks that meet every condition but the demand (R1 and Rp read alike), with the reason (people not
+ *    back, more occupied blocks, both). The stays, the builds, the stalled years (spare stock and P ≥ 900 with no
+ *    build, reoccupation or reuse in the 60 years before), the people per lived-in / occupied block.
+ *  - scale: the run's own counter (current / S1–S3) reconstructed from the series; it must fire in the year of each
+ *    rise and only then. Rises, falls, falls within 50 years of a rise, the years at each scale.
+ *  - troughs: per district, each fall to ≤ 80% of the running peak; from its trough, 300 years: per component (people
+ *    95% of the peak, occupied blocks, intact facilities, scale), the lowest value and the years to the peak's value
+ *    again; not back within 300 years told apart from censored by the end of the run.
+ *  - rendering: each reoccupation is shown by the historical inspector as a reoccupation of the block in its year.
+ */
+function d4c2Measures(c,name,r,{pop,dist}){
+ const {s,captures}=r,W0=1001,SITES=['river-bank','hill-side','coast-inlet'],FLOORS=[0,950,2800,8500];
+ const setting=name==='base'?null:RECOVERY_SETTINGS_D4C2[name],form=setting?.reoccupy??'r0',growth=setting?.growth??'s0';
+ const capOf=new Map(captures.map(x=>[x.year,x])),cov=(y,i)=>capOf.get(y)?.economy.districts[i].coverage??1,short=(y,i)=>capOf.get(y)?.economy.districts[i].shortageYears??0;
+ const ev=[...s.housing.events].sort((a,b)=>a.year-b.year||a.seq-b.seq),blocks=new Map(),last=new Map(),entry=new Map();
+ const H={reoccupied:0,blockedR1:{years:0,stays:new Set(),people:0,blocks:0,both:0},blockedRp:{years:0,stays:new Set()},stays:[],built:0,builtWithSpare:0,stallYears:[0,0,0],
+  transitions:{},perLived:[[],[],[]],perOccupied:[[],[],[]],ratio:[]};
+ const occ=i=>[...blocks.values()].filter(b=>b.siteId===SITES[i]&&b.condition==='sound'&&b.use==='occupied').length;
+ const lastActive=[-Infinity,-Infinity,-Infinity];let k=0;
+ for(let y=0;y<=HORIZON;y++){
+  // the builds of the year come first (before the lifecycle), then at most one lifecycle event per district
+  const yearEv=[];for(;k<ev.length&&ev[k].year===y;k++)yearEv.push(ev[k]);
+  for(const e of yearEv.filter(e=>e.kind==='built')){const i=SITES.indexOf(e.after.siteId);
+   if(y>=W0){H.built++;if([...blocks.values()].some(b=>b.siteId===e.after.siteId&&b.condition==='sound'&&b.use!=='occupied'))H.builtWithSpare++;}
+   blocks.set(e.blockId,e.after);last.set(e.blockId,y);lastActive[i]=y;}
+  const life=yearEv.filter(e=>e.kind!=='built');
+  for(const i of [0,1,2]){const P=dist[y][i],C=cov(y,i),U=short(y,i),O=occ(i),mine=life.filter(e=>e.after.siteId===SITES[i]);
+   check(mine.length<=1,`${c.id} ${name}@${y}: two housing transitions in one district`);
+   if(y>0){let met=false;
+    for(const b of [...blocks.values()].filter(b=>b.siteId===SITES[i]&&b.condition==='sound'&&b.use==='underused').sort((a,b)=>a.blockId.localeCompare(b.blockId))){
+     if(y-last.get(b.blockId)<8||C<.92||U!==0||P<900)continue;const {Pe,Oe}=entry.get(b.blockId);
+     const r1=P/(O+1)>=Pe/Math.max(1,Oe),rp=P/(O+1)>=Pe/(Oe+1),ok=form==='rc'||form==='r1'&&r1||form==='rp'&&rp;
+     if(form!=='r0'&&ok)met=true;
+     if(y>=W0&&!r1){H.blockedR1.years++;H.blockedR1.stays.add(b.blockId+'@'+entry.get(b.blockId).year);const people=P<Pe,more=O>=Oe;if(people&&more)H.blockedR1.both++;else if(people)H.blockedR1.people++;else H.blockedR1.blocks++;}
+     if(y>=W0&&!rp){H.blockedRp.years++;H.blockedRp.stays.add(b.blockId+'@'+entry.get(b.blockId).year);}}
+    if(met)check(mine.length===1,`${c.id} ${name}@${y}: a block met the reoccupation of ${form} in district ${i} and nothing changed`);}
+   for(const e of mine){const prev=blocks.get(e.blockId);
+    if(e.kind==='reoccupied'){const {Pe,Oe}=entry.get(e.blockId);
+     check(form!=='r0'&&prev.use==='underused'&&prev.condition==='sound'&&y-last.get(e.blockId)>=8&&C>=.92&&U===0&&P>=900,`${c.id} ${name}@${y}: a reoccupation off its conditions`);
+     check(form==='rc'||form==='r1'&&P/(O+1)>=Pe/Math.max(1,Oe)||form==='rp'&&P/(O+1)>=Pe/(Oe+1),`${c.id} ${name}@${y}: a reoccupation off its demand`);
+     if(y>=W0){H.reoccupied++;H.ratio.push(r3((P/(O+1))/(Pe/Math.max(1,Oe))));}}
+    if(y>=W0)H.transitions[e.kind]=(H.transitions[e.kind]??0)+1;
+    if(e.kind==='reoccupied'||e.kind==='reused')lastActive[i]=y;
+    // an underused stay: from the underused event to the block's next event
+    const open=H.stays.find(st=>st.blockId===e.blockId&&st.end===null);if(open){open.end=y;open.exit=e.kind;}
+    blocks.set(e.blockId,e.after);last.set(e.blockId,y);
+    if(e.kind==='underused'){entry.set(e.blockId,{year:y,Pe:P,Oe:occ(i)});H.stays.push({blockId:e.blockId,site:i,start:y,end:null,exit:'end'});}}
+   if(y>=W0){const lived=[...blocks.values()].filter(b=>b.siteId===SITES[i]&&b.condition==='sound'&&b.use!=='vacant').length,o=occ(i);
+    if(lived)H.perLived[i].push(P/lived);if(o)H.perOccupied[i].push(P/o);
+    if(P>=900&&[...blocks.values()].some(b=>b.siteId===SITES[i]&&b.condition==='sound'&&b.use!=='occupied')&&y-lastActive[i]>60)H.stallYears[i]++;}}}
+ const stays=H.stays.filter(st=>st.start>=W0),exits={};for(const st of stays)exits[st.exit]=(exits[st.exit]??0)+1;
+ const atEnd={};for(const b of blocks.values()){const k=b.condition==='sound'?b.use:b.condition;atEnd[k]=(atEnd[k]??0)+1;}
+ const holds=Object.entries(r.world.terrain.review.diagnostics.holds).filter(([k])=>k.includes(':housing:')).reduce((o,[k,v])=>{const q=k.split(':')[2];o[q]=(o[q]??0)+v;return o;},{});
+ // rendering: the historical inspector shows each reoccupation
+ const src=historicalSourceOf({architecture:r.world});
+ for(const e of ev.filter(e=>e.kind==='reoccupied').slice(0,20)){const sub=historicalSubjectAt(src,housingTargetOfRoofPart({blockId:e.blockId}),e.year);
+  check(sub.presence==='recorded'&&sub.history.some(h=>h.year===e.year&&h.kind==='reoccupied')&&sub.currentCondition==='住まわれている',`${c.id} ${name}@${e.year}: the inspector does not show the reoccupation`);}
+ // --- scale: the run's own counter reconstructed from the series ---
+ const view=(i,y)=>siteAt(s.observation.sites,i,y),tradeYears=(i,y)=>Math.max(0,...links.map((l,j)=>l.from===i||l.to===i?[...Array(20)].filter((_,q)=>(capOf.get(y-q)?.traded[j]??0)>0).length:0));
+ const scale=[0,1,2].map(i=>{const o={ups:0,downs:0,flutter:0,years:[0,0,0,0],mismatch:0};let run=0,cnt=0,win=[],covs=[],lastUp=null;
+  for(let y=1;y<=HORIZON;y++){const v=view(i,y-1),now=view(i,y),changed=!!(v&&now&&now.scale!==v.scale);
+   if(!v?.inhabited){run=0;cnt=0;win=[];covs=[];continue;}
+   const f=v.buildings.filter(b=>b.condition==='intact'),has=q=>f.some(b=>b.kind===q),pp=dist[y][i],cv=cov(y,i);
+   let fire=false;
+   if(v.scale<3){const need=[[1600,['field','hall'],0],[4100,['market','workshop'],3],[12500,['market','workshop'],5]][v.scale];
+    const structural=pp>=need[0]&&need[1].every(has)&&!(v.scale===2&&f.filter(b=>b.kind==='workshop').length<2)&&tradeYears(i,y)>=need[2],contraction=pp<FLOORS[v.scale]||cv<.75,good=structural&&cv>=.9;
+    run=good?run+1:0;
+    if(!structural||contraction){cnt=0;win=[];covs=[];}else{cnt=cv>=.9?cnt+1:Math.max(0,cnt-1);win.push(cv>=.9);if(win.length>30)win.shift();covs.push(cv);if(covs.length>22)covs.shift();}
+    fire=growth==='s0'?run>=22:growth==='s1'?good&&!contraction&&cnt>=22:growth==='s2'?good&&!contraction&&win.filter(Boolean).length>=22:good&&!contraction&&covs.length>=22&&covs.reduce((a,b)=>a+b,0)/covs.length>=.9;}
+   else{run=0;cnt=0;win=[];covs=[];}
+   const up=changed&&now.scale>v.scale;if(up!==fire)o.mismatch++;
+   if(y>=W0){if(now?.inhabited)o.years[now.scale]++;if(up){o.ups++;lastUp=y;}else if(changed){o.downs++;if(lastUp!==null&&y-lastUp<=50)o.flutter++;}}
+   if(changed){run=0;cnt=0;win=[];covs=[];}}
+  check(o.mismatch===0,`${c.id} ${name}: the ${growth} counter of district ${i} disagrees with the rises in ${o.mismatch} years`);return o;});
+ // --- troughs: 300 years from each district's trough ---
+ const intact=(i,y)=>view(i,y)?.buildings.filter(b=>b.condition==='intact').length??0,sc=(i,y)=>view(i,y)?.scale??0;
+ const occAt=(()=>{const m=Array.from({length:HORIZON+1},()=>[0,0,0]),bl=new Map();let q=0;for(let y=0;y<=HORIZON;y++){for(;q<ev.length&&ev[q].year===y;q++)bl.set(ev[q].blockId,ev[q].after);
+  for(const b of bl.values())if(b.condition==='sound'&&b.use==='occupied')m[y][SITES.indexOf(b.siteId)]++;}return (i,y)=>m[y][i];})();
+ const troughs=[];
+ for(const i of [0,1,2]){let peak=dist[W0][i],peakY=W0,y=W0;
+  while(y<=HORIZON){const p=dist[y][i];if(p>peak){peak=p;peakY=y;}
+   if(peak>=1000&&p<=.8*peak){let t=y;let z=y;while(z<=HORIZON&&dist[z][i]<.95*peak){if(dist[z][i]<dist[t][i])t=z;z++;}
+    const end=t+300,censored=end>HORIZON,lim=Math.min(end,HORIZON);
+    const comp=(f,target)=>{let low=f(peakY),lowY=peakY;for(let q=peakY;q<=lim;q++)if(f(q)<low){low=f(q);lowY=q;}
+     if(low>=target)return {before:f(peakY),low,status:'unchanged'};for(let q=lowY;q<=lim;q++)if(f(q)>=target)return {before:f(peakY),low,status:'back',years:q-t};return {before:f(peakY),low,status:censored?'censored':'not-within-300'};};
+    troughs.push({district:i,peakYear:peakY,trough:t,fall:r3(dist[t][i]/peak-1),censored,
+     people:comp(q=>dist[q][i],.95*peak),occupied:comp(q=>occAt(i,q),occAt(i,peakY)),intact:comp(q=>intact(i,q),intact(i,peakY)),scale:comp(q=>sc(i,q),sc(i,peakY))});
+    y=Math.max(z,y+1);peak=dist[Math.min(y,HORIZON)][i];peakY=Math.min(y,HORIZON);continue;}
+   y++;}}
+ return {housing:{reoccupied:H.reoccupied,ratio:H.ratio,transitions:H.transitions,exits,stays:stays.length,stayLength:stays.filter(st=>st.end!==null).map(st=>st.end-st.start),
+   blockedR1:{years:H.blockedR1.years,stays:H.blockedR1.stays.size,people:H.blockedR1.people,blocks:H.blockedR1.blocks,both:H.blockedR1.both},blockedRp:{years:H.blockedRp.years,stays:H.blockedRp.stays.size},
+   built:H.built,builtWithSpare:H.builtWithSpare,holds,stallYears:H.stallYears,atEnd,perLived:H.perLived.map(a=>r3(mean(a))),perOccupied:H.perOccupied.map(a=>r3(mean(a)))},
+  scale:scale.map(({mismatch,...o})=>o),troughs,
+  records:{reoccupied:s.history.filter(h=>h.kind==='housing-reoccupied').length,scale:s.history.filter(h=>/と呼ばれるようになる$/.test(h.title)&&h.year>=W0).length}};
+}
 function measure(c,name,r,ref){
- const s=r.s,years=r.receipts.filter(x=>x.kind==='year'),setting=POPULATION_SETTINGS_D4B[SET==='d4c1'?'p134-L1-up-C2':name.replace(/\+AB$/,'')];
+ const s=r.s,years=r.receipts.filter(x=>x.kind==='year'),setting=POPULATION_SETTINGS_D4B[SET==='d4c1'||SET==='d4c2'?'p134-L1-up-C2':name.replace(/\+AB$/,'')];
  check(years.length===HORIZON,`${c.id} ${name}: ${years.length} yearly receipts`);
  const pop=populationTotalsBetween(s.observation,0,HORIZON).map(x=>x.population);
  const dist=Array.from({length:HORIZON+1},(_,y)=>observationAt(s.observation,y).residents.slice(0,3).map(x=>x.population));
@@ -367,9 +470,10 @@ function measure(c,name,r,ref){
   settlement:{scale:[0,1,2].map(i=>siteAt(s.observation.sites,i,HORIZON)?.scale??null),
    kinds:Object.fromEntries(['building-abandoned','building-reused','building-built','housing-vacated','housing-reused','society-practice-lost','settlement-scale'].map(k=>[k,kinds[k]??0]))},
   smallStable:civ,localStable:local,kinds,...extra,...(climate?{climate}:{}),...(name.endsWith('+AB')?{ab:abMeasures(r.drawReceipts,r.choiceReceipts)}:{}),
-  ...(SET==='d4c0'||SET==='d4c1'?{d4c:d4cMeasures(c,name,r,{pop,dist,climate})}:{}),
+  ...(SET==='d4c0'||SET==='d4c1'||SET==='d4c2'?{d4c:d4cMeasures(c,name,r,{pop,dist,climate})}:{}),
+  ...(SET==='d4c2'?{d4c2:d4c2Measures(c,name,r,{pop,dist})}:{}),
   ...(SET==='d4c1'?{d4c1:d4c1Measures(c,name,r,{pop,dist,climate,years})}:{}),
-  trail:s.history.map(h=>h.year+'|'+h.title)};
+  trail:s.history.map(h=>h.year+'|'+h.title),...(SET==='d4c2'?{drawLog:r.drawLog}:{})};
 }
 
 async function saveAndContinue(c,policy,world,mode){
@@ -407,7 +511,16 @@ async function runWorld(c,i){
  for(const [name,v] of Object.entries(row.runs)){if(!name.endsWith('+AB')||v.status!=='ok')continue;const base=row.runs[name.slice(0,-3)];if(base?.status!=='ok')continue;
   let k=0;while(k<v.trail.length&&k<base.trail.length&&v.trail[k]===base.trail[k])k++;
   v.ab.firstDivergence=k<Math.max(v.trail.length,base.trail.length)?Number((v.trail[k]??base.trail[k]).split('|')[0]):null;}
- for(const v of Object.values(row.runs))delete v.trail;
+ // D4c-2: each run's first divergence from base: the first record that differs (and its kind), and the first year whose
+ // event draw (probability, drawn, selected) differs. The draws must not differ before the records do.
+ if(SET==='d4c2'){const base=row.runs.base;for(const [name,v] of Object.entries(row.runs)){if(name==='base'||v.status!=='ok'||base?.status!=='ok')continue;
+  let k=0;while(k<v.trail.length&&k<base.trail.length&&v.trail[k]===base.trail[k])k++;
+  const t=k<Math.max(v.trail.length,base.trail.length)?(v.trail[k]??base.trail[k]):null;
+  let j=0;while(j<v.drawLog.length&&j<base.drawLog.length&&JSON.stringify(v.drawLog[j].slice(0,4))===JSON.stringify(base.drawLog[j].slice(0,4)))j++;
+  const dy=j<Math.max(v.drawLog.length,base.drawLog.length)?(v.drawLog[j]??base.drawLog[j])[0]:null,ty=t?Number(t.split('|')[0]):null;
+  v.d4c2.divergence={recordYear:ty,record:t?t.split('|')[1]:null,drawYear:dy};
+  check(dy===null||ty!==null&&dy>=ty,`${c.id} ${name}: the event draws diverge (${dy}) before the records (${ty})`);}}
+ for(const v of Object.values(row.runs)){delete v.trail;delete v.drawLog;}
  if(c.rank===0)try{row.saves=[];for(const k of SAVED)row.saves.push(...await saves(c,RUNS[k]));}catch(e){check(false,`${c.id} save: ${e.message}`);row.saves=[{status:'failed',error:String(e.message)}];}
  row.status='ok';
  console.log(c.id,'seed',c.seed,ms(t)+'ms',Object.entries(row.runs).map(([k,v])=>v.status!=='ok'?`${k}:FAILED`:`${k}:${v.population.end}/${v.shortageShare}/${v.districts.emptied}+${v.districts.resettled}`).join(' '));
@@ -521,6 +634,19 @@ function summaryOf(name){
     lossDecline:{growth:dist_(x=>x.lossByPhase.decline?.growth),events:dist_(x=>x.lossByPhase.decline?.events)},
     cohesion:Object.fromEntries(['normal','pre','decline','recovery'].map(k=>[k,{mean:dist_(x=>x.cohesion[k]?.mean),under55:dist_(x=>x.cohesion[k]?.under55)}])),
     crises:{n:cr.length,under90:distribution(cr.map(x=>x.under90)),unrecovered:cr.filter(x=>x.recoveredIn===null).length,fall:distribution(cr.map(x=>x.fall))}};})(),
+  d4c2:(()=>{const xs=ok.map(w=>R(w).d4c2).filter(Boolean);if(!xs.length)return null;const sum=f=>xs.reduce((a,x)=>a+(f(x)??0),0),dist_=f=>distribution(xs.map(f).filter(v=>v!==null&&v!==undefined&&Number.isFinite(v)));
+   const add=f=>xs.reduce((o,x)=>{for(const [k,v] of Object.entries(f(x)))o[k]=(o[k]??0)+v;return o;},{}),tr=xs.flatMap(x=>x.troughs);
+   const comp=k=>{const dec=tr.filter(t=>t[k].status!=='unchanged');return {decreased:dec.length,back:dec.filter(t=>t[k].status==='back').length,notWithin300:dec.filter(t=>t[k].status==='not-within-300').length,censored:dec.filter(t=>t[k].status==='censored').length,
+    backRate:dec.filter(t=>t[k].status!=='censored').length?r3(dec.filter(t=>t[k].status==='back').length/dec.filter(t=>t[k].status!=='censored').length):null,years:distribution(dec.filter(t=>t[k].status==='back').map(t=>t[k].years))};};
+   return {housing:{reoccupied:sum(x=>x.housing.reoccupied),ratio:distribution(xs.flatMap(x=>x.housing.ratio)),transitions:add(x=>x.housing.transitions),exits:add(x=>x.housing.exits),stays:sum(x=>x.housing.stays),
+     stayLength:distribution(xs.flatMap(x=>x.housing.stayLength)),blockedR1:add(x=>x.housing.blockedR1),blockedRp:add(x=>x.housing.blockedRp),built:sum(x=>x.housing.built),builtWithSpare:sum(x=>x.housing.builtWithSpare),
+     holds:add(x=>x.housing.holds),stallYears:[0,1,2].map(i=>sum(x=>x.housing.stallYears[i])),stallWorlds:xs.filter(x=>x.housing.stallYears.some(v=>v>0)).length,atEnd:add(x=>x.housing.atEnd),
+     perLived:[0,1,2].map(i=>dist_(x=>x.housing.perLived[i])),perOccupied:[0,1,2].map(i=>dist_(x=>x.housing.perOccupied[i]))},
+    scale:[0,1,2].map(i=>({ups:sum(x=>x.scale[i].ups),downs:sum(x=>x.scale[i].downs),flutter:sum(x=>x.scale[i].flutter),years:[0,1,2,3].map(k=>sum(x=>x.scale[i].years[k]))})),
+    troughs:{n:tr.length,censored:tr.filter(t=>t.censored).length,fall:distribution(tr.map(t=>t.fall)),people:comp('people'),occupied:comp('occupied'),intact:comp('intact'),scale:comp('scale')},
+    records:{reoccupied:sum(x=>x.records.reoccupied),scale:sum(x=>x.records.scale)},
+    divergence:xs[0].divergence===undefined?null:{worlds:xs.filter(x=>x.divergence?.recordYear!=null).length,recordYear:dist_(x=>x.divergence?.recordYear),drawWorlds:xs.filter(x=>x.divergence?.drawYear!=null).length,drawYear:dist_(x=>x.divergence?.drawYear),
+     drawAfterRecord:dist_(x=>x.divergence?.drawYear!=null?x.divergence.drawYear-x.divergence.recordYear:null),firstRecord:xs.reduce((o,x)=>{const t=x.divergence?.record;if(t){const k=t.replace(/^(川辺|丘陵|入り江)/,'');o[k]=(o[k]??0)+1;}return o;},{})}};})(),
   kindsNotInP134:[...new Set(ok.flatMap(w=>Object.keys(R(w).kinds).filter(k=>!refKinds.has(k))))].sort()};
 }
 const results={issue:40,stage:'D4b',measureId:MEASURE_ID,quick,horizon:HORIZON,runs:RUNS,settings:POPULATION_SETTINGS_D4B,cases:cases.map(c=>({id:c.id,biome:c.biome,seed:c.seed})),
@@ -531,5 +657,5 @@ const resultsJson=JSON.stringify(results,(k,v)=>k==='ms'?undefined:v);
 const runtime={startedAt,finishedAt:new Date().toISOString(),totalMs:ms(started),commit,dirtyWorktree:dirty,node:process.version,platform:`${os.platform()} ${os.release()} ${os.arch()}`,cpu:os.cpus()[0]?.model??null};
 await mkdir(out,{recursive:true});
 await writeFile(`${out}/report.json`,JSON.stringify({status:failures.length?'FAILED':'PASSED',resultsSha256:sha(resultsJson),runtime,results},null,1)+'\n');
-console.log(JSON.stringify({type:SET==='d4c1'?'issue40-d4c1':SET==='d4c0'?'issue40-d4c0':SET==='final2'?'issue144-s2-final-'+GROUP:SET==='c2'?'issue144-s2':SET==='c144'?'issue144-s1':SET==='final'?'issue40-d4b-final-'+GROUP:'issue40-d4b2',status:failures.length?'FAILED':'PASSED',failures:failures.length,worlds:worlds.length,resultsSha256:sha(resultsJson),totalMs:runtime.totalMs,out}));
+console.log(JSON.stringify({type:SET==='d4c2'?'issue40-d4c2':SET==='d4c1'?'issue40-d4c1':SET==='d4c0'?'issue40-d4c0':SET==='final2'?'issue144-s2-final-'+GROUP:SET==='c2'?'issue144-s2':SET==='c144'?'issue144-s1':SET==='final'?'issue40-d4b-final-'+GROUP:'issue40-d4b2',status:failures.length?'FAILED':'PASSED',failures:failures.length,worlds:worlds.length,resultsSha256:sha(resultsJson),totalMs:runtime.totalMs,out}));
 if(failures.length)process.exitCode=1;
