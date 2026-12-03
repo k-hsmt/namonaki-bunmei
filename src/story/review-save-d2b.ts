@@ -44,7 +44,9 @@ export const REVIEW_POLICIES=['hardship-linked','hardship-linked+decisions-d2b',
  // Issue #40 D4c-1: the hardship settings on the base p134-L1-up-C2
  ...(Object.keys(HARDSHIP_SETTINGS_D4C1) as HardshipSettingName[]).map(k=>`hardship-linked+decisions-d2b+episodes-all-d3e+population-d4b-p134-L1-up-C2+hardship-d4c1-${k}` as const),
  // Issue #40 D4c-2: the recovery settings on the base p134-L1-up-C2
- ...(Object.keys(RECOVERY_SETTINGS_D4C2) as RecoverySettingName[]).map(k=>`hardship-linked+decisions-d2b+episodes-all-d3e+population-d4b-p134-L1-up-C2+recovery-d4c2-${k}` as const)] as const;
+ ...(Object.keys(RECOVERY_SETTINGS_D4C2) as RecoverySettingName[]).map(k=>`hardship-linked+decisions-d2b+episodes-all-d3e+population-d4b-p134-L1-up-C2+recovery-d4c2-${k}` as const),
+ // D4c-2 final verification: the recovery settings with the D3e experience weights A + B
+ ...(Object.keys(RECOVERY_SETTINGS_D4C2) as RecoverySettingName[]).map(k=>`hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-ab+population-d4b-p134-L1-up-C2+recovery-d4c2-${k}` as const)] as const;
 export type ReviewPolicyName=typeof REVIEW_POLICIES[number];
 export type ReviewOperation=readonly ['advance',number,'stop'|'automatic']|readonly ['choose',number|'random'];
 export interface ReviewSave {
@@ -62,9 +64,10 @@ const WEIGHTS:Partial<Record<ReviewPolicyName,{weights?:typeof EXPERIENCE_WEIGHT
 const INDICATORS_PREFIX='hardship-linked+decisions-d2b+episodes-all-d3e+indicators-d4a-',POPULATION_PREFIX='hardship-linked+decisions-d2b+episodes-all-d3e+population-d4b-';
 const AB_POPULATION_PREFIX='hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-ab+population-d4b-';
 const policyOf=(name:ReviewPolicyName,observeDraw?:(r:EventDrawReceipt)=>void,observeChoice?:(r:ChoiceDrawReceipt)=>void,observeIndicators?:(r:IndicatorReceipt)=>void):EventPolicyInternal=>
- name.startsWith(AB_POPULATION_PREFIX)?(p=>createEventPolicyD2a('hardship-linked',{...(observeDraw?{observeDraw}:{}),decisions:true,episodes:EPISODE_ALL_D3E,
+ name.startsWith(AB_POPULATION_PREFIX)?((p,r)=>createEventPolicyD2a('hardship-linked',{...(observeDraw?{observeDraw}:{}),decisions:true,episodes:EPISODE_ALL_D3E,
   weights:EXPERIENCE_WEIGHTS_POLICY_D3E_A,choiceWeights:EXPERIENCE_WEIGHTS_POLICY_D3E_B,...(observeChoice?{observeChoice}:{}),
-  indicators:INDICATOR_SETTINGS_D4A[p.indicators],population:p,...(p.climate?.startsWith('s2')?{climateDeviation}:{}),...(observeIndicators?{observeIndicators}:{})}))(POPULATION_SETTINGS_D4B[name.slice(AB_POPULATION_PREFIX.length) as PopulationSettingName]??fail('unknown population setting')):
+  indicators:INDICATOR_SETTINGS_D4A[p.indicators],population:p,...(p.climate?.startsWith('s2')?{climateDeviation}:{}),...(observeIndicators?{observeIndicators}:{}),...(r?{recovery:r}:{})}))(...((rest=>{const [pn,rn]=rest.split('+recovery-d4c2-');
+  return [POPULATION_SETTINGS_D4B[pn as PopulationSettingName]??fail('unknown population setting'),rn===undefined?undefined:RECOVERY_SETTINGS_D4C2[rn as RecoverySettingName]??fail('unknown recovery setting')] as const;})(name.slice(AB_POPULATION_PREFIX.length)))):
  name.startsWith(POPULATION_PREFIX)?(([p,h,r])=>createEventPolicyD2a('hardship-linked',{...(observeDraw?{observeDraw}:{}),decisions:true,episodes:EPISODE_ALL_D3E,
   ...(h?{hardship:h}:{}),...(r?{recovery:r}:{}),indicators:INDICATOR_SETTINGS_D4A[p.indicators],population:p,...(p.climate?.startsWith('s2')?{climateDeviation}:{}),...(observeIndicators?{observeIndicators}:{})}))((rest=>{const [head,rn]=rest.split('+recovery-d4c2-'),[pn,hn]=head!.split('+hardship-d4c1-');
   return [POPULATION_SETTINGS_D4B[pn as PopulationSettingName]??fail('unknown population setting'),hn===undefined?undefined:HARDSHIP_SETTINGS_D4C1[hn as HardshipSettingName]??fail('unknown hardship setting'),
@@ -101,7 +104,9 @@ export async function chooseReviewWorld(world:ArchitectureProductionWorld,index:
 }
 
 async function historyHash(world:ArchitectureProductionWorld):Promise<string> {
- const bytes=new TextEncoder().encode(JSON.stringify({state:world.terrain.review.state,architecture:world.architecture}));
+ // D4c-2 (§12): the policy is part of the hash, so a save relabelled with another setting is rejected even where the
+ // two settings have not yet made different histories (review saves only; earlier review saves no longer restore).
+ const bytes=new TextEncoder().encode(JSON.stringify({policy:logOf(world).policy,state:world.terrain.review.state,architecture:world.architecture}));
  return [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(b=>b.toString(16).padStart(2,'0')).join('');
 }
 export async function prepareReviewSave(world:ArchitectureProductionWorld):Promise<ReviewSave> {

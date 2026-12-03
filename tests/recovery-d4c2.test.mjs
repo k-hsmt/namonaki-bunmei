@@ -16,10 +16,11 @@ const at=(id,year,seq,kind,o)=>({year,seq,kind,blockId:id,after:block(id,o)});
 const input=(h,o={})=>({history:h,year:100,siteId:'hill-side',population:2000,coverage:.95,shortageYears:0,...o});
 
 test('the settings and the trial values', () => {
- assert.deepEqual(Object.keys(RECOVERY_SETTINGS_D4C2),['r1','rp','rc','r1b1','r1b2','s1','s2','s3']);
+ assert.deepEqual(Object.keys(RECOVERY_SETTINGS_D4C2),['r1','rp','rc','r1b1','r1b2','s1','s2','s3','rp-s1','rp-s1-hl1']);
+ assert.deepEqual(RECOVERY_SETTINGS_D4C2['rp-s1-hl1'],{id:'rp-s1-hl1',reoccupy:'rp',build:'b0',growth:'s1',links:'hl1'});
  assert.deepEqual([REOCCUPY.elapsed,REOCCUPY.coverage,REOCCUPY.population],[8,.92,900]);
  assert.deepEqual([GROWTH.rise,GROWTH.window,GROWTH.coverage],[22,30,.9]);
- for(const k of Object.keys(RECOVERY_SETTINGS_D4C2))assert.ok(REVIEW_POLICIES.includes(P+k));
+ for(const k of Object.keys(RECOVERY_SETTINGS_D4C2))assert.ok(REVIEW_POLICIES.includes(P+k)&&REVIEW_POLICIES.includes(BASE.replace('+population-','+weights-d3e-ab+population-')+'+recovery-d4c2-'+k));
 });
 
 test('the demand forms: R1, Rp (O_pre = O_e + 1), Rc; O_e = 0 takes a divisor of 1', () => {
@@ -153,4 +154,25 @@ test('the readers (past housing, records, settlement views, save hash) never run
  console.log(out.join(' '));`.replaceAll('BASE',JSON.stringify(import.meta.url));
  // the advance after the block proves the guard is live: the producer does run on a new year
  assert.equal(execFileSync(process.execPath,['--input-type=module','-e',code],{encoding:'utf8'}).trim(),'reoccupied underused 64 blocked 64 blocked');
+});
+
+test('HL1 changes only the relatedIds of the housing records: the same world otherwise, with A + B too', async () => {
+ const go=async(policy,H)=>{let w=await createReviewWorld(5,policy);while(w.terrain.review.state.year<H||w.terrain.review.state.pending){const s=w.terrain.review.state;w=s.pending?await chooseReviewWorld(w,'random'):await advanceReviewWorld(w,H-s.year,'automatic');}return w.terrain.review.state;};
+ const strip=s=>JSON.stringify({...s,history:s.history.map(({relatedIds,...r})=>/^housing-(underused|vacated|reoccupied)$/.test(r.kind??'')?r:{...r,relatedIds})});
+ for(const base of [P,BASE.replace('+population-','+weights-d3e-ab+population-')+'+recovery-d4c2-']){
+  const a=await go(base+'rp-s1',1800),b=await go(base+'rp-s1-hl1',1800);
+  assert.equal(strip(b),strip(a));assert.notEqual(JSON.stringify(b.history),JSON.stringify(a.history));
+  const byId=new Map(b.history.map(r=>[r.id,r]));let n=0;
+  for(const r of b.history.filter(r=>/^housing-(underused|vacated|reoccupied)$/.test(r.kind))){n++;
+   const e=b.housing.events.find(e=>e.causeRecordId===r.id);assert.ok(e&&r.relatedIds?.length===1,r.id);const cited=byId.get(r.relatedIds[0]);
+   if(r.kind==='housing-reoccupied'){const u=b.housing.events.filter(x=>x.blockId===e.blockId&&x.kind==='underused'&&x.year<e.year).at(-1);assert.equal(cited.id,u.causeRecordId);}
+   else{assert.match(cited.title,/の食糧不足が続く$/);assert.ok(cited.year<=r.year&&cited.title.startsWith(r.title.slice(0,2)));}}
+  assert.ok(n>0);
+ }
+});
+
+test('a save is rejected when its policy names another setting', async () => {
+ let w=await createReviewWorld(5,P+'s1');w=await advanceReviewWorld(w,300,'automatic');while(w.terrain.review.state.pending)w=await chooseReviewWorld(w,'random');
+ const save=JSON.parse(JSON.stringify(await prepareReviewSave(w)));await restoreReviewSave(save);
+ for(const other of [P+'s3',P+'rp-s1',BASE])await assert.rejects(restoreReviewSave({...save,policy:other}),/differs|does not reach/);
 });

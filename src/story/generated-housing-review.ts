@@ -144,7 +144,10 @@ export function createGeneratedHousingExtension(extra?:GeneratedLandReviewExtens
   if(!life)continue;
   const titles={underused:'住宅街区の利用が減る',vacated:'住宅街区が空き家になる',damaged:'住宅街区が損傷する',ruined:'住宅街区が廃墟となる',
    repaired:'住宅街区が修繕される',reused:'住宅街区が再利用される',expanded:'住宅街区が増築される',built:'住宅街区が建設される',reoccupied:'住宅街区に人が戻る'};
-  const cause=record(state,'housing-'+life.kind,life.blockId,siteNames[i]+'で'+titles[life.kind],life.causeRecordId?[life.causeRecordId]:[]);
+  // D4c-2 HL1: explicit sources only (the shortage record the transition read; the block's own underused record)
+  const links=recovery?.links==='hl1'?(life.kind==='underused'||life.kind==='vacated'?[state.economy?.districts[i]?.shortageRecord??undefined]
+   :life.kind==='reoccupied'?[[...state.housing!.events].reverse().find(e=>e.blockId===life.blockId&&e.kind==='underused')?.causeRecordId]:[]).filter((x):x is string=>!!x):[];
+  const cause=record(state,'housing-'+life.kind,life.blockId,siteNames[i]+'で'+titles[life.kind],[...(life.causeRecordId?[life.causeRecordId]:[]),...links]);
   const next=appendHousingLifecycle(state.housing!,state.year,life,cause.id,readHousing);state.history.push(cause);state.housing=next;
  }
  }};

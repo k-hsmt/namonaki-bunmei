@@ -33,8 +33,11 @@ export type BuildForm='b0'|'b1'|'b2';
 export type GrowthForm='s0'|'s1'|'s2'|'s3';
 export interface RecoverySettingD4c2 {
  readonly id:string;readonly reoccupy:ReoccupyForm;readonly build:BuildForm;readonly growth:GrowthForm;
+ /** HL1 (§12): the underused / vacated records cite the district's shortage record the transition read; a reoccupation
+  * cites the block's latest underused record. Only the records' relatedIds change. */
+ readonly links:'l0'|'hl1';
 }
-const S=(id:string,o:Partial<Omit<RecoverySettingD4c2,'id'>>):RecoverySettingD4c2=>Object.freeze({id,reoccupy:'r0',build:'b0',growth:'s0',...o});
+const S=(id:string,o:Partial<Omit<RecoverySettingD4c2,'id'>>):RecoverySettingD4c2=>Object.freeze({id,reoccupy:'r0',build:'b0',growth:'s0',links:'l0',...o});
 export const RECOVERY_SETTINGS_D4C2=Object.freeze({
  'r1':S('r1',{reoccupy:'r1'}),
  'rp':S('rp',{reoccupy:'rp'}),
@@ -44,6 +47,9 @@ export const RECOVERY_SETTINGS_D4C2=Object.freeze({
  's1':S('s1',{growth:'s1'}),
  's2':S('s2',{growth:'s2'}),
  's3':S('s3',{growth:'s3'}),
+ // D4c-2 comparison review (§12): the base candidate Rp + S1 (B0), and with HL1
+ 'rp-s1':S('rp-s1',{reoccupy:'rp',growth:'s1'}),
+ 'rp-s1-hl1':S('rp-s1-hl1',{reoccupy:'rp',growth:'s1',links:'hl1'}),
 });
 export type RecoverySettingName=keyof typeof RECOVERY_SETTINGS_D4C2;
 export const isRecoverySetting=(x:unknown):x is RecoverySettingD4c2=>Object.values(RECOVERY_SETTINGS_D4C2).includes(x as RecoverySettingD4c2);
