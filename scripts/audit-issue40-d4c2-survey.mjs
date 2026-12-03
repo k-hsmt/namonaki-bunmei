@@ -7,10 +7,12 @@
  *   Env: HISTORY40_D4C2S_QUICK=1 (2 worlds to 1500), HISTORY40_D4C2S_SHARD=i/n and HISTORY40_D4C2S_MERGE=n.
  *
  *  A. housing, per district: the blocks by state each year (occupied / underused / vacant: sound; damaged; ruined);
- *     each underused stay (its context at entry, how it ended, the years the district could have used it again);
- *     the people per lived-in block; new blocks built while sound underused or vacant blocks stood.
+ *     each underused stay (its context at entry, how it ended, the years the district could have used it again, the
+ *     years its people were back to the level at entry); the people per lived-in block; new blocks built while sound
+ *     underused or vacant blocks stood.
  *  B. scale, per district below the largest scale: the missing conditions each year (people, facilities, trade,
- *     coverage < 0.9; coverage in 0.85..0.9 apart); scale changes and, for a fall, which condition ran the 18 years;
+ *     coverage < 0.9; coverage in 0.85..0.9 apart); scale changes and, for a fall, the years of each condition in the
+ *     18 (people under the floor, coverage < 0.75; 9 or more of one and fewer of the other names it, else both);
  *     per waiting period (between actual changes) the first year each counter would reach its threshold:
  *       current  22 years in a row (the rule);
  *       decay    a miss takes one year off instead of resetting (threshold 22);
@@ -18,8 +20,9 @@
  *       mean     the conditions other than coverage met in each of the last 22 years and the 22-year mean coverage ≥ 0.9.
  *  C. per crisis (fall ≥ 10%) and district: the people, the occupied blocks, the scale and the intact buildings before;
  *     at the trough; the years each took to come back within 300 years of the trough (never: null).
- *  D. slow shrinking: per district and 100-year window (every 50 years), a fall of the people ≥ 20% with coverage
- *     ≥ 0.85 in ≥ 90% of the years; the housing and building changes in such windows.
+ *  D. slow shrinking: per district and 100-year window (every 50 years, from ≥ 1,000 people), the fall of the people
+ *     and the years of coverage ≥ 0.85 and ≥ 0.9; the windows of a fall ≥ 10% with coverage ≥ 0.85 in ≥ 80% of the
+ *     years and their housing and building changes; counts on a grid of thresholds.
  */
 import {mkdir,writeFile,readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
@@ -62,13 +65,13 @@ async function measureWorld(c){
  for(const st of open.values()){st.end=null;st.exit='end';stays.push(st);}
  // the years during a stay when the district could have used the block again (as the vacant → reused test: coverage
  // ≥ 0.92 and people ≥ 900, 3 years after the last change), and when the people were back to the level at entry
- for(const st of stays){const end=st.end??HORIZON;let able=0,back=0,firstAble=null;
-  for(let y=st.start+3;y<end;y++){if(cov(y,st.site)>=.92&&people[y][st.site]>=900){able++;firstAble??=y;}if(people[y][st.site]>=st.pop)back++;}
-  st.able=able;st.back=back;st.firstAble=firstAble===null?null:firstAble-st.start;st.len=end-st.start;}
+ for(const st of stays){const end=st.end??HORIZON;let able=0,back=0,firstAble=null,firstBack=null;
+  for(let y=st.start+3;y<end;y++){if(cov(y,st.site)>=.92&&people[y][st.site]>=900){able++;firstAble??=y;}if(people[y][st.site]>=st.pop){back++;firstBack??=y;}}
+  st.able=able;st.back=back;st.firstBack=firstBack===null?null:firstBack-st.start;st.backAble=null;st.firstAble=firstAble===null?null:firstAble-st.start;st.len=end-st.start;}
  const W=stays.filter(st=>st.start>=W0);
  const housing={stays:W.length,exits:W.reduce((o,st)=>(o[st.exit]=(o[st.exit]??0)+1,o),{}),
   lenEnded:W.filter(st=>st.exit!=='end').map(st=>st.len),lenEnd:W.filter(st=>st.exit==='end').map(st=>st.len),
-  ableShare:W.map(st=>st.len>3?r3(st.able/(st.len-3)):null).filter(v=>v!==null),firstAble:W.map(st=>st.firstAble),
+  ableShare:W.map(st=>st.len>3?r3(st.able/(st.len-3)):null).filter(v=>v!==null),firstAble:W.map(st=>st.firstAble),backShare:W.map(st=>st.len>3?r3(st.back/(st.len-3)):null).filter(v=>v!==null),firstBack:W.map(st=>st.firstBack),entryFall:W.map(st=>st.pop20>0?r3(st.pop/st.pop20-1):null).filter(v=>v!==null),
   entryDeclining:W.filter(st=>st.pop<st.pop20*.95).length,entryGrowing:W.filter(st=>st.pop>st.pop20*1.05).length,entryCov:W.map(st=>st.cov),
   bySite:[0,1,2].map(i=>W.filter(st=>st.site===i).length),built,
   atEnd:[0,1,2].map(i=>counts[HORIZON][i]),
@@ -77,10 +80,10 @@ async function measureWorld(c){
   perOccupied:[0,1,2].map(i=>r3(mean(Array.from({length:HORIZON-W0+1},(_,j)=>{const x=counts[W0+j][i];return x.occupied?people[W0+j][i]/x.occupied:null;}).filter(v=>v!==null))))};
  // B. scale
  const view=(i,y)=>siteAt(s.observation.sites,i,y),tradeYears=(i,y)=>Math.max(0,...links.map((l,j)=>l.from===i||l.to===i?[...Array(20)].filter((_,q)=>(caps.get(y-q)?.traded[j]??0)>0).length:0));
- const scale=[0,1,2].map(i=>{const o={years:0,atMax:0,pop:0,facility:0,trade:0,coverage:0,light:0,onlyCoverage:0,onlyLight:0,multiple:0,ups:0,downs:0,downPop:0,downCov:0,downBoth:0,waits:[]};
+ const scale=[0,1,2].map(i=>{const o={years:0,atMax:0,pop:0,facility:0,trade:0,coverage:0,light:0,onlyCoverage:0,onlyLight:0,multiple:0,ups:0,downs:0,downPop:0,downCov:0,downBoth:0,downYears:[],waits:[]};
   let wait=null;const met=[],covs=[],others=[];let dec=0;
   for(let y=W0;y<=HORIZON;y++){const v=view(i,y-1),now=view(i,y);if(!v?.inhabited){wait=null;continue;}o.years++;
-   if(now&&now.scale!==v.scale){if(now.scale>v.scale)o.ups++;else{o.downs++;let p=0,cv=0;for(let q=0;q<18;q++){if(people[y-q][i]<FLOOR[v.scale])p++;if(cov(y-q,i)<.75)cv++;}if(p&&cv)o.downBoth++;else if(p)o.downPop++;else o.downCov++;}}
+   if(now&&now.scale!==v.scale){if(now.scale>v.scale)o.ups++;else{o.downs++;let p=0,cv=0;for(let q=0;q<18;q++){if(people[y-q][i]<FLOOR[v.scale])p++;if(cov(y-q,i)<.75)cv++;}o.downYears.push([p,cv]);if(p>=9&&cv<9)o.downPop++;else if(cv>=9&&p<9)o.downCov++;else o.downBoth++;}}
    if(v.scale>=3){o.atMax++;met.length=0;covs.length=0;others.length=0;dec=0;if(wait){o.waits.push(wait);wait=null;}continue;}
    const f=v.buildings.filter(b=>b.condition==='intact'),has=q=>f.some(b=>b.kind===q),pp=people[y][i],cv=cov(y,i);
    const need=[[1600,['field','hall'],0],[4100,['market','workshop'],3],[12500,['market','workshop'],5]][v.scale];
@@ -106,11 +109,11 @@ async function measureWorld(c){
     back:{people:p0>0?back(y=>people[y][i],.95*p0):null,occupied:o0>0&&oc(lowY)<o0?back(oc,o0):0,scale:sc(lowY)<s0?back(sc,s0):0,intact:intact(lowY)<b0?back(intact,b0):0}};});
   crises.push({year:X,fall:r3(fall),districts:d});}
  // D. slow shrinking
- const slow=[];for(const i of [0,1,2])for(let a=W0;a+100<=HORIZON;a+=50){const b=a+100;if(people[a][i]<1000)continue;const f=people[b][i]/people[a][i]-1;if(f>-.2)continue;
-  const ok=[...Array(100)].filter((_,q)=>cov(a+q+1,i)>=.85).length;if(ok<90)continue;
+ const slow=[],windows=[];for(const i of [0,1,2])for(let a=W0;a+100<=HORIZON;a+=50){const b=a+100;if(people[a][i]<1000)continue;const f=people[b][i]/people[a][i]-1;
+  const ok=[...Array(100)].filter((_,q)=>cov(a+q+1,i)>=.85).length,ok9=[...Array(100)].filter((_,q)=>cov(a+q+1,i)>=.9).length;if(f<=-.05)windows.push([r3(f),ok,ok9]);if(f>-.1||ok<80)continue;
   const h=ev.filter(e=>e.year>a&&e.year<=b&&e.after.siteId===SITES[i]),r=s.history.filter(x=>x.year>a&&x.year<=b&&x.tag==='地域'&&x.buildingId&&/^(building|housing)-/.test(x.kind??''));
   slow.push({site:i,from:a,fall:r3(f),okYears:ok,housing:h.reduce((o,e)=>(o[e.kind]=(o[e.kind]??0)+1,o),{}),buildings:r.filter(x=>x.kind.startsWith('building-')).reduce((o,x)=>(o[x.kind]=(o[x.kind]??0)+1,o),{})});}
- return {housing,scale,crises,slow};
+ return {housing,scale,crises,slow,windows};
 }
 
 const sha=s=>createHash('sha256').update(s).digest('hex');
@@ -128,14 +131,14 @@ const backOf=k=>{const xs=cr.filter(d=>k==='people'?d.people[0]>0:d[k][1]<d[k][0
 const summary={worlds:worlds.length,failed:worlds.filter(w=>w.status==='failed').map(w=>({id:w.id,error:w.error})),
  housing:{stays:sum(H.map(h=>h.stays)),bySite:[0,1,2].map(i=>sum(H.map(h=>h.bySite[i]))),
   exits:H.reduce((o,h)=>{for(const [k,v] of Object.entries(h.exits))o[k]=(o[k]??0)+v;return o;},{}),
-  lenEnded:distribution(stays(h=>h.lenEnded)),lenEnd:distribution(stays(h=>h.lenEnd)),ableShare:distribution(stays(h=>h.ableShare)),
+  lenEnded:distribution(stays(h=>h.lenEnded)),lenEnd:distribution(stays(h=>h.lenEnd)),ableShare:distribution(stays(h=>h.ableShare)),backShare:distribution(stays(h=>h.backShare)),firstBack:{never:stays(h=>h.firstBack).filter(v=>v===null).length,years:distribution(stays(h=>h.firstBack).filter(v=>v!==null))},entryFall:distribution(stays(h=>h.entryFall)),
   firstAble:{never:stays(h=>h.firstAble).filter(v=>v===null).length,years:distribution(stays(h=>h.firstAble).filter(v=>v!==null))},
   entryDeclining:sum(H.map(h=>h.entryDeclining)),entryGrowing:sum(H.map(h=>h.entryGrowing)),entryCov:distribution(stays(h=>h.entryCov)),
   built:Object.fromEntries(['all','withSpare','withUnderused','withVacant'].map(k=>[k,sum(H.map(h=>h.built[k]))])),
   atEnd:[0,1,2].map(i=>Object.fromEntries(['occupied','underused','vacant','damaged','ruined'].map(k=>[k,sum(H.map(h=>h.atEnd[i][k]))]))),
   perLived:[0,1,2].map(i=>distribution(H.map(h=>h.perLived[i]).filter(v=>v!==null))),perOccupied:[0,1,2].map(i=>distribution(H.map(h=>h.perOccupied[i]).filter(v=>v!==null)))},
  scale:[0,1,2].map(i=>{const xs=ok.map(w=>w.scale[i]);return {...Object.fromEntries(['years','atMax','pop','facility','trade','coverage','light','onlyCoverage','onlyLight','multiple'].map(k=>[k,distribution(xs.map(x=>x[k]))])),
-  ...Object.fromEntries(['ups','downs','downPop','downCov','downBoth'].map(k=>[k,sum(xs.map(x=>x[k]))]))};}),
+  ...Object.fromEntries(['ups','downs','downPop','downCov','downBoth'].map(k=>[k,sum(xs.map(x=>x[k]))])),downPopYears:distribution(xs.flatMap(x=>x.downYears.map(d=>d[0]))),downCovYears:distribution(xs.flatMap(x=>x.downYears.map(d=>d[1])))};}),
  waits:{n:waits.length,ended:waits.filter(q=>q.to!==null).length,length:distribution(waits.filter(q=>q.to!==null).map(q=>q.to-q.from)),
   ...Object.fromEntries(['current','decay','window','mean'].map(k=>[k,firstOf(k)]))},
  crises:{n:cr.length,people:backOf('people'),occupied:backOf('occupied'),scale:backOf('scale'),intact:backOf('intact'),
@@ -143,7 +146,9 @@ const summary={worlds:worlds.length,failed:worlds.filter(w=>w.status==='failed')
  slow:{windows:sum(ok.map(w=>w.slow.length)),worlds:ok.filter(w=>w.slow.length).length,
   housing:ok.flatMap(w=>w.slow).reduce((o,x)=>{for(const [k,v] of Object.entries(x.housing))o[k]=(o[k]??0)+v;return o;},{}),
   buildings:ok.flatMap(w=>w.slow).reduce((o,x)=>{for(const [k,v] of Object.entries(x.buildings))o[k]=(o[k]??0)+v;return o;},{}),
-  withUnderused:ok.flatMap(w=>w.slow).filter(x=>x.housing.underused).length,fall:distribution(ok.flatMap(w=>w.slow).map(x=>x.fall))}};
+  withUnderused:ok.flatMap(w=>w.slow).filter(x=>x.housing.underused).length,fall:distribution(ok.flatMap(w=>w.slow).map(x=>x.fall)),
+  grid:Object.fromEntries([[-.1,80],[-.1,90],[-.2,80],[-.2,90],[-.3,80]].map(([f,k])=>[`fall${-f*100}-ok${k}`,{windows:ok.flatMap(w=>w.windows).filter(x=>x[0]<=f&&x[1]>=k).length,worlds:ok.filter(w=>w.windows.some(x=>x[0]<=f&&x[1]>=k)).length}])),
+  allFalls:{fall10:ok.flatMap(w=>w.windows).filter(x=>x[0]<=-.1).length,ok85share:distribution(ok.flatMap(w=>w.windows).filter(x=>x[0]<=-.1).map(x=>x[1])),ok90share:distribution(ok.flatMap(w=>w.windows).filter(x=>x[0]<=-.1).map(x=>x[2]))}}};
 const results={issue:40,stage:'D4c-2 survey',policy:POLICY,horizon:HORIZON,quick,summary,worlds},json=JSON.stringify(results);
 await mkdir(out,{recursive:true});await writeFile(`${out}/report.json`,JSON.stringify({status:summary.failed.length?'FAILED':'PASSED',resultsSha256:sha(json),results},null,1)+'\n');
 console.log(JSON.stringify({type:'issue40-d4c2-survey',status:summary.failed.length?'FAILED':'PASSED',worlds:worlds.length,failed:summary.failed.length,resultsSha256:sha(json),out}));
