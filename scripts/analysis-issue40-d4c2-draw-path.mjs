@@ -33,4 +33,4 @@ for(const t of targets){const a=await trace(t.seed,BASE,t.drawYear+1),b=await tr
  const row={id:t.id,seed:t.seed,auditDrawYear:t.drawYear,recordYear:recY,inputsYear:inY,rngYear:rngY,decisionsYear:decY,pendingYear:penY,drawYear:drawY,why,branchesOnlyBase:onlyBase,branchesOnlyRun:onlyRun,vacatedBase:vacBase,vacatedRun:vacRun};
  out.push(row);console.log(JSON.stringify(row));}
 await mkdir('artifacts/history40-d4c2-analysis',{recursive:true});
-await writeFile(`artifacts/history40-d4c2-analysis/draw-path-${RUN}.json`,JSON.stringify({source:SRC,run:RUN,worlds:out},null,1)+'\n');
+await writeFile(`artifacts/history40-d4c2-analysis/draw-path-${RUN}${process.env.D4C2_TAG??''}.json`,JSON.stringify({source:SRC,run:RUN,worlds:out},null,1)+'\n');
