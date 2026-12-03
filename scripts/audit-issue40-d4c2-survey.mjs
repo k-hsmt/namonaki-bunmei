@@ -15,11 +15,12 @@
  *     18 (people under the floor, coverage < 0.75; 9 or more of one and fewer of the other names it, else both);
  *     per waiting period (between actual changes) the first year each counter would reach its threshold:
  *       current  22 years in a row (the rule);
- *       decay    a miss takes one year off instead of resetting (threshold 22);
- *       window   22 of the last 30 years met;
- *       mean     the conditions other than coverage met in each of the last 22 years and the 22-year mean coverage ≥ 0.9.
- *  C. per crisis (fall ≥ 10%) and district: the people, the occupied blocks, the scale and the intact buildings before;
- *     at the trough; the years each took to come back within 300 years of the trough (never: null).
+ *       S1       +1 in a year of coverage ≥ 0.9, −1 (floor 0) otherwise, while the structural conditions hold;
+ *       S2       22 of the last 30 years at coverage ≥ 0.9 within one continuous structural period;
+ *       S3       the structural conditions held for 22 years and the 22-year mean coverage ≥ 0.9.
+ *     (D4c-2 review §10.3: S1–S3 reset when the structural conditions fail and in a contraction year, all counters reset
+ *     on a scale change and when uninhabited, and fire only in a year that itself meets the conditions; the counters
+ *     run from year 1.) The check: the current counter fires in the year of each actual rise, and only then.
  *  D. slow shrinking: per district and 100-year window (every 50 years, from ≥ 1,000 people), the fall of the people
  *     and the years of coverage ≥ 0.85 and ≥ 0.9; the windows of a fall ≥ 10% with coverage ≥ 0.85 in ≥ 80% of the
  *     years and their housing and building changes; counts on a grid of thresholds.
@@ -80,25 +81,40 @@ async function measureWorld(c){
   perOccupied:[0,1,2].map(i=>r3(mean(Array.from({length:HORIZON-W0+1},(_,j)=>{const x=counts[W0+j][i];return x.occupied?people[W0+j][i]/x.occupied:null;}).filter(v=>v!==null))))};
  // B. scale
  const view=(i,y)=>siteAt(s.observation.sites,i,y),tradeYears=(i,y)=>Math.max(0,...links.map((l,j)=>l.from===i||l.to===i?[...Array(20)].filter((_,q)=>(caps.get(y-q)?.traded[j]??0)>0).length:0));
- const scale=[0,1,2].map(i=>{const o={years:0,atMax:0,pop:0,facility:0,trade:0,coverage:0,light:0,onlyCoverage:0,onlyLight:0,multiple:0,ups:0,downs:0,downPop:0,downCov:0,downBoth:0,downYears:[],waits:[]};
-  let wait=null;const met=[],covs=[],others=[];let dec=0;
-  for(let y=W0;y<=HORIZON;y++){const v=view(i,y-1),now=view(i,y);if(!v?.inhabited){wait=null;continue;}o.years++;
-   if(now&&now.scale!==v.scale){if(now.scale>v.scale)o.ups++;else{o.downs++;let p=0,cv=0;for(let q=0;q<18;q++){if(people[y-q][i]<FLOOR[v.scale])p++;if(cov(y-q,i)<.75)cv++;}o.downYears.push([p,cv]);if(p>=9&&cv<9)o.downPop++;else if(cv>=9&&p<9)o.downCov++;else o.downBoth++;}}
-   if(v.scale>=3){o.atMax++;met.length=0;covs.length=0;others.length=0;dec=0;if(wait){o.waits.push(wait);wait=null;}continue;}
+ const scale=[0,1,2].map(i=>{const o={years:0,atMax:0,pop:0,facility:0,trade:0,coverage:0,light:0,onlyCoverage:0,onlyLight:0,multiple:0,ups:0,downs:0,downPop:0,downCov:0,downBoth:0,downYears:[],waits:[],
+   check:{ups:0,matched:0,unmatched:[],extra:[]}};
+  // D4c-2 review §10.3: the counters run from year 1 (not from W0), so a wait that began before W0 is counted in full;
+  // only the waits that start at or after W0 are summarized. All counters reset on a scale change and when the site is
+  // uninhabited; S1–S3 also reset when the structural conditions (people, facilities, trade) fail and in a year of the
+  // existing contraction condition (people < floor or coverage < 0.75). Fired only in a year that itself meets the
+  // structural conditions and coverage ≥ 0.9.
+  let wait=null,run=0,s1=0;const win=[],covs=[];
+  const reset=()=>{run=0;s1=0;win.length=0;covs.length=0;};
+  for(let y=1;y<=HORIZON;y++){const v=view(i,y-1),now=view(i,y);
+   const changed=!!(now&&v&&now.scale!==v.scale);
+   if(!v?.inhabited){if(wait){wait.cut='uninhabited';o.waits.push(wait);}wait=null;reset();continue;}
+   const inW=y>=W0;if(inW)o.years++;
+   if(inW&&changed){if(now.scale>v.scale)o.ups++;else{o.downs++;let p=0,cv=0;for(let q=0;q<18;q++){if(people[y-q][i]<FLOOR[v.scale])p++;if(cov(y-q,i)<.75)cv++;}o.downYears.push([p,cv]);if(p>=9&&cv<9)o.downPop++;else if(cv>=9&&p<9)o.downCov++;else o.downBoth++;}}
+   if(v.scale>=3){if(inW)o.atMax++;if(wait){o.waits.push(wait);wait=null;}reset();continue;}
    const f=v.buildings.filter(b=>b.condition==='intact'),has=q=>f.some(b=>b.kind===q),pp=people[y][i],cv=cov(y,i);
    const need=[[1600,['field','hall'],0],[4100,['market','workshop'],3],[12500,['market','workshop'],5]][v.scale];
    const miss={pop:pp<need[0],facility:!need[1].every(has)||(v.scale===2&&f.filter(b=>b.kind==='workshop').length<2),trade:tradeYears(i,y)<need[2],coverage:cv<.9};
-   for(const [q,m] of Object.entries(miss))if(m)o[q]++;const n=Object.values(miss).filter(Boolean).length;if(n>1)o.multiple++;
-   if(miss.coverage&&cv>=.85)o.light++;if(n===1&&miss.coverage){o.onlyCoverage++;if(cv>=.85)o.onlyLight++;}
-   // the waiting period: since the scale was reached or the district was below the largest scale
-   if(!wait||wait.scale!==v.scale){if(wait)o.waits.push(wait);wait={scale:v.scale,from:y,to:null,first:{current:null,decay:null,window:null,mean:null}};met.length=0;covs.length=0;others.length=0;dec=0;}
-   const all=!Object.values(miss).some(Boolean),other=!miss.pop&&!miss.facility&&!miss.trade;
-   met.push(all);covs.push(cv);others.push(other);dec=all?dec+1:Math.max(0,dec-1);
-   const run=(()=>{let r=0;for(let q=met.length-1;q>=0&&met[q];q--)r++;return r;})(),win=met.slice(-30).filter(Boolean).length;
-   const m22=others.length>=22&&others.slice(-22).every(Boolean)&&mean(covs.slice(-22))>=.9;
-   const off=y-wait.from;if(run>=22)wait.first.current??=off;if(dec>=22)wait.first.decay??=off;if(win>=22)wait.first.window??=off;if(m22)wait.first.mean??=off;
-   if(now&&now.scale!==v.scale){wait.to=y;o.waits.push(wait);wait=null;}}
-  if(wait)o.waits.push(wait);return o;});
+   const n=Object.values(miss).filter(Boolean).length;
+   if(inW){for(const [q,m] of Object.entries(miss))if(m)o[q]++;if(n>1)o.multiple++;if(miss.coverage&&cv>=.85)o.light++;if(n===1&&miss.coverage){o.onlyCoverage++;if(cv>=.85)o.onlyLight++;}}
+   if(!wait||wait.scale!==v.scale){if(wait)o.waits.push(wait);wait={scale:v.scale,from:y,to:null,first:{current:null,S1:null,S2:null,S3:null}};reset();}
+   const structural=!miss.pop&&!miss.facility&&!miss.trade,contraction=pp<FLOOR[v.scale]||cv<.75,good=structural&&cv>=.9;
+   // current: the existing rule, 22 years in a row
+   run=good?run+1:0;
+   if(!structural||contraction){s1=0;win.length=0;covs.length=0;}
+   else{s1=cv>=.9?s1+1:Math.max(0,s1-1);win.push(cv>=.9);if(win.length>30)win.shift();covs.push(cv);if(covs.length>22)covs.shift();}
+   const fire={current:run>=22,S1:good&&s1>=22,S2:good&&win.filter(Boolean).length>=22,S3:good&&covs.length>=22&&mean(covs)>=.9};
+   const off=y-wait.from;for(const k of Object.keys(fire))if(fire[k])wait.first[k]??=off;
+   // the check of the reconstruction: the existing counter fires in the year of an actual rise, and only then
+   if(inW){const up=changed&&now.scale>v.scale;if(up)o.check.ups++;
+    if(up&&fire.current)o.check.matched++;else if(up)o.check.unmatched.push({year:y,run,scale:v.scale,miss,from:wait.from});
+    else if(fire.current)o.check.extra.push({year:y,run,scale:v.scale,changed,inhabitedNext:!!now?.inhabited});}
+   if(changed){wait.to=y;o.waits.push(wait);wait=null;reset();}}
+  if(wait)o.waits.push(wait);o.waits=o.waits.filter(q=>q.from>=W0);return o;});
  // C. crises: per district, the people, occupied blocks, scale and intact buildings before, at the trough, recovery years
  const crises=[];
  for(let X=200;X+300<=HORIZON;X+=500){if(X<W0)continue;const before=pop[X],win=pop.slice(X,X+301),low=Math.min(...win),trough=X+win.indexOf(low),fall=low/before-1;if(fall>-.1)continue;
@@ -110,7 +126,7 @@ async function measureWorld(c){
   crises.push({year:X,fall:r3(fall),districts:d});}
  // D. slow shrinking
  const slow=[],windows=[];for(const i of [0,1,2])for(let a=W0;a+100<=HORIZON;a+=50){const b=a+100;if(people[a][i]<1000)continue;const f=people[b][i]/people[a][i]-1;
-  const ok=[...Array(100)].filter((_,q)=>cov(a+q+1,i)>=.85).length,ok9=[...Array(100)].filter((_,q)=>cov(a+q+1,i)>=.9).length;if(f<=-.05)windows.push([r3(f),ok,ok9]);if(f>-.1||ok<80)continue;
+  const ok=[...Array(100)].filter((_,q)=>cov(a+q+1,i)>=.85).length,ok9=[...Array(100)].filter((_,q)=>cov(a+q+1,i)>=.9).length;if(f<=-.05)windows.push([f,ok,ok9]);if(f>-.1||ok<80)continue;
   const h=ev.filter(e=>e.year>a&&e.year<=b&&e.after.siteId===SITES[i]),r=s.history.filter(x=>x.year>a&&x.year<=b&&x.tag==='地域'&&x.buildingId&&/^(building|housing)-/.test(x.kind??''));
   slow.push({site:i,from:a,fall:r3(f),okYears:ok,housing:h.reduce((o,e)=>(o[e.kind]=(o[e.kind]??0)+1,o),{}),buildings:r.filter(x=>x.kind.startsWith('building-')).reduce((o,x)=>(o[x.kind]=(o[x.kind]??0)+1,o),{})});}
  return {housing,scale,crises,slow,windows};
@@ -140,7 +156,8 @@ const summary={worlds:worlds.length,failed:worlds.filter(w=>w.status==='failed')
  scale:[0,1,2].map(i=>{const xs=ok.map(w=>w.scale[i]);return {...Object.fromEntries(['years','atMax','pop','facility','trade','coverage','light','onlyCoverage','onlyLight','multiple'].map(k=>[k,distribution(xs.map(x=>x[k]))])),
   ...Object.fromEntries(['ups','downs','downPop','downCov','downBoth'].map(k=>[k,sum(xs.map(x=>x[k]))])),downPopYears:distribution(xs.flatMap(x=>x.downYears.map(d=>d[0]))),downCovYears:distribution(xs.flatMap(x=>x.downYears.map(d=>d[1])))};}),
  waits:{n:waits.length,ended:waits.filter(q=>q.to!==null).length,length:distribution(waits.filter(q=>q.to!==null).map(q=>q.to-q.from)),
-  ...Object.fromEntries(['current','decay','window','mean'].map(k=>[k,firstOf(k)]))},
+  ...Object.fromEntries(['current','S1','S2','S3'].map(k=>[k,firstOf(k)])),cut:waits.filter(q=>q.cut).length,
+  check:{ups:sum(ok.flatMap(w=>w.scale.map(x=>x.check.ups))),matched:sum(ok.flatMap(w=>w.scale.map(x=>x.check.matched))),unmatched:ok.flatMap(w=>w.scale.flatMap((x,i)=>x.check.unmatched.map(u=>({id:w.id,site:i,...u})))),extra:ok.flatMap(w=>w.scale.flatMap((x,i)=>x.check.extra.map(u=>({id:w.id,site:i,...u}))))}},
  crises:{n:cr.length,people:backOf('people'),occupied:backOf('occupied'),scale:backOf('scale'),intact:backOf('intact'),
   occupiedLower:cr.filter(d=>d.occupied[1]<d.occupied[0]).length,scaleLower:cr.filter(d=>d.scale[1]<d.scale[0]).length,intactLower:cr.filter(d=>d.intact[1]<d.intact[0]).length},
  slow:{windows:sum(ok.map(w=>w.slow.length)),worlds:ok.filter(w=>w.slow.length).length,
