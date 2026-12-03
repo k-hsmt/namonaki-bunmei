@@ -20,6 +20,7 @@ import {siteAt,type SettlementHistory} from './settlement-history.js';
 import {isIndicatorSetting,INDICATOR_SETTINGS_D4A,type IndicatorSupportSetting,type IndicatorReceipt} from './indicator-support-d4a-review.js';
 import {isPopulationSetting,type PopulationSettingD4b} from './population-d4b-review.js';
 import {isHardshipSetting,hardshipD4c1} from './hardship-d4c1-review.js';
+import {isRecoverySetting} from './recovery-d4c2-review.js';
 import type {CivilizationState} from './engine.js';
 
 export const EVENT_POLICY_D2A_ID='civilization-events-d2a-review' as const;
@@ -169,11 +170,13 @@ export interface EventPolicyInternal {
  readonly climateDeviation?:import('./land-productivity-d4b2-review.js').ClimateDeviationSource;
  /** Issue #40 D4c-1: the hardship, cohesion and crisis weights (story/hardship-d4c1-review); needs a population setting. */
  readonly hardship?:import('./hardship-d4c1-review.js').HardshipSettingD4c1;
+ /** Issue #40 D4c-2: the housing blocks' reoccupation, the builds and the scale's growth counting (story/recovery-d4c2-review); needs a population setting. */
+ readonly recovery?:import('./recovery-d4c2-review.js').RecoverySettingD4c2;
  /** Issue #40 D4b: the districts' population from their own supply (story/population-d4b-review); needs its indicators. */
  readonly population?:PopulationSettingD4b;
 }
 const policies=new WeakSet<object>();
-export function createEventPolicyD2a(setting:EventPolicySetting,options:{readonly observeDraw?:(receipt:EventDrawReceipt)=>void;readonly decisions?:boolean;readonly episodes?:EpisodeDefinitionSet;readonly weights?:EventWeightPolicy;readonly choiceWeights?:ChoiceWeightPolicy;readonly observeChoice?:(receipt:ChoiceDrawReceipt)=>void;readonly indicators?:IndicatorSupportSetting;readonly observeIndicators?:(receipt:IndicatorReceipt)=>void;readonly population?:PopulationSettingD4b;readonly climateDeviation?:import('./land-productivity-d4b2-review.js').ClimateDeviationSource;readonly hardship?:import('./hardship-d4c1-review.js').HardshipSettingD4c1}={}):EventPolicyInternal {
+export function createEventPolicyD2a(setting:EventPolicySetting,options:{readonly observeDraw?:(receipt:EventDrawReceipt)=>void;readonly decisions?:boolean;readonly episodes?:EpisodeDefinitionSet;readonly weights?:EventWeightPolicy;readonly choiceWeights?:ChoiceWeightPolicy;readonly observeChoice?:(receipt:ChoiceDrawReceipt)=>void;readonly indicators?:IndicatorSupportSetting;readonly observeIndicators?:(receipt:IndicatorReceipt)=>void;readonly population?:PopulationSettingD4b;readonly climateDeviation?:import('./land-productivity-d4b2-review.js').ClimateDeviationSource;readonly hardship?:import('./hardship-d4c1-review.js').HardshipSettingD4c1;readonly recovery?:import('./recovery-d4c2-review.js').RecoverySettingD4c2}={}):EventPolicyInternal {
  if(options.population!==undefined&&(!isPopulationSetting(options.population)||options.indicators!==INDICATOR_SETTINGS_D4A[options.population.indicators]||!options.episodes||!options.decisions))throw Error('event policy: unknown population setting, or not on its indicator setting');
  if(options.indicators!==undefined&&!isIndicatorSetting(options.indicators))throw Error('event policy: unknown indicator setting');
  if(options.observeIndicators!==undefined&&(typeof options.observeIndicators!=='function'))throw Error('event policy: invalid indicator observer');
@@ -188,16 +191,17 @@ export function createEventPolicyD2a(setting:EventPolicySetting,options:{readonl
  if(options.observeDraw!==undefined&&typeof options.observeDraw!=='function')throw Error('event policy: invalid draw observer');
  if(options.climateDeviation!==undefined&&(typeof options.climateDeviation!=='function'||!options.population))throw Error('event policy: climate deviations need a population setting');
  if(options.hardship!==undefined&&(!isHardshipSetting(options.hardship)||!options.population))throw Error('event policy: a hardship setting needs a population setting');
+ if(options.recovery!==undefined&&(!isRecoverySetting(options.recovery)||!options.population))throw Error('event policy: a recovery setting needs a population setting');
  const policy=Object.freeze({ruleId:EVENT_POLICY_D2A_ID,setting,facts:confirmedEventFacts,...(options.climateDeviation?{climateDeviation:options.climateDeviation}:{}),...(options.observeDraw?{observeDraw:options.observeDraw}:{}),...(options.decisions?{decisions:true}:{}),...(options.episodes?{episodes:options.episodes}:{}),...(options.weights?{weights:options.weights}:{}),...(options.choiceWeights?{choiceWeights:options.choiceWeights}:{}),...(options.observeChoice?{observeChoice:options.observeChoice}:{}),...(options.indicators?{indicators:options.indicators}:{}),...(options.observeIndicators?{observeIndicators:options.observeIndicators}:{}),...(options.population?{population:options.population}:{}),
   eligible:(kind:string,facts:ConfirmedEventFacts)=>{const r=EVENT_REQUIREMENTS[kind];if(r===undefined)throw Error('event policy: no requirement for '+kind);return meetsRequirement(r,facts);},
-  ...(options.hardship?{hardship:options.hardship}:{}),
+  ...(options.hardship?{hardship:options.hardship}:{}),...(options.recovery?{recovery:options.recovery}:{}),
   drawProbability:options.hardship?((h:import('./hardship-d4c1-review.js').HardshipSettingD4c1)=>(s:CivilizationState)=>.07+.40*hardshipD4c1(s,h))(options.hardship):DRAW_PROBABILITY[setting]});
  policies.add(policy);return policy;
 }
 /** Only policies made here are accepted (a look-alike object is rejected). Returns its key. */
 export function checkEventPolicyInternal(policy:unknown):string {
  if(!policy||typeof policy!=='object'||!policies.has(policy))throw Error('event policy: use createEventPolicyD2a');
- const p=policy as EventPolicyInternal;return p.ruleId+':'+p.setting+(p.decisions?'+decisions-d2b':'')+(p.episodes?'+episodes:'+p.episodes.id:'')+(p.weights?'+weights:'+p.weights.id:'')+(p.choiceWeights?'+choice-weights:'+p.choiceWeights.id:'')+(p.indicators?'+indicators-d4a:'+p.indicators.id:'')+(p.population?'+population-d4b:'+p.population.id:'')+(p.hardship?'+hardship-d4c1:'+p.hardship.id:'');
+ const p=policy as EventPolicyInternal;return p.ruleId+':'+p.setting+(p.decisions?'+decisions-d2b':'')+(p.episodes?'+episodes:'+p.episodes.id:'')+(p.weights?'+weights:'+p.weights.id:'')+(p.choiceWeights?'+choice-weights:'+p.choiceWeights.id:'')+(p.indicators?'+indicators-d4a:'+p.indicators.id:'')+(p.population?'+population-d4b:'+p.population.id:'')+(p.hardship?'+hardship-d4c1:'+p.hardship.id:'')+(p.recovery?'+recovery-d4c2:'+p.recovery.id:'');
 }
 
 // ---- review-only worlds ----

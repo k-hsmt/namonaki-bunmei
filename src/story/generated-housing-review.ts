@@ -12,6 +12,8 @@ import {housingAt,type HousingHistory,type ResidentialBlock,type ResidentialBloc
 import {proposeHousingLifecycle,appendHousingLifecycle} from './housing-lifecycle.js';
 import type {CivilizationState,RecordEntry} from './engine.js';
 import {siteNames} from './society.js';
+import {observationAt} from './observations.js';
+import {reoccupyDemand,type RecoverySettingD4c2} from './recovery-d4c2-review.js';
 import {createGeneratedFacilityReview,advanceGeneratedFacilityReview,chooseGeneratedFacilityReview,type GeneratedFacilityReview,type GeneratedLandReviewExtension} from './generated-facility-review.js';
 const sites:readonly RecordSite[]=['river-bank','hill-side','coast-inlet'];
 const prefixes:Readonly<Record<RecordSite,string>>={'river-bank':'river-residential-','hill-side':'hill-residential-','coast-inlet':'coast-residential-'};
@@ -79,13 +81,41 @@ function nextId(state:CivilizationState,site:RecordSite):{id:string;ordinal:numb
  }
  if(!Number.isSafeInteger(last+1))throw Error('Residential ID space exhausted');return {id:prefixes[site]+String(last+1).padStart(5,'0'),ordinal:last+1};
 }
+// Issue #40 D4c-2 (review-only): the district's people and sound occupied blocks at the end of the year of a block's
+// latest underused event (that transition included). Immutable once committed; cached on the event object.
+const underusedEntry=new WeakMap<object,{Pe:number;Oe:number}>();
+function entryOf(state:CivilizationState,i:number,blockId:string):{Pe:number;Oe:number} {
+ const events=state.housing!.events;let e:ResidentialBlockEvent|undefined;
+ for(let n=events.length-1;n>=0;n--){const x=events[n]!;if(x.blockId===blockId&&x.kind==='underused'){e=x;break;}}
+ if(!e)throw Error('Reoccupation without an underused event');
+ let v=underusedEntry.get(e);
+ if(!v){const at=observationAt(state.observation!,e.year);if(!at)throw Error('Reoccupation: no observation of the underused year');
+  v={Pe:at.residents[i]!.population,Oe:housingAt(state.housing!,e.year,sites[i]!).blocks.filter(b=>b.condition==='sound'&&b.use==='occupied').length};underusedEntry.set(e,v);}
+ return v;
+}
+function lifecycleInput(state:CivilizationState,i:number,recovery:RecoverySettingD4c2|undefined){
+ const site=sites[i]!,district=state.economy?.districts[i],population=state.observation!.people[i]??0;
+ let hazard:RecordEntry|undefined;
+ for(let n=state.history.length-1;n>=0&&state.history[n]!.year===state.year;n--){const r=state.history[n]!;
+  if(r.kind==='earthquake'||site==='river-bank'&&(r.kind==='fire'||r.kind==='flood')||site==='coast-inlet'&&r.kind==='storm'){hazard=r;break;}}
+ const form=recovery?.reoccupy??'r0';
+ const reoccupy=form==='r0'?undefined:(block:ResidentialBlock)=>{
+  const {Pe,Oe}=entryOf(state,i,block.blockId),O=readHousing(state.housing!,state.year,site).blocks.filter(b=>b.condition==='sound'&&b.use==='occupied').length;
+  return reoccupyDemand(form,population,O,Pe,Oe);};
+ return {readHousing,lastEventYear:latestYears(state),history:state.housing!,year:state.year,siteId:site,population,
+  coverage:district?.coverage.at(-1)??0,shortageYears:district?.shortageYears??0,hazard:hazard?.kind?{id:hazard.id,kind:hazard.kind}:undefined,...(reoccupy?{reoccupy}:{})};
+}
 export function createGeneratedHousingExtension(extra?:GeneratedLandReviewExtension['additionalOccupancy']):GeneratedLandReviewExtension {
- return {additionalOccupancy:(r,s,site)=>[...additionalOccupancy(r,s,site),...(extra?.(r,s,site)??[])],afterFacilities(review,state){
- const holds=review.diagnostics.holds as Record<string,number>;
+ return {additionalOccupancy:(r,s,site)=>[...additionalOccupancy(r,s,site),...(extra?.(r,s,site)??[])],afterFacilities(review,state,eventPolicy){
+ const holds=review.diagnostics.holds as Record<string,number>,recovery=eventPolicy?.recovery;
  // All same-year ordinary facilities are already committed before housing.
  for(let i=0;i<sites.length;i++){
   const site=sites[i]!,population=state.observation!.people[i]??0;tracked(state,site);
   if(state.year===0||state.year%60!==0||population<900)continue;
+  // D4c-2 B1: no new block while the district has a sound underused or vacant block. B2: none in a year when the
+  // existing lifecycle rules, read on the confirmed state before the build, would take a reoccupation or a reuse.
+  if(recovery?.build==='b1'&&readHousing(state.housing!,state.year,site).blocks.some(b=>b.condition==='sound'&&b.use!=='occupied')){const key=site+':housing:spare-stock';holds[key]=(holds[key]??0)+1;continue;}
+  if(recovery?.build==='b2'){const kind=proposeHousingLifecycle(lifecycleInput(state,i,recovery))?.kind;if(kind==='reoccupied'||kind==='reused'){const key=site+':housing:reoccupation-first';holds[key]=(holds[key]??0)+1;continue;}}
   const {id,ordinal}=nextId(state,site),plan=review.plans[site];
   const occupied:TypedGroundOccupation[]=[...review.placements.filter(p=>p.site===site&&p.builtYear<=state.year).map(p=>({id:p.objectId,kind:p.kind,plot:p.plot,entrance:p.entrance})),...additionalOccupancy(review,state,site),...(extra?.(review,state,site)??[])];
   const reservations=selectReviewReservations(plan,review.reservationMode,new Set(occupied.map(p=>p.id))),neighborEntrances=reviewNeighborEntrances('housing',occupied);
@@ -107,16 +137,13 @@ export function createGeneratedHousingExtension(extra?:GeneratedLandReviewExtens
  }
  // Existing lifecycle rules already accept all three districts. They preserve
  // immutable footprints/styles and skip a block built earlier in this same year.
- const yearRecords:RecordEntry[]=[];
- for(let n=state.history.length-1;n>=0&&state.history[n]!.year===state.year;n--)yearRecords.push(state.history[n]!);
  for(let i=0;i<sites.length;i++){
-  const site=sites[i]!,district=state.economy?.districts[i];tracked(state,site);
-  const hazard=yearRecords.find(r=>r.kind==='earthquake'||site==='river-bank'&&(r.kind==='fire'||r.kind==='flood')||site==='coast-inlet'&&r.kind==='storm');
-  const life=proposeHousingLifecycle({readHousing,lastEventYear:latestYears(state),history:state.housing!,year:state.year,siteId:site,population:state.observation!.people[i]??0,
-   coverage:district?.coverage.at(-1)??0,shortageYears:district?.shortageYears??0,hazard:hazard?.kind?{id:hazard.id,kind:hazard.kind}:undefined});
+  const site=sites[i]!;tracked(state,site);
+  // The same year's hazard as before (the latest same-year hazard record; housing records are never hazards).
+  const life=proposeHousingLifecycle(lifecycleInput(state,i,recovery));
   if(!life)continue;
   const titles={underused:'住宅街区の利用が減る',vacated:'住宅街区が空き家になる',damaged:'住宅街区が損傷する',ruined:'住宅街区が廃墟となる',
-   repaired:'住宅街区が修繕される',reused:'住宅街区が再利用される',expanded:'住宅街区が増築される',built:'住宅街区が建設される'};
+   repaired:'住宅街区が修繕される',reused:'住宅街区が再利用される',expanded:'住宅街区が増築される',built:'住宅街区が建設される',reoccupied:'住宅街区に人が戻る'};
   const cause=record(state,'housing-'+life.kind,life.blockId,siteNames[i]+'で'+titles[life.kind],life.causeRecordId?[life.causeRecordId]:[]);
   const next=appendHousingLifecycle(state.housing!,state.year,life,cause.id,readHousing);state.history.push(cause);state.housing=next;
  }

@@ -37,7 +37,8 @@ export interface GeneratedFacilityReview {
 /** Optional generated land stages; absent in the D3-A ordinary-only census. */
 export interface GeneratedLandReviewExtension {
  additionalOccupancy:(review:GeneratedFacilityReview,state:CivilizationState,site:RecordSite)=>readonly TypedGroundOccupation[];
- afterFacilities:(review:GeneratedFacilityReview,state:CivilizationState)=>void;
+ /** Issue #40 D4c-2: the review event policy (a recovery setting) reaches the land stages; production passes none. */
+ afterFacilities:(review:GeneratedFacilityReview,state:CivilizationState,eventPolicy?:import('./event-policy-d2a-review.js').EventPolicyInternal)=>void;
 }
 /** A UI batch may stop after its first new record while validating only once. */
 export interface GeneratedAdvanceOptions {readonly stopAtNewRecord?:boolean;readonly observeEconomy?:EconomyObserver}
@@ -61,7 +62,7 @@ function mutableCopy(input:GeneratedFacilityReview,coupled:false|'trial'|'produc
  if(input.growthPattern!==undefined&&!['organic-v2','organic-v3'].includes(input.growthPattern))throw Error('Unknown growth pattern');
  const terrain=readOwnedTerrainRecord(input.terrain),next=structuredClone({...input,terrain:null});return {...next,terrain};
 }
-function policyFor(review:GeneratedFacilityReview,extension?:GeneratedLandReviewExtension,observeEconomy?:EconomyObserver):ReviewLandProgression {
+function policyFor(review:GeneratedFacilityReview,extension?:GeneratedLandReviewExtension,observeEconomy?:EconomyObserver,eventPolicy?:import('./event-policy-d2a-review.js').EventPolicyInternal):ReviewLandProgression {
  if(observeEconomy!==undefined&&typeof observeEconomy!=='function')throw Error('Invalid economy observer');
  const placements=review.placements as ReviewFacilityPlacement[],holds=review.diagnostics.holds as Record<string,number>;
  const pending=new Map<string,{site:RecordSite;kind:GroundPurpose;plot:GroundPlot;entrance:RecordPoint}>();
@@ -99,7 +100,7 @@ function policyFor(review:GeneratedFacilityReview,extension?:GeneratedLandReview
    if(!building||building.builtYear!==state.year||!building.recordId)throw Error('Facility/placement transaction did not commit');
    if(placements.some(old=>old.objectId===id))throw Error('Duplicate facility placement');
    placements.push({objectId:id,...p,builtYear:state.year,sourceRecordId:building.recordId});
-  }pending.clear();extension?.afterFacilities(review,state);
+  }pending.clear();extension?.afterFacilities(review,state,eventPolicy);
  }};
 }
 function checkAdvance(years:number,choices:string,options:GeneratedAdvanceOptions){
@@ -153,7 +154,7 @@ export function chooseAutomaticallyGeneratedFacilityReview(input:GeneratedFacili
 
 /** Production terrain owns a separate land boundary, sharing only the private batch mechanics. */
 export function createTerrainProductionFacilityBatch(input:GeneratedFacilityReview,extension:GeneratedLandReviewExtension,prepare:()=>CoupledAnnualModifier,captureCoupledReceiptInternal:CoupledReceiptObserverInternal,terrainAt:TerrainReviewProvider,observeInteraction?:InteractionObserverInternal,eventPolicy?:import('./event-policy-d2a-review.js').EventPolicyInternal){
- const review=mutableCopy(input,'terrain-production');bindTerrainReviewInternal(review,terrainAt);const base=policyFor(review,extension);
+ const review=mutableCopy(input,'terrain-production');bindTerrainReviewInternal(review,terrainAt);const base=policyFor(review,extension,undefined,eventPolicy);
  // Issue #40 D4b-2 (review-only): the land of the districts from this world's initial terrain and seed (never stored)
  const population=eventPolicy?.population,productivity=population&&(population.land==='terrain-l1'||population.sensitivity||population.climate)?reviewProductivity(population,review,eventPolicy?.climateDeviation):undefined;
  return batchFor(review,{...base,captureCoupledReceiptInternal,mode:'terrain-production-v1',coupledEconomy:prepare,...(observeInteraction?{observeInteractionInternal:observeInteraction}:{}),...(eventPolicy?{eventPolicyInternal:eventPolicy}:{}),...(productivity?{reviewProductivityInternal:productivity}:{})},prepare);

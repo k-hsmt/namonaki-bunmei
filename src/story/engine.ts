@@ -2,6 +2,7 @@ import {decisionTemplatesV1 as decisionTemplates} from './decision-templates-v1.
 import {supportInputs,supportsOf} from './indicator-support-d4a-review.js';
 import {districtGrowth,grown,applyFloor,supplyFoodTarget,knowledgeYield} from './population-d4b-review.js';
 import {burdenOf,cohesionChangeD4c1,w1Factor,W1_KINDS} from './hardship-d4c1-review.js';
+import {stepGrowthD4c2,resetGrowthD4c2} from './recovery-d4c2-review.js';
 import {beginEconomyCapture,frozenEconomyCapture,frozenCoupledReceiptCaptureInternal,frozenInteractionCaptureInternal,type CoupledReceiptObserverInternal,type EconomyObserver,type InteractionObserverInternal} from './economy-observer.js';
 import {publicSpacesAt,overlapsPublicSpace,appendConfirmedPublicSpace,appendConfirmedPublicSpaceUse} from './public-space-history.js';
 import {proposePublicSpaceProgression} from './public-space-progression.js';
@@ -190,7 +191,10 @@ function finishYear(s:CivilizationState,land?:ReviewLandProgression):void {
   if(!Number.isSafeInteger(placement.x)||!Number.isSafeInteger(placement.y))throw Error('Invalid proposed facility anchor');
   candidate.x=placement.x;candidate.y=placement.y;return true;
  }:canBuild;
- updateSettlements(ledger.sites,s.society,local,s.year,record,landGate);
+ // Issue #40 D4c-2 (review-only): a growth rule of the review policy's recovery setting; production passes none.
+ const growthForm=land?.eventPolicyInternal?.recovery?.growth;
+ const growth=growthForm&&growthForm!=='s0'?{form:growthForm,step:(site:import('./recovery-d4c2-review.js').GrowthRuleState,structural:boolean,contraction:boolean,c:number)=>stepGrowthD4c2(site,growthForm,structural,contraction,c),reset:resetGrowthD4c2}:undefined;
+ updateSettlements(ledger.sites,s.society,local,s.year,record,landGate,growth);
  land?.afterFacilities(s);
  // 施設建設が確定した同一年の台帳を先に観測し、その後住宅候補を検査する。
  // 丘陵・入り江は地形未検証につき建設をHOLD。
@@ -251,7 +255,7 @@ function finishYear(s:CivilizationState,land?:ReviewLandProgression):void {
    const titles={
     underused:'住宅街区の利用が減る',vacated:'住宅街区が空き家になる',
     damaged:'住宅街区が損傷する',ruined:'住宅街区が廃墟となる',
-    repaired:'住宅街区が修繕される',reused:'住宅街区が再利用される',
+    repaired:'住宅街区が修繕される',reused:'住宅街区が再利用される',reoccupied:'住宅街区に人が戻る',
     expanded:'住宅街区が増築される',built:'住宅街区が建設される',
    };
    const causes={

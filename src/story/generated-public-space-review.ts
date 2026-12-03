@@ -142,8 +142,8 @@ export function validateGeneratedPublicSpaceLedger(review:GeneratedFacilityRevie
  }
 }
 const civic=createGeneratedCivicExtension(spaceOccupancy);
-export const generatedPublicSpaceExtension:GeneratedLandReviewExtension={additionalOccupancy:civic.additionalOccupancy,afterFacilities(review,state){
- civic.afterFacilities(review,state);
+export const generatedPublicSpaceExtension:GeneratedLandReviewExtension={additionalOccupancy:civic.additionalOccupancy,afterFacilities(review,state,eventPolicy){
+ civic.afterFacilities(review,state,eventPolicy);
  for(let i=0;i<sites.length;i++){
   const result=proposeGeneratedPublicSpace(review,i,readOwnedGeneratedHousing);
   if(result.status==='hold'){if(result.reason!=='not-ready'){const h=review.diagnostics.holds as Record<string,number>,key=sites[i]+':public-space:'+result.reason;h[key]=(h[key]??0)+1;}continue;}

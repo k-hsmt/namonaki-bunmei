@@ -51,7 +51,7 @@ export function proposeGeneratedCivic(review:GeneratedFacilityReview,index:numbe
 }
 export function createGeneratedCivicExtension(extra?:GeneratedLandReviewExtension['additionalOccupancy']):GeneratedLandReviewExtension {
  const housing=createGeneratedHousingExtension(extra);
- return {additionalOccupancy:housing.additionalOccupancy,afterFacilities(review,state){
+ return {additionalOccupancy:housing.additionalOccupancy,afterFacilities(review,state,eventPolicy){
  for(let index=0;index<sites.length;index++){
   const result=proposeGeneratedCivic(review,index,extra?.(review,state,sites[index]!)??[]);
   if(result.status==='hold'){
@@ -63,7 +63,7 @@ export function createGeneratedCivicExtension(extra?:GeneratedLandReviewExtensio
   (review.placements as ReviewFacilityPlacement[]).push(result.placement);
   validateCivicLedger(state.observation!.sites,state.history,state.year,'generated-review-only');
  }
- housing.afterFacilities(review,state);
+ housing.afterFacilities(review,state,eventPolicy);
  }};
 }
 const extension=createGeneratedCivicExtension();

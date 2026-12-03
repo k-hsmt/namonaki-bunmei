@@ -4,7 +4,7 @@
  */
 export type HousingCondition = 'sound'|'damaged'|'ruined';
 export type HousingUse = 'occupied'|'underused'|'vacant';
-export type HousingEventKind = 'built'|'expanded'|'underused'|'vacated'|'damaged'|'ruined'|'repaired'|'reused';
+export type HousingEventKind = 'built'|'expanded'|'underused'|'vacated'|'damaged'|'ruined'|'repaired'|'reused'|'reoccupied';
 export type HousingSiteId = 'river-bank'|'hill-side'|'coast-inlet';
 export interface HousingPlot {
  readonly x:number;readonly y:number;readonly width:number;readonly depth:number;
@@ -120,6 +120,11 @@ export function housingAt(history:HousingHistory|undefined,year:number,siteId?:H
      if(changedStock||changedCondition||changedRenovation||
         old.condition!=='sound'||old.use!=='vacant'||
         !['underused','occupied'].includes(b.use))fail('再利用の遷移が不正');
+     break;
+    case 'reoccupied':
+     // Issue #40 D4c-2 (review-only): 利用減の健全な街区だけが使用に戻る。住宅数・状態・修繕年は変えない。
+     if(changedStock||changedCondition||changedRenovation||
+        old.condition!=='sound'||old.use!=='underused'||b.use!=='occupied')fail('再入居の遷移が不正');
      break;
     default: fail('未知のイベント種別');
    }
