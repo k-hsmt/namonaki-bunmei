@@ -7,7 +7,7 @@ import {createReviewWorld,advanceReviewWorld,chooseReviewWorld} from '../dist/st
 const SRC=process.env.D4C2_REPORT??'artifacts/history40-d4c2/report.json',RUN=process.env.D4C2_RUN??'rp';
 const BASE='hardship-linked+decisions-d2b+episodes-all-d3e+population-d4b-p134-L1-up-C2';
 const rep=JSON.parse(await readFile(SRC,'utf8'));
-const targets=rep.results.worlds.filter(w=>w.runs[RUN]?.d4c2?.divergence?.drawYear!=null).map(w=>({id:w.id,seed:w.seed,...w.runs[RUN].d4c2.divergence}));
+const targets=rep.results.worlds.filter(w=>w.runs[RUN]?.d4c2?.divergence?.drawYear!=null).filter(w=>!process.env.D4C2_ONLY||process.env.D4C2_ONLY.split(',').includes(w.id)).map(w=>({id:w.id,seed:w.seed,...w.runs[RUN].d4c2.divergence}));
 async function trace(seed,policy,to){const years=[];let w=await createReviewWorld(seed,policy),draw=null;
  const o={draw:r=>{draw=[r.probability,r.drawn?1:0,r.selected,JSON.stringify(r.facts)];}};
  while(w.terrain.review.state.year<to){const s0=w.terrain.review.state;
