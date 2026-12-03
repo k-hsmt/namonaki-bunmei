@@ -384,7 +384,7 @@ function d4c2Measures(c,name,r,{pop,dist}){
   check(sub.presence==='recorded'&&sub.history.some(h=>h.year===e.year&&h.kind==='reoccupied')&&sub.currentCondition==='住まわれている',`${c.id} ${name}@${e.year}: the inspector does not show the reoccupation`);}
  // --- scale: the run's own counter reconstructed from the series ---
  const view=(i,y)=>siteAt(s.observation.sites,i,y),tradeYears=(i,y)=>Math.max(0,...links.map((l,j)=>l.from===i||l.to===i?[...Array(20)].filter((_,q)=>(capOf.get(y-q)?.traded[j]??0)>0).length:0));
- const scale=[0,1,2].map(i=>{const o={downsFrom:[0,0,0,0],ups:0,downs:0,flutter:0,rebound:0,years:[0,0,0,0],downPop:0,downCov:0,downBoth:0,stays:[[],[],[],[]],mismatch:0};let run=0,cnt=0,win=[],covs=[],lastUp=null,lastDown=null,stayFrom=null;
+ const scale=[0,1,2].map(i=>{const o={downsFrom:[0,0,0,0],ups:0,downs:0,flutter:0,rebound:0,years:[0,0,0,0],downPop:0,downCov:0,downBoth:0,stays:[[],[],[],[]],mismatch:0};let run=0,cnt=0,win=[],covs=[],lastUp=null,lastDown=null,stayFrom=null,entered=false;
   for(let y=1;y<=HORIZON;y++){const v=view(i,y-1),now=view(i,y),changed=!!(v&&now&&now.scale!==v.scale);
    if(!v?.inhabited){run=0;cnt=0;win=[];covs=[];continue;}
    const f=v.buildings.filter(b=>b.condition==='intact'),has=q=>f.some(b=>b.kind===q),pp=dist[y][i],cv=cov(y,i);
@@ -400,7 +400,8 @@ function d4c2Measures(c,name,r,{pop,dist}){
     if(up){o.ups++;if(lastDown!==null&&y-lastDown<=50)o.rebound++;lastUp=y;}
     else if(changed){o.downs++;o.downsFrom[v.scale]++;if(lastUp!==null&&y-lastUp<=50)o.flutter++;lastDown=y;
      let p=0,cq=0;for(let q=0;q<18;q++){if(dist[y-q][i]<FLOORS[v.scale])p++;if(cov(y-q,i)<.75)cq++;}if(p>=9&&cq<9)o.downPop++;else if(cq>=9&&p<9)o.downCov++;else o.downBoth++;}
-    if(changed){o.stays[v.scale].push(y-stayFrom);stayFrom=y;}}
+    // a stay is counted from a change to the next (the first, cut by the window's start, is not)
+    if(changed){if(entered)o.stays[v.scale].push(y-stayFrom);stayFrom=y;entered=true;}}
    if(changed){run=0;cnt=0;win=[];covs=[];}}
   check(o.mismatch===0,`${c.id} ${name}: the ${growth} counter of district ${i} disagrees with the rises in ${o.mismatch} years`);return o;});
  // --- troughs: 300 years from each district's trough ---
