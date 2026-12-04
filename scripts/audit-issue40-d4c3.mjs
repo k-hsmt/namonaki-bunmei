@@ -19,10 +19,13 @@ import {allocateSeeds,distribution} from './lib/history40-measures.mjs';
 
 const quick=process.env.HISTORY40_D4C3A_QUICK==='1',HORIZON=quick?1500:5000,W0=quick?500:1001,PER_BIOME=quick?1:10,BIOMES=quick?['steppe','grassland']:BIOME_KINDS;
 const BASE='hardship-linked+decisions-d2b+episodes-all-d3e+population-d4b-p134-L1-up-C2+recovery-d4c2-rp-s1-hl1';
-const SETTINGS=['base','i1','t0x-x','kt','t0x','k1','p2','i2-zero','i2-slow','t1-x','k2'],STAGE={base:'A',i1:'A','t0x-x':'A',kt:'A',t0x:'A',k1:'A',p2:'A','i2-zero':'B','i2-slow':'B','t1-x':'B',k2:'B'};
-const policyOf=k=>k==='base'?BASE:BASE+'+institutions-d4c3-'+k;
+// HISTORY40_D4C3A_SET=c: stage C (docs/issue40-d4c3-design.md §11): the combinations, their parts and the A + B pair for I3
+const STAGE_C=process.env.HISTORY40_D4C3A_SET==='c';
+const AB=BASE.replace('+population-','+weights-d3e-ab+population-');
+const SETTINGS=STAGE_C?['base','i2-slow','t1-x','kt','k2','c-ix','c-k','c-ik','c-all','c-all-ka0','c-all-xa0']:['base','i1','t0x-x','kt','t0x','k1','p2','i2-zero','i2-slow','t1-x','k2'],STAGE={'c-ix':'C','c-k':'C','c-ik':'C','c-all':'C','c-all-ka0':'C','c-all-xa0':'C',base:'A',i1:'A','t0x-x':'A',kt:'A',t0x:'A',k1:'A',p2:'A','i2-zero':'B','i2-slow':'B','t1-x':'B',k2:'B'};
+const policyOf=k=>k==='base'?BASE:k==='base-ab'?AB:k==='i3-ab'?AB+'+institutions-d4c3-i3':BASE+'+institutions-d4c3-'+k;
 const [shard,shards]=(process.env.HISTORY40_D4C3A_SHARD??'0/1').split('/').map(Number),merge=Number(process.env.HISTORY40_D4C3A_MERGE??0);
-const out='artifacts/history40-d4c3',sha=s=>createHash('sha256').update(s).digest('hex');
+const out=STAGE_C?'artifacts/history40-d4c3c':'artifacts/history40-d4c3',sha=s=>createHash('sha256').update(s).digest('hex');
 const allocation=allocateSeeds({tuning:10,acceptance:20});
 const cases=BIOMES.flatMap(b=>allocation.biomes[b].tuning.slice(0,PER_BIOME).map((seed,rank)=>({id:`${b}-${rank+1}`,biome:b,seed})));
 const KINDS=['granary','waterworks','trade_network','archive','council','care','migration','fracture'];
@@ -35,7 +38,7 @@ const legaciesAt=(log,year)=>{const m=new Map();for(const e of log){if(e.year>ye
 
 async function runOne(c,setting){
  const receipts=[],draws=[],caps=new Map(),snaps=[];
- const o={indicators:r=>receipts.push(r),draw:r=>draws.push(r),economy:x=>caps.set(x.year,x)};
+ const choicesR=[];const o={indicators:r=>receipts.push(r),draw:r=>draws.push(r),economy:x=>caps.set(x.year,x),...(setting.endsWith('-ab')?{choice:r=>choicesR.push(r)}:{})};
  let w=await createReviewWorld(c.seed,policyOf(setting));const t0=performance.now();
  // advance in 1000-year steps (the same history as one advance) to read the institutions of the state at each step
  for(let stop=1000;stop<=HORIZON;stop+=1000){
@@ -127,7 +130,41 @@ async function runOne(c,setting){
  // ---- the year signature for the draw-path comparison with the base ----
  const sig=new Map();for(const r of years){const a=byYearAgeing.get(r.year)??[];sig.set(r.year,{set:a.map(x=>x.kind).join(','),draws:a.map(x=>x.draw.toFixed(12)).join(','),hits:a.map(x=>x.draw<x.chance?1:0).join('')});}
  for(const d of draws){const g=sig.get(d.year);if(g)g.event=(d.drawn?'1':'0')+':'+(d.selected??'');}
+ // ---- stage C: the strength of each institution through the years (end of each year, from the log) ----
+ const strength={};{const cur=new Map();let li=0;
+  const ST=['granary','council','archive','trade_network','waterworks','care','migration'];
+  for(const k of ST)strength[k]={years:0,sum:0,ge90:0,b:[0,0,0,0],gainEvent:0,gainChoice:0,ageingLoss:0,runs90:[],run:0};
+  for(let y=1;y<=HORIZON;y++){while(li<log.length&&log[li].year<=y){const e=log[li++],prev=cur.get(e.kind)??0,t=strength[e.kind];
+    if(t&&e.year>=W0){const d=e.strength-prev;if(e.action==='formed'||e.action==='strengthened'){if(CHOICE_REASON.test(e.reason))t.gainChoice+=d;else t.gainEvent+=d;}else if(AGEING_REASON.test(e.reason))t.ageingLoss+=d;}
+    if(e.action==='lost')cur.delete(e.kind);else cur.set(e.kind,e.strength);}
+   if(y<W0)continue;for(const k of ST){const t=strength[k],v=cur.get(k);if(v===undefined){if(t.run){t.runs90.push(t.run);t.run=0;}continue;}
+    t.years++;t.sum+=v;t.b[v<30?0:v<60?1:v<90?2:3]++;if(v>=90){t.ge90++;t.run++;}else if(t.run){t.runs90.push(t.run);t.run=0;}}}
+  for(const t of Object.values(strength)){if(t.run)t.runs90.push(t.run);t.longest90=Math.max(0,...t.runs90);t.mean=t.years?r3(t.sum/t.years):null;delete t.runs90;delete t.run;delete t.sum;}}
+ // ---- choices: the action taken against the autonomous weights; the tendency of the chosen action ----
+ const chosen={n:0,argmax:0,byTendency:{},weightChosen:[]};
+ for(const d of s.decisions.filter(d=>d.templateId&&d.year>=W0)){const e=DECISION_CATALOG.find(x=>x.templateId===d.templateId);if(!e)continue;
+  const at=new Map();for(const x of log){if(x.year>d.year)break;if(x.year===d.year&&CHOICE_REASON.test(x.reason))continue;if(x.action==='lost')at.delete(x.kind);else at.set(x.kind,x.strength);}
+  const ws=e.actionIds.map(a=>{const k=ACTION_TENDENCY[a];return 1+2*Math.min(100,k?(at.get(k)??0):0)/100;}),i=e.actionIds.indexOf(d.actionId);if(i<0)continue;
+  chosen.n++;if(ws[i]>=Math.max(...ws)-1e-9&&Math.max(...ws)>Math.min(...ws)+1e-9)chosen.argmax++;chosen.weightChosen.push(ws[i]/(ws.reduce((a,b)=>a+b,0)/ws.length));
+  const tk=ACTION_TENDENCY[d.actionId]??'none';chosen.byTendency[tk]=(chosen.byTendency[tk]??0)+1;}
+ chosen.weightChosen=r3(mean(chosen.weightChosen));
+ // ---- experience weights (A + B runs only): the voids that actually happened, by candidate ----
+ const voids={draw:{},choice:{},drawApplied:0,choiceApplied:0};
+ for(const d of draws){if(d.year<W0||!d.weights)continue;for(const x of d.weights){if(x.status==='legacy-void')voids.draw[x.kind]=(voids.draw[x.kind]??0)+1;if(x.status==='applied')voids.drawApplied++;}}
+ for(const c of choicesR){if(c.year<W0)continue;for(const x of c.report??[]){if(x.status==='legacy-void')voids.choice[x.kind]=(voids.choice[x.kind]??0)+1;if(x.status==='applied')voids.choiceApplied++;}}
+ // ---- housing, settlements, episodes, splits, the districts' actual strain ----
+ const housing={};for(const e of s.housing?.events??[])if(e.year>=W0)housing[e.kind]=(housing[e.kind]??0)+1;
+ const scale=[];for(let y=W0;y<=HORIZON;y+=10)for(const i of [0,1,2]){const v=siteAt(s.observation.sites,i,y);if(v?.inhabited)scale.push(v.scale);}
+ const episodes={};for(const t of s.episodes?.transitions??[])if(t.year>=W0){const k=t.episodeKind+':'+t.kind;episodes[k]=(episodes[k]??0)+1;}
+ const splits={civEvent:draws.filter(d=>d.year>=W0&&d.selected==='split').length,districtSplit:s.history.filter(h=>h.year>=W0&&/が別の寄り合いを持つ$/.test(h.title)).length,
+  districtRejoin:s.history.filter(h=>h.year>=W0&&/が再び共同の寄り合いに加わる$/.test(h.title)).length,
+  civEvent5000:draws.filter(d=>d.selected==='split').length,districtSplit5000:s.history.filter(h=>/が別の寄り合いを持つ$/.test(h.title)).length};
+ const strain={districtYears:0,strained:0,strained8:0,recovering:0,strainedHighCohesion:0,approxPoorLow:0};
+ for(const r of years){if(r.year<W0||!r.society)continue;const m=metricsAt(s.observation,r.year-1);
+  r.society.strain.forEach((v,i)=>{if(!inhabitedAt(r.year-1,i))return;strain.districtYears++;if(v>0){strain.strained++;if(m&&m[1]>=68)strain.strainedHighCohesion++;}if(v>=8)strain.strained8++;if(r.society.recovery[i]>0)strain.recovering++;
+   const cap=caps.get(r.year-1);if(cap&&m&&cap.economy.districts[i].coverage<.85&&m[1]<52)strain.approxPoorLow++;});}
  return {row:{id:c.id,biome:c.biome,seed:c.seed,setting,ms:Math.round(ms),
+  strength,chosen,voids,housing,scaleMean:r3(mean(scale)),episodes,splits,strain,
   levels:Object.fromEntries(Object.entries(lev).map(([k,a])=>[k,r3(mean(a))])),
   supports:Object.fromEntries(Object.entries(sup).map(([k,a])=>[k,r3(mean(a))])),knowledgeParts:Object.fromEntries(Object.entries(parts).map(([k,a])=>[k,r3(mean(a))])),
   floorWouldBind:r3(floorWouldBind/Math.max(1,n)),
@@ -154,7 +191,13 @@ function divergence(base,other){
 async function world(c){
  const rows=[];let baseSig=null,baseState=null,baseArch=null;
  for(const setting of SETTINGS){const r=await runOne(c,setting);if(setting==='base'){baseSig=r.sig;baseState=r.state;baseArch=r.arch;r.row.divergence=null;}else r.row.divergence=divergence(baseSig,r.sig);rows.push(r.row);}
- // I3 identity: the same world as the base but for the re-formation records' relatedIds
+ // I3 identity: the same world as the base but for the re-formation records' relatedIds (stage C: with A + B on)
+ if(STAGE_C){const a=await runOne(c,'base-ab'),b=await runOne(c,'i3-ab');a.row.divergence=null;b.row.divergence=divergence(a.sig,b.sig);
+  const strip=s=>JSON.stringify({...s,history:s.history.map(({relatedIds,...h})=>/^legacy-formed-/.test(h.kind??'')?h:{...h,relatedIds})});
+  check(strip(b.state)===strip(a.state)&&JSON.stringify(b.arch)===JSON.stringify(a.arch),c.id+' i3-ab identity');check(b.row.divergence===null,c.id+' i3-ab draws');
+  check(JSON.stringify(b.row.voids)===JSON.stringify(a.row.voids)&&JSON.stringify(b.row.chosen)===JSON.stringify(a.row.chosen)&&JSON.stringify(b.row.episodes)===JSON.stringify(a.row.episodes),c.id+' i3-ab weights');
+  const lives=institutionLives(b.state,legacyNames);let linked=0;for(const l of lives){const f=b.state.history.find(h=>h.id===l.id);if(l.previousLossId){linked++;check(JSON.stringify(f.relatedIds)===JSON.stringify([l.previousLossId]),c.id+' i3-ab link');}else check(f.relatedIds===undefined,c.id+' i3-ab no link');}
+  b.row.linked=linked;rows.push(a.row,b.row);return rows;}
  {const r=await runOne(c,'i3'),strip=s=>JSON.stringify({...s,history:s.history.map(({relatedIds,...h})=>/^legacy-formed-/.test(h.kind??'')?h:{...h,relatedIds})});
   check(strip(r.state)===strip(baseState)&&JSON.stringify(r.arch)===JSON.stringify(baseArch),c.id+' i3 identity');
   const lives=institutionLives(r.state,legacyNames);let linked=0;
@@ -166,7 +209,7 @@ async function world(c){
 // save and restore mid-way (sample: the first two worlds of the shard; I2-slow, I2-zero, T1-X, K2)
 async function saves(c){const out=[];
  const go=async(w,H)=>{while(w.terrain.review.state.year<H||w.terrain.review.state.pending){const t=w.terrain.review.state;w=t.pending?await chooseReviewWorld(w,'random'):await advanceReviewWorld(w,H-t.year,'automatic');}return w;};
- for(const k of ['i2-slow','i2-zero','t1-x','k2'])for(const y of [1777,3333]){let w=await go(await createReviewWorld(c.seed,policyOf(k)),y);
+ for(const k of STAGE_C?['c-all','c-ik','c-all-ka0','c-all-xa0']:['i2-slow','i2-zero','t1-x','k2'])for(const y of [1777,3333]){let w=await go(await createReviewWorld(c.seed,policyOf(k)),y);
   const back=await restoreReviewSave(JSON.parse(JSON.stringify(await prepareReviewSave(w))));
   const a=await go(back,y+300),b=await go(w,y+300);const same=JSON.stringify(a.terrain.review.state)===JSON.stringify(b.terrain.review.state);check(same,c.id+' save '+k+' '+y);out.push({setting:k,year:y,same});}
  return out;}
@@ -182,7 +225,7 @@ else{const mine=cases.filter((c,i)=>i%shards===shard);
 const D=(rs,f)=>distribution(rs.map(f).filter(v=>v!==null&&v!==undefined&&Number.isFinite(v)));
 const summary={horizon:HORIZON,from:W0,worlds:new Set(rows.map(r=>r.id)).size,fails:failsAll.length,failSamples:failsAll.slice(0,20),saves:{n:saveRows.length,same:saveRows.filter(x=>x.same).length},
  i3:{worlds:rows.filter(r=>r.setting==='i3').length,linked:sum(rows.filter(r=>r.setting==='i3').map(r=>r.linked)),lives:sum(rows.filter(r=>r.setting==='i3').map(r=>r.lives))},settings:{}};
-for(const k of SETTINGS){const rs=rows.filter(r=>r.setting===k);if(!rs.length)continue;
+for(const k of [...SETTINGS,...(STAGE_C?['base-ab','i3-ab']:[])]){const rs=rows.filter(r=>r.setting===k);if(!rs.length)continue;
  const inst=Object.fromEntries(KINDS.map(kind=>{const ls=rs.flatMap(r=>r.lives.filter(l=>l.kind===kind)),closed=ls.filter(l=>l.to!==null),A=rs.map(r=>r.age[kind]).filter(Boolean),S=f=>sum(A.map(a=>a[f]));
   const gsum=(q,key)=>sum(rs.map(r=>r.gains[kind]?.[q]?.[key]??0));
   return [kind,{lives:ls.length,closed:closed.length,censored:ls.length-closed.length,lifespanClosed:distribution(closed.map(l=>l.to-Math.max(l.from,0))),reformGap:distribution(ls.filter(l=>l.gap!==null).map(l=>l.gap)),
@@ -212,7 +255,19 @@ for(const k of SETTINGS){const rs=rows.filter(r=>r.setting===k);if(!rs.length)co
   choices:{tiltMean:D(rs,r=>r.choices.tiltMean),tiltedShare:D(rs,r=>r.choices.tiltedShare)},
   voidExposure:{waterworksYears:D(rs,r=>r.voidExposure.waterworksYears),granaryYears:D(rs,r=>r.voidExposure.granaryYears)},
   divergence:k==='base'?null:{diverged:rs.filter(r=>r.divergence).length,firstYear:D(rs,r=>r.divergence?.year),what:Object.fromEntries([...new Set(rs.map(r=>r.divergence?.what??'none'))].map(w=>[w,rs.filter(r=>(r.divergence?.what??'none')===w).length]))},
-  checks:{drawsEqual:rs.every(r=>r.checks.drawsTotal===r.checks.drawsExpected),carrierChecked:sum(rs.map(r=>r.checks.carrierChecked))}};
+  checks:{drawsEqual:rs.every(r=>r.checks.drawsTotal===r.checks.drawsExpected),carrierChecked:sum(rs.map(r=>r.checks.carrierChecked))},
+  ...(rs[0].strength?{strength:Object.fromEntries(Object.keys(rs[0].strength).map(q=>{const T=rs.map(r=>r.strength[q]),y=sum(T.map(t=>t.years));
+    return [q,{years:D(rs,r=>r.strength[q].years),mean:D(rs,r=>r.strength[q].mean),ge90Share:y?r3(sum(T.map(t=>t.ge90))/y):null,bands:y?[0,1,2,3].map(b=>r3(sum(T.map(t=>t.b[b]))/y)):null,
+     longest90:D(rs,r=>r.strength[q].longest90),gainEvent:D(rs,r=>r.strength[q].gainEvent),gainChoice:D(rs,r=>r.strength[q].gainChoice),ageingLoss:D(rs,r=>r.strength[q].ageingLoss)}];})),
+   chosen:{n:sum(rs.map(r=>r.chosen.n)),argmaxShare:r3(sum(rs.map(r=>r.chosen.argmax))/Math.max(1,sum(rs.map(r=>r.chosen.n)))),weightChosen:D(rs,r=>r.chosen.weightChosen),
+    byTendency:Object.fromEntries([...new Set(rs.flatMap(r=>Object.keys(r.chosen.byTendency)))].map(q=>[q,sum(rs.map(r=>r.chosen.byTendency[q]??0))]))},
+   voids:{draw:Object.fromEntries([...new Set(rs.flatMap(r=>Object.keys(r.voids.draw)))].map(q=>[q,sum(rs.map(r=>r.voids.draw[q]??0))])),choice:Object.fromEntries([...new Set(rs.flatMap(r=>Object.keys(r.voids.choice)))].map(q=>[q,sum(rs.map(r=>r.voids.choice[q]??0))])),
+    drawApplied:sum(rs.map(r=>r.voids.drawApplied)),choiceApplied:sum(rs.map(r=>r.voids.choiceApplied))},
+   housing:Object.fromEntries([...new Set(rs.flatMap(r=>Object.keys(r.housing)))].map(q=>[q,D(rs,r=>r.housing[q]??0).median])),scaleMean:D(rs,r=>r.scaleMean),
+   episodes:Object.fromEntries([...new Set(rs.flatMap(r=>Object.keys(r.episodes)))].sort().map(q=>[q,sum(rs.map(r=>r.episodes[q]??0))])),
+   splits:Object.fromEntries(Object.keys(rs[0].splits).map(q=>[q,sum(rs.map(r=>r.splits[q]))])),
+   strain:{strainedShare:D(rs,r=>r.strain.strained/Math.max(1,r.strain.districtYears)),strained8:sum(rs.map(r=>r.strain.strained8)),recoveringShare:D(rs,r=>r.strain.recovering/Math.max(1,r.strain.districtYears)),
+    strainedHighCohesion:sum(rs.map(r=>r.strain.strainedHighCohesion)),strained:sum(rs.map(r=>r.strain.strained)),approxPoorLow:sum(rs.map(r=>r.strain.approxPoorLow))}}:{})};
 }
 const resultsJson=JSON.stringify({summary,rows});
 let commit=null,dirty=null;try{commit=execSync('git rev-parse HEAD',{encoding:'utf8'}).trim();dirty=execSync('git status --porcelain',{encoding:'utf8'}).trim().length>0;}catch{}

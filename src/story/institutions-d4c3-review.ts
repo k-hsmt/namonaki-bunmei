@@ -48,8 +48,16 @@ export interface InstitutionSettingD4c3 {
  /** P2 (analysis only) */
  readonly knowledgeYield:boolean;
  readonly links:'l0'|'i3';
+ /** false removes 30 × archive from the knowledge support (Ka0, analysis only; stage C review) */
+ readonly archiveTerm:boolean;
+ /** false removes 20 × tradeNetwork from the exchange support (Xa0, analysis only; stage C review) */
+ readonly tradeNetworkTerm:boolean;
+ /** a controlled case (never a natural run): the carrier of `kind` reads as absent for from ≤ year < to; the ledger is untouched */
+ readonly control?:{readonly kind:'granary'|'council'|'archive'|'trade_network';readonly from:number;readonly to:number};
 }
-const S=(id:string,o:Partial<Omit<InstitutionSettingD4c3,'id'>>):InstitutionSettingD4c3=>Object.freeze({id,decay:'d0',exchange:'x0',knowledgeTrade:true,knowledgeBase:'c40',knowledgeYield:false,links:'l0',...o});
+const S=(id:string,o:Partial<Omit<InstitutionSettingD4c3,'id'>>):InstitutionSettingD4c3=>Object.freeze({id,decay:'d0',exchange:'x0',knowledgeTrade:true,knowledgeBase:'c40',knowledgeYield:false,links:'l0',archiveTerm:true,tradeNetworkTerm:true,...o});
+const SLOW={decay:'i2-slow'} as const,X1={exchange:'t1'} as const,KTK2={knowledgeTrade:false,knowledgeBase:'k2'} as const;
+const CTL=(kind:'granary'|'council'|'archive'|'trade_network')=>Object.freeze({kind,from:1500,to:2500});
 /** D4c-3 Human review (CONDITIONAL GO) Q8: stage A (analysis) and stage B (candidates); I3 alone for its identity check. */
 export const INSTITUTION_SETTINGS_D4C3=Object.freeze({
  'i1':S('i1',{decay:'i1'}),
@@ -63,6 +71,18 @@ export const INSTITUTION_SETTINGS_D4C3=Object.freeze({
  't1-x':S('t1-x',{exchange:'t1'}),
  'k2':S('k2',{knowledgeBase:'k2'}),
  'i3':S('i3',{links:'i3'}),
+ // stage C (Human review of stage A and B, Q5): the combinations, and Ka0 / Xa0 on C-all (analysis only)
+ 'c-ix':S('c-ix',{...SLOW,...X1}),
+ 'c-k':S('c-k',{...KTK2}),
+ 'c-ik':S('c-ik',{...SLOW,...KTK2}),
+ 'c-all':S('c-all',{...SLOW,...X1,...KTK2}),
+ 'c-all-ka0':S('c-all-ka0',{...SLOW,...X1,...KTK2,archiveTerm:false}),
+ 'c-all-xa0':S('c-all-xa0',{...SLOW,...X1,...KTK2,tradeNetworkTerm:false}),
+ // controlled cases (stage C review: the path of one institution from its carrier's loss; never counted with natural runs)
+ 'ctl-granary':S('ctl-granary',{...SLOW,control:CTL('granary')}),
+ 'ctl-council':S('ctl-council',{...SLOW,control:CTL('council')}),
+ 'ctl-archive':S('ctl-archive',{...SLOW,control:CTL('archive')}),
+ 'ctl-trade':S('ctl-trade',{...SLOW,control:CTL('trade_network')}),
 });
 export type InstitutionSettingName=keyof typeof INSTITUTION_SETTINGS_D4C3;
 export const isInstitutionSetting=(x:unknown):x is InstitutionSettingD4c3=>Object.values(INSTITUTION_SETTINGS_D4C3).includes(x as InstitutionSettingD4c3);
@@ -103,22 +123,24 @@ const clamp=(v:number,a:number,b:number)=>Math.min(b,Math.max(a,v));
 /** The D4c-3 supports of exchange and knowledge (culture stays xkc's). Pure. */
 export function supportsD4c3(i:SupportInputs,q:InstitutionInputsD4c3,indicators:IndicatorSupportSetting,setting:InstitutionSettingD4c3):{exchange:number;knowledge:number;knowledgeParts:{archive:number;trade:number;base:number;floor:number}} {
  if(!indicators.exchange||!indicators.knowledge||indicators.floorKnowledge!==40)throw Error('institutions: needs the xkc indicator setting');
- const exchange=setting.exchange==='t0x'?clamp(20+20*i.tradeNetwork,0,100)
-  :setting.exchange==='t1'?clamp(20+40*q.agreements/2+20*q.marketDistricts/3+20*i.tradeNetwork,0,100)
-  :clamp(20+160*i.tradeShare+20*i.tradeNetwork,0,100);
- const archive=30*i.archive,trade=setting.knowledgeTrade?30*Math.min(1,i.tradeShare/.5):0;
+ const tn=setting.tradeNetworkTerm?20*i.tradeNetwork:0;
+ const exchange=setting.exchange==='t0x'?clamp(20+tn,0,100)
+  :setting.exchange==='t1'?clamp(20+40*q.agreements/2+20*q.marketDistricts/3+tn,0,100)
+  :clamp(20+160*i.tradeShare+tn,0,100);
+ const archive=setting.archiveTerm?30*i.archive:0,trade=setting.knowledgeTrade?30*Math.min(1,i.tradeShare/.5):0;
  const base=setting.knowledgeBase==='c40'?40:setting.knowledgeBase==='k2'?20+20*(q.practice.archive?1:0)+10*Math.min(1,q.workshops/2):0;
  const floor=setting.knowledgeBase==='c40'?40:0;
  return {exchange,knowledge:Math.max(floor,archive+trade+base),knowledgeParts:{archive,trade,base,floor}};
 }
 
 /** One institution's ageing chance and loss under a setting; undefined keeps production's rule. Pure. */
-export function ageingRuleD4c3(setting:InstitutionSettingD4c3,kind:LegacyKind,support:number,carriers:InstitutionInputsD4c3['carriers']|null):{chance:number;loss:number;carrier:boolean|null}|undefined {
+export function ageingRuleD4c3(setting:InstitutionSettingD4c3,kind:LegacyKind,support:number,carriers:InstitutionInputsD4c3['carriers']|null,year?:number):{chance:number;loss:number;carrier:boolean|null}|undefined {
  if(setting.decay==='i1')return support>=55?{chance:0,loss:1,carrier:null}:undefined;
  if(setting.decay==='i2-zero'||setting.decay==='i2-slow'){
   if(!CARRIER_KINDS.includes(kind))return undefined;
   // before the first confirmed year there is no ledger: no carrier can be read (the institutions of year 0 are none)
-  const carrier=!!carriers?.[kind as 'granary'];
+  const c=setting.control,controlled=!!c&&c.kind===kind&&year!==undefined&&year>=c.from&&year<c.to;
+  const carrier=!controlled&&!!carriers?.[kind as 'granary'];
   return carrier?{chance:setting.decay==='i2-zero'?0:DECAY.slow,loss:1,carrier}:{chance:DECAY.none,loss:DECAY.noneLoss,carrier};
  }
  return undefined;

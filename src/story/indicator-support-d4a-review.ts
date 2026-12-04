@@ -113,5 +113,7 @@ export type IndicatorReceipt=
   /** Issue #40 D4c-3: the carriers' and the D4c-3 supports' inputs (read from the confirmed state; observer only) */
   readonly institutionInputs?:import('./institutions-d4c3-review.js').InstitutionInputsD4c3;
   /** Issue #40 D4c-3: the knowledge support's parts under an institution setting */
-  readonly knowledgeParts?:{readonly archive:number;readonly trade:number;readonly base:number;readonly floor:number}}|
+  readonly knowledgeParts?:{readonly archive:number;readonly trade:number;readonly base:number;readonly floor:number};
+  /** Issue #40 D4c-3 stage C: each district's strain and recovery counters and split mark at the start of the year (society) */
+  readonly society?:{readonly strain:readonly number[];readonly recovery:readonly number[];readonly split:readonly boolean[]}}|
  {readonly kind:'choice';readonly year:number;readonly changes:readonly IndicatorChange[]};

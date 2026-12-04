@@ -360,7 +360,7 @@ function ageLegacies(s:CivilizationState,rng:SeededRng,actual?:Partial<Record<Le
   const support=actual?.[k]!==undefined?actual[k]!:k==='granary'?s.food:k==='trade_network'?s.exchange:k==='archive'?s.knowledge:k==='council'?s.cohesion:k==='waterworks'?s.food:k==='care'?s.culture:k==='migration'?s.cohesion:100-s.cohesion;
   const stress=support<36?1.6:support<55?.55:.16;
   // Issue #40 D4c-3 (review-only): a setting may replace the chance and the loss; the draw is the same single rng.next()
-  const rule=review?ageingRuleD4c3(review.setting,k,support,review.carriers):undefined;
+  const rule=review?ageingRuleD4c3(review.setting,k,support,review.carriers,s.year):undefined;
   const chance=rule?rule.chance:.08+stress*.09,draw=rng.next(),before=legacy.strength;
   if(details)details.push({kind:k,before,support,carrier:rule?rule.carrier:null,chance,draw,loss:draw<chance?(rule?rule.loss:stress>1?2:1):0,after:draw<chance?Math.max(0,before-(rule?rule.loss:stress>1?2:1)):before,rule:rule?'review':'production'});
   if(draw<chance){const loss=rule?rule.loss:stress>1?2:1;const next=Math.max(0,legacy.strength-loss);legacy.strength=next;legacy.lastChanged=s.year;
@@ -487,6 +487,8 @@ export function step(s:CivilizationState,land?:ReviewLandProgression){migrateCiv
  let knowledgeParts:ReturnType<typeof supportsD4c3>['knowledgeParts']|undefined;
  if(institutions&&indicators&&supportIn&&institutionIn){const d=supportsD4c3(supportIn,institutionIn,indicators,institutions);support.exchange=d.exchange;support.knowledge=d.knowledge;knowledgeParts=d.knowledgeParts;}
  const ageing:AgeingDetail[]|undefined=policy?.observeIndicators?[]:undefined;
+ // Issue #40 D4c-3 stage C (observer only): the districts' strain and recovery counters confirmed at the end of last year
+ const societyIn=policy?.observeIndicators&&s.society?Object.freeze({strain:s.society.sites.map(x=>x.strain),recovery:s.society.sites.map(x=>x.recovery),split:s.society.sites.map(x=>!!x.splitId)}):undefined;
  linkReformation=institutions?.links==='i3';
  // Issue #40 D4b: the districts' coverage and stores confirmed in the year before (review-only population setting)
  const population=policy?.population,coverageBefore=population&&s.economy?s.economy.districts.map(d=>d.coverage.at(-1)):undefined;
@@ -587,7 +589,7 @@ export function step(s:CivilizationState,land?:ReviewLandProgression){migrateCiv
  }
  if(policy?.observeIndicators&&indicatorTap){const changes=Object.freeze(indicatorTap.changes);indicatorTap=undefined;
   policy.observeIndicators(Object.freeze({kind:'year',year:s.year,inputs:supportIn?Object.freeze(supportIn):null,supports:Object.freeze(support),changes,
-   ...(ageing?{ageing:Object.freeze(ageing)}:{}),...(institutionIn?{institutionInputs:institutionIn}:{}),...(knowledgeParts?{knowledgeParts}:{}),...(annualTerms?{annual:annualTerms}:{}),...(districtTerms?{districts:Object.freeze(districtTerms)}:{})}));}
+   ...(ageing?{ageing:Object.freeze(ageing)}:{}),...(societyIn?{society:societyIn}:{}),...(institutionIn?{institutionInputs:institutionIn}:{}),...(knowledgeParts?{knowledgeParts}:{}),...(annualTerms?{annual:annualTerms}:{}),...(districtTerms?{districts:Object.freeze(districtTerms)}:{})}));}
  indicatorTap=undefined;linkReformation=false;
  if(!s.pending)finishYear(s,land);s.rngState=rng.state;return s;
 }

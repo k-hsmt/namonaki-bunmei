@@ -18,9 +18,17 @@ const observed=async(policy,H,seed=5)=>{const receipts=[],caps=new Map();const w
 const legaciesAt=(log,year)=>{const m=new Map();for(const e of log.filter(e=>e.year<=year)){if(e.action==='lost')m.delete(e.kind);else m.set(e.kind,e.strength);}return m;};
 
 test('the settings, the policies and the trial values', () => {
- assert.deepEqual(Object.keys(INSTITUTION_SETTINGS_D4C3),['i1','t0x-x','kt','t0x','k1','p2','i2-zero','i2-slow','t1-x','k2','i3']);
+ assert.deepEqual(Object.keys(INSTITUTION_SETTINGS_D4C3),['i1','t0x-x','kt','t0x','k1','p2','i2-zero','i2-slow','t1-x','k2','i3','c-ix','c-k','c-ik','c-all','c-all-ka0','c-all-xa0','ctl-granary','ctl-council','ctl-archive','ctl-trade']);
  for(const k of Object.keys(INSTITUTION_SETTINGS_D4C3))assert.ok(REVIEW_POLICIES.includes(P+k));
- assert.deepEqual(INSTITUTION_SETTINGS_D4C3['i2-slow'],{id:'i2-slow',decay:'i2-slow',exchange:'x0',knowledgeTrade:true,knowledgeBase:'c40',knowledgeYield:false,links:'l0'});
+ assert.deepEqual(INSTITUTION_SETTINGS_D4C3['i2-slow'],{id:'i2-slow',decay:'i2-slow',exchange:'x0',knowledgeTrade:true,knowledgeBase:'c40',knowledgeYield:false,links:'l0',archiveTerm:true,tradeNetworkTerm:true});
+ // stage C: each combination is exactly its parts; Ka0 / Xa0 differ from C-all in one field only
+ const S=INSTITUTION_SETTINGS_D4C3,diff=(a,b)=>Object.keys(a).filter(k=>k!=='id'&&JSON.stringify(a[k])!==JSON.stringify(b[k])).sort();
+ assert.deepEqual(diff(S['c-ix'],S['i2-slow']),['exchange']);assert.deepEqual(diff(S['c-ix'],S['t1-x']),['decay']);
+ assert.deepEqual(diff(S['c-k'],S.kt),['knowledgeBase']);assert.deepEqual(diff(S['c-k'],S.k2),['knowledgeTrade']);
+ assert.deepEqual(diff(S['c-ik'],S['c-k']),['decay']);assert.deepEqual(diff(S['c-all'],S['c-ik']),['exchange']);assert.deepEqual(diff(S['c-all'],S['c-ix']),['knowledgeBase','knowledgeTrade']);
+ assert.deepEqual(diff(S['c-all-ka0'],S['c-all']),['archiveTerm']);assert.deepEqual(diff(S['c-all-xa0'],S['c-all']),['tradeNetworkTerm']);
+ for(const k of ['granary','council','archive'])assert.deepEqual(diff(S['ctl-'+k],S['i2-slow']),['control']);
+ assert.ok(REVIEW_POLICIES.includes(BASE.replace('+population-','+weights-d3e-ab+population-')+'+institutions-d4c3-i3'));
  assert.deepEqual([DECAY.slow,DECAY.none,DECAY.noneLoss],[.0144,.224,2]);
  // the rate without a carrier is production's rate below 36
  assert.ok(Math.abs(DECAY.none-(.08+1.6*.09))<1e-15);
@@ -230,4 +238,50 @@ test('the readers (past institutions, records, save hash) never run the D4c-3 pr
 test('P2 reads the confirmed knowledge of the year before only in its setting; the base and P2 population setting stay apart', async () => {
  const a=(await run(BASE,600,5)).terrain.review.state,b=(await run(P+'p2',600,5)).terrain.review.state;
  assert.notEqual(JSON.stringify(b.observation.people),JSON.stringify(a.observation.people));
+});
+
+test('stage C supports: Ka0 removes only 30 × archive, Xa0 only 20 × tradeNetwork; C-all is T1-X + Kt + K2', () => {
+ const S=INSTITUTION_SETTINGS_D4C3;
+ const i={tradeShare:.3,tradeNetwork:.4,archive:.5,practicesActive:3,practiceSites:{granary:0,council:0,archive:1/3},coverage:1,cohesion:70};
+ const q={inhabited:[true,true,true],practice:{granary:false,council:false,archive:true},agreements:1,marketRoutes:1,marketDistricts:2,workshops:3,carriers:{granary:false,council:false,archive:true,trade_network:true}};
+ const all=supportsD4c3(i,q,XKC,S['c-all']);
+ assert.equal(all.exchange,20+40*1/2+20*2/3+20*.4);assert.equal(all.knowledge,30*.5+0+20+20+10);
+ assert.equal(supportsD4c3(i,q,XKC,S['c-all-ka0']).knowledge,0+20+20+10);assert.equal(supportsD4c3(i,q,XKC,S['c-all-ka0']).exchange,all.exchange);
+ assert.equal(supportsD4c3(i,q,XKC,S['c-all-xa0']).exchange,20+40*1/2+20*2/3);assert.equal(supportsD4c3(i,q,XKC,S['c-all-xa0']).knowledge,all.knowledge);
+ assert.deepEqual(supportsD4c3(i,q,XKC,S['c-k']),{...supportsD4c3(i,q,XKC,S['c-k']),exchange:supportsD4c3(i,q,XKC,S.k2).exchange,knowledge:30*.5+50});
+ assert.deepEqual(supportsD4c3(i,q,XKC,S['c-ix']).exchange,supportsD4c3(i,q,XKC,S['t1-x']).exchange);
+ // the controlled carrier: only its kind, only in its years
+ const c={granary:true,council:true,archive:true,trade_network:true};
+ assert.equal(ageingRuleD4c3(S['ctl-granary'],'granary',90,c,1499).carrier,true);assert.equal(ageingRuleD4c3(S['ctl-granary'],'granary',90,c,1500).carrier,false);
+ assert.equal(ageingRuleD4c3(S['ctl-granary'],'granary',90,c,2499).carrier,false);assert.equal(ageingRuleD4c3(S['ctl-granary'],'granary',90,c,2500).carrier,true);
+ assert.equal(ageingRuleD4c3(S['ctl-granary'],'council',90,c,2000).carrier,true);
+});
+
+// controlled cases (never natural runs, never counted with them): the carrier of one institution reads as absent in 1500..2499
+for(const [k,kind] of [['granary','granary'],['council','council'],['archive','archive']])test(`controlled case ${k}: carrier lost → weakens 22.4 %/−2 → lost; the practice stays; re-formed only by an event or a choice`, async () => {
+ const {s,years}=await observed(P+'ctl-'+k,3200,5);
+ const lives=institutionLives(s,legacyNames).filter(l=>l.kind===kind);
+ const open=lives.find(l=>l.from<1500&&(l.to===null||l.to>=1500));assert.ok(open,'an institution existed when the carrier was taken');
+ assert.ok(open.to!==null&&open.to>=1500&&open.to<2500,'lost while the carrier was absent: '+open.to);
+ // every ageing of the kind in the window ran without a carrier at 22.4 %, −2; outside it, the ledger's carrier
+ for(const r of years.filter(r=>r.ageing)){const a=r.ageing.find(a=>a.kind===kind);if(!a)continue;
+  if(r.year>=1500&&r.year<2500){assert.equal(a.carrier,false);assert.equal(a.chance,.224);if(a.draw<a.chance)assert.equal(a.loss,2);}
+  else assert.equal(a.carrier,r.institutionInputs.carriers[kind]);}
+ // the practice itself stayed (the control touches no ledger): the carrier read from the ledger stayed true in the window
+ const inWindow=years.filter(r=>r.year>=1500&&r.year<2500&&r.institutionInputs);
+ assert.ok(inWindow.filter(r=>r.institutionInputs.practice[kind]).length/inWindow.length>.95);
+ // a re-formation after the loss comes from an event or a choice of its year, never from the practice
+ for(const l of lives.filter(l=>l.previousLossId&&l.from>open.to)){const e=s.memory.log.find(e=>e.year===l.from&&e.kind===kind&&e.action==='formed');
+  assert.ok(s.history.some(h=>h.year===l.from&&h.id!==l.id&&(h.tag==='選択'||h.kind&&!h.kind.startsWith('legacy-'))),l.id);assert.doesNotMatch(e.reason,/維持する人々が減り/);}
+});
+
+test('I3 with A + B: only the re-formation records change; experience weights, choices and episodes are the same', async () => {
+ const AB=BASE.replace('+population-','+weights-d3e-ab+population-');
+ const strip=s=>JSON.stringify({...s,history:s.history.map(({relatedIds,...r})=>/^legacy-formed-/.test(r.kind??'')?r:{...r,relatedIds})});
+ const go=async p=>{const d=[],c=[];const w=await run(p,2200,9,{draw:r=>d.push(r),choice:r=>c.push(r)});return {s:w.terrain.review.state,a:w.architecture,d,c};};
+ const a=await go(AB),b=await go(AB+'+institutions-d4c3-i3');
+ assert.equal(strip(b.s),strip(a.s));assert.equal(JSON.stringify(b.a),JSON.stringify(a.a));
+ const noMs=xs=>JSON.stringify(xs,(k,v)=>k==='ms'||k==='weightMs'?undefined:v);
+ assert.equal(noMs(b.d),noMs(a.d));assert.equal(noMs(b.c),noMs(a.c));
+ assert.ok(institutionLives(b.s,legacyNames).some(l=>l.previousLossId));
 });
