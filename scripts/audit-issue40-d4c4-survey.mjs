@@ -7,7 +7,8 @@
 //  3. A (dike) and B (the choice branches) stage by stage: in force → drawn / presented → status → before / after
 //     probability → the direct change of the same draw; the first year an A + B world differs from the same world
 //     without A + B;
-//  4. the shortage records not cited by the food episodes (a district already concerned) and the relocations citing them;
+//  4. the shortage records not cited by the food episodes (a district already concerned), and the relocations and the
+//     scarce-stores choice records citing them;
 //  5. the people's own choices under four weights (none, institutions, experiences, both) with the same draw value.
 // Plus the production engine alone (createCivilization + step + chooseAutomatically) for the cap entries.
 // HISTORY40_D4C4_SHARD=i/n, HISTORY40_D4C4_MERGE=n, HISTORY40_D4C4_QUICK=1 (2 worlds × 1500 years).
@@ -97,6 +98,11 @@ async function runOne(c,setting){
  const relocations={records:0,citingShortage:0,response:0,notResponse:{shortageUncited:0,shortageCited:0}};
  for(const r of s.history){if(r.year<W0||!RELOCATION.test(r.title))continue;relocations.records++;const sh=(r.relatedIds??[]).filter(id=>SHORTAGE.test(byId.get(id)?.title??''));if(!sh.length)continue;
   relocations.citingShortage++;if(citeEpisodes.has(r.id)){relocations.response++;continue;}if(sh.some(id=>uncitedIds.has(id)))relocations.notResponse.shortageUncited++;else relocations.notResponse.shortageCited++;}
+ // the scarce-stores choices: the choice record cites the shortage that raised the issue; is it taken as a response?
+ const scarceChoices={choices:0,citingShortage:0,response:0,notResponse:{shortageUncited:0,shortageCited:0}};
+ {const choiceYears=new Set(s.decisions.filter(d=>d.year>=W0&&d.templateId==='scarce-stores').map(d=>d.year));
+  for(const r of s.history){if(r.tag!=='選択'||!choiceYears.has(r.year))continue;scarceChoices.choices++;const sh=(r.relatedIds??[]).filter(id=>SHORTAGE.test(byId.get(id)?.title??''));if(!sh.length)continue;
+   scarceChoices.citingShortage++;if(citeEpisodes.has(r.id)){scarceChoices.response++;continue;}if(sh.some(id=>uncitedIds.has(id)))scarceChoices.notResponse.shortageUncited++;else scarceChoices.notResponse.shortageCited++;}}
  // ---- 5. the people's choices: four weights, the same draw value (A + B worlds: the receipts carry the draw) ----
  const four={n:0,tied:0,tilted:{inst:0,exp:0,both:0},direct:{instVsNone:0,expVsNone:0,bothVsNone:0,bothVsInst:0,bothVsExp:0},actualIsBoth:0,
   pChosen:{none:0,inst:0,exp:0,both:0},argmaxChosen:{inst:0,both:0}};
@@ -116,7 +122,7 @@ async function runOne(c,setting){
  // ---- the year signature (the draws and the choices) for the first year A + B differs ----
  const sig=new Map();for(const d of draws)sig.set(d.year,(d.drawn?'1':'0')+(d.selected??''));for(const d of s.decisions)if(d.templateId)sig.set(d.year,(sig.get(d.year)??'')+'|'+d.actionId);
  const directYears=new Set([...draws.filter(d=>d.weights&&d.selected!==d.selectedWithout).map(d=>d.year),...choices.filter(r=>r.indexWithout!==r.autonomousIndex).map(r=>r.year)]);
- return {row:{id:c.id,seed:c.seed,setting,noop,roots,linkedCited,funnelA,funnelB,shortages,relocations,foodEp,four,tendency,byTemplate,repeat:{pairs,same}},sig,directYears};
+ return {row:{id:c.id,seed:c.seed,setting,noop,roots,linkedCited,funnelA,funnelB,shortages,relocations,scarceChoices,foodEp,four,tendency,byTemplate,repeat:{pairs,same}},sig,directYears};
 }
 
 // the production engine alone: the entries that change nothing (cap), 5000 years
@@ -142,7 +148,7 @@ for(const k of [...Object.keys(SETTINGS),'production-engine']){const rs=rows.fil
  const T=rs.map(r=>r.tendency??{}),gran=T.map(t=>(t.granary??0)/Math.max(1,sum(Object.values(t))));
  summary.settings[k]={worlds:rs.length,noop:addAll(rs.map(r=>r.noop)),noopWorlds:rs.filter(r=>Object.keys(r.noop).length).length,
   ...(k==='production-engine'?{}:{roots:addAll(rs.map(r=>r.roots)),linkedCited:addAll(rs.map(r=>r.linkedCited)),funnelA:addAll(rs.map(r=>r.funnelA)),funnelB:addAll(rs.map(r=>r.funnelB)),
-   shortages:addAll(rs.map(r=>r.shortages)),foodEp:{startedLate:sum(rs.map(r=>r.foodEp.startedLate)),activeYearsShare:distribution(rs.map(r=>r.foodEp.activeYears/(HORIZON-W0+1))),longest:distribution(rs.map(r=>r.foodEp.longest)),activeAtEnd:sum(rs.map(r=>r.foodEp.activeAtEnd))},relocations:addAll(rs.map(r=>r.relocations)),four:addAll(rs.map(r=>r.four)),tendency:addAll(T),byTemplate:addAll(rs.map(r=>r.byTemplate)),repeat:addAll(rs.map(r=>r.repeat)),
+   shortages:addAll(rs.map(r=>r.shortages)),foodEp:{startedLate:sum(rs.map(r=>r.foodEp.startedLate)),activeYearsShare:distribution(rs.map(r=>r.foodEp.activeYears/(HORIZON-W0+1))),longest:distribution(rs.map(r=>r.foodEp.longest)),activeAtEnd:sum(rs.map(r=>r.foodEp.activeAtEnd))},relocations:addAll(rs.map(r=>r.relocations)),scarceChoices:addAll(rs.map(r=>r.scarceChoices)),four:addAll(rs.map(r=>r.four)),tendency:addAll(T),byTemplate:addAll(rs.map(r=>r.byTemplate)),repeat:addAll(rs.map(r=>r.repeat)),
    granaryShareByWorld:distribution(gran),
    divergence:rs[0].divergence!==undefined?{first:distribution(rs.map(r=>r.divergence.first).filter(v=>v!==null)),never:rs.filter(r=>r.divergence.first===null).length,direct:rs.filter(r=>r.divergence.direct).length}:null})};}
 const resultsJson=JSON.stringify({summary,rows});
