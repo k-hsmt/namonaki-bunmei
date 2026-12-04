@@ -107,5 +107,11 @@ export type IndicatorReceipt=
   readonly annual?:AnnualTerms;
   /** Issue #40 D4b: with a population setting, each district's coverage of the year before, growth, people, the floor */
   readonly districts?:{readonly coverage:readonly (number|undefined)[];readonly growth:readonly number[];readonly before:readonly number[];readonly after:readonly number[];readonly floorAdded:number;
-   readonly supply:{readonly target:number;readonly coverage:number;readonly reserveShare:number}|null}}|
+   readonly supply:{readonly target:number;readonly coverage:number;readonly reserveShare:number}|null};
+  /** Issue #40 D4c-3: each existing institution's ageing of the year (support, carrier, chance, draw, loss) */
+  readonly ageing?:readonly import('./institutions-d4c3-review.js').AgeingDetail[];
+  /** Issue #40 D4c-3: the carriers' and the D4c-3 supports' inputs (read from the confirmed state; observer only) */
+  readonly institutionInputs?:import('./institutions-d4c3-review.js').InstitutionInputsD4c3;
+  /** Issue #40 D4c-3: the knowledge support's parts under an institution setting */
+  readonly knowledgeParts?:{readonly archive:number;readonly trade:number;readonly base:number;readonly floor:number}}|
  {readonly kind:'choice';readonly year:number;readonly changes:readonly IndicatorChange[]};

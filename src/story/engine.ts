@@ -3,6 +3,7 @@ import {supportInputs,supportsOf} from './indicator-support-d4a-review.js';
 import {districtGrowth,grown,applyFloor,supplyFoodTarget,knowledgeYield} from './population-d4b-review.js';
 import {burdenOf,cohesionChangeD4c1,w1Factor,W1_KINDS} from './hardship-d4c1-review.js';
 import {stepGrowthD4c2,resetGrowthD4c2} from './recovery-d4c2-review.js';
+import {institutionInputsD4c3,supportsD4c3,ageingRuleD4c3,previousLossRecord,type AgeingDetail,type InstitutionSettingD4c3} from './institutions-d4c3-review.js';
 import {beginEconomyCapture,frozenEconomyCapture,frozenCoupledReceiptCaptureInternal,frozenInteractionCaptureInternal,type CoupledReceiptObserverInternal,type EconomyObserver,type InteractionObserverInternal} from './economy-observer.js';
 import {publicSpacesAt,overlapsPublicSpace,appendConfirmedPublicSpace,appendConfirmedPublicSpaceUse} from './public-space-history.js';
 import {proposePublicSpaceProgression} from './public-space-progression.js';
@@ -119,7 +120,7 @@ function finishYear(s:CivilizationState,land?:ReviewLandProgression):void {
  // Issue #40 D4b (review-only): P2, the harvest × the knowledge confirmed in the year before (its own factor, after
  // the irrigation's; nothing else in the economy reads knowledge)
  const popSetting=land?.eventPolicyInternal?.population;
- if(popSetting?.knowledgeYield){const k=ledger.metrics?.values[s.year-1]?.[2];if(k===undefined)throw Error('population policy: no confirmed knowledge of the year before');
+ if(popSetting?.knowledgeYield||land?.eventPolicyInternal?.institutions?.knowledgeYield){const k=ledger.metrics?.values[s.year-1]?.[2];if(k===undefined)throw Error('population policy: no confirmed knowledge of the year before');
   for(let i=0;i<harvestFactors.length;i++)harvestFactors[i]=harvestFactors[i]!*knowledgeYield(k);}
  // Issue #40 D4b (review-only controlled case, never a natural run): one district's land yields nothing for a while
  const control=popSetting?.control;if(control&&s.year>=control.from&&s.year<control.to)for(const d of control.districts)harvestFactors[d]=0;
@@ -328,6 +329,8 @@ const descriptions:Record<LegacyKind,string>={
 };
 export {descriptions as legacyNames};
 export function legacyStrength(s:CivilizationState,k:LegacyKind):number{return ensureMemory(s).legacies[k]?.strength??0;}
+// Issue #40 D4c-3 (review-only I3): set for the year's step or the choice by the review policy; production leaves it off
+let linkReformation=false;
 function remember(s:CivilizationState,k:LegacyKind,delta:number,reason:string){
  const m=ensureMemory(s),before=m.legacies[k];const next=clamp((before?.strength??0)+delta,0,100);
  if(!before&&next===0)return;
@@ -335,7 +338,8 @@ function remember(s:CivilizationState,k:LegacyKind,delta:number,reason:string){
  if(next===0)delete m.legacies[k];else m.legacies[k]={kind:k,established:before?.established??s.year,strength:next,lastChanged:s.year,origin:before?.origin??reason};
  m.log.push({year:s.year,kind:k,action,reason,strength:next,established:before?.established??s.year});
  // Record major turning points, not every small adjustment.
- if(action==='formed'||action==='lost')entry(s,'継承',action==='formed'?`${descriptions[k]}が根づく`:`${descriptions[k]}が失われる`,reason,[`長く続く暮らしの変化`],true,undefined,`legacy-${action}-${k}`);
+ if(action==='formed'||action==='lost'){const previous=linkReformation&&action==='formed'?previousLossRecord(s.history,k,descriptions[k]):undefined;
+  entry(s,'継承',action==='formed'?`${descriptions[k]}が根づく`:`${descriptions[k]}が失われる`,reason,[`長く続く暮らしの変化`],true,previous?[previous]:undefined,`legacy-${action}-${k}`);}
 }
 function recordLegacy(s:CivilizationState,kind:string,title:string){
  const mapping:Record<string,LegacyKind>={first_granary:'granary',first_port:'trade_network',first_archive:'archive',first_confederation:'council',first_fragment:'fracture',irrigation:'waterworks',dike:'waterworks',healing:'care',arrival:'migration',trade:'trade_network',council:'council',split:'fracture',writing:'archive',well:'waterworks',bridge_repair:'waterworks',ferry:'trade_network',midwife:'care',tax:'council'};
@@ -346,7 +350,8 @@ function recordLegacy(s:CivilizationState,kind:string,title:string){
  if(existing>0&&existing>=90)return;
  remember(s,k,existing?Math.min(9,100-existing):initial,`${title}。この経験が後の世代へ受け継がれた。`);
 }
-function ageLegacies(s:CivilizationState,rng:SeededRng,actual?:Partial<Record<LegacyKind,number>>){
+function ageLegacies(s:CivilizationState,rng:SeededRng,actual?:Partial<Record<LegacyKind,number>>,
+ review?:{readonly setting:InstitutionSettingD4c3;readonly carriers:Parameters<typeof ageingRuleD4c3>[3]},details?:AgeingDetail[]){
  const m=ensureMemory(s);
  for(const k of Object.keys(m.legacies) as LegacyKind[]){
   const legacy=m.legacies[k]!;
@@ -354,7 +359,11 @@ function ageLegacies(s:CivilizationState,rng:SeededRng,actual?:Partial<Record<Le
   // Issue #40 D4a: a review-only setting reads the support of four institutions from the actual state instead.
   const support=actual?.[k]!==undefined?actual[k]!:k==='granary'?s.food:k==='trade_network'?s.exchange:k==='archive'?s.knowledge:k==='council'?s.cohesion:k==='waterworks'?s.food:k==='care'?s.culture:k==='migration'?s.cohesion:100-s.cohesion;
   const stress=support<36?1.6:support<55?.55:.16;
-  if(rng.next()<.08+stress*.09){const loss=stress>1?2:1;const next=Math.max(0,legacy.strength-loss);legacy.strength=next;legacy.lastChanged=s.year;
+  // Issue #40 D4c-3 (review-only): a setting may replace the chance and the loss; the draw is the same single rng.next()
+  const rule=review?ageingRuleD4c3(review.setting,k,support,review.carriers):undefined;
+  const chance=rule?rule.chance:.08+stress*.09,draw=rng.next(),before=legacy.strength;
+  if(details)details.push({kind:k,before,support,carrier:rule?rule.carrier:null,chance,draw,loss:draw<chance?(rule?rule.loss:stress>1?2:1):0,after:draw<chance?Math.max(0,before-(rule?rule.loss:stress>1?2:1)):before,rule:rule?'review':'production'});
+  if(draw<chance){const loss=rule?rule.loss:stress>1?2:1;const next=Math.max(0,legacy.strength-loss);legacy.strength=next;legacy.lastChanged=s.year;
    if(next>0)m.log.push({year:s.year,kind:k,action:'weakened',reason:'長年の維持と環境条件による変化',strength:next,established:legacy.established});
    if(next===0){delete m.legacies[k];m.log.push({year:s.year,kind:k,action:'lost',reason:`維持する人々が減り、${descriptions[k]}は次第に使われなくなった。`,strength:0,established:legacy.established});entry(s,'継承',`${descriptions[k]}が失われる`,'かつて受け継がれていた習慣や施設は、いまでは見られなくなった。',['維持する条件の変化'],true);}
   }
@@ -460,19 +469,25 @@ export function choose(s:CivilizationState,index:number,source:'manual'|'auto'='
   s.decisions.push({year:s.year,label:option.label,templateId:review.templateId,actionId:review.actionIds[index]!,chooser:source==='auto'?'people':'observer'});
   entry(s,'選択',option.label,option.consequence,[source==='auto'?'人々の判断に委ねられた選択':'観察者が選んだ一度きりの分岐'],true,review.sources.length?[...review.sources]:undefined);
  }else{s.decisions.push({year:s.year,label:option.label});entry(s,'選択',option.label,option.consequence,[source==='auto'?'偶然に委ねられた選択':'観察者が選んだ一度きりの分岐'],true);}
- const label=option.label;
+ const label=option.label;linkReformation=land?.eventPolicyInternal?.institutions?.links==='i3';
  if(/蓄え|共同で分かち合う/.test(label))remember(s,'granary',18,`世界暦${s.year}年の選択から備蓄を共有する習慣が深まった。`);
  if(/水路|橋|堤|再建/.test(label))remember(s,'waterworks',18,'共同作業の経験が次の世代へ伝わった。');
  if(/記録|正本|両方を残す/.test(label))remember(s,'archive',16,'異なる記憶を残すという判断が伝承された。');
  if(/迎え入れ|共に暮らす/.test(label))remember(s,'migration',25,'移住者を迎え入れた経験が地域の習慣になった。');
  if(/交易|遠くの村/.test(label))remember(s,'trade_network',15,'遠方への往来が次世代まで続いた。');
- if(/看病/.test(label))remember(s,'care',15,'病人を助けた記憶が残った。');s.pending=null;finishYear(s,land);return s;}
+ if(/看病/.test(label))remember(s,'care',15,'病人を助けた記憶が残った。');linkReformation=false;s.pending=null;finishYear(s,land);return s;}
 export function step(s:CivilizationState,land?:ReviewLandProgression){migrateCivilization(s);indicatorTap=undefined;if(s.pending)return s;const rng=new SeededRng(s.rngState);s.year++;
  const policy=land?.eventPolicyInternal;if(policy!==undefined)checkEventPolicyInternal(policy);
  // Issue #40 D4a: the review-only support, read from the state confirmed at the end of the previous year (nothing of this
  // year has changed it yet); no RNG. The inputs are also read for an observer alone (to measure the base). Production
  // passes no policy: nothing here runs.
- const indicators=policy?.indicators,supportIn=indicators||policy?.observeIndicators?supportInputs(s):null,support=indicators&&supportIn?supportsOf(supportIn,indicators):{};
+ const indicators=policy?.indicators,supportIn=indicators||policy?.observeIndicators?supportInputs(s):null,support:{exchange?:number;knowledge?:number;culture?:number;legacy?:ReturnType<typeof supportsOf>['legacy']}=indicators&&supportIn?{...supportsOf(supportIn,indicators)}:{};
+ // Issue #40 D4c-3 (review-only): the carriers and the supports of exchange and knowledge, from the same confirmed state
+ const institutions=policy?.institutions,institutionIn=institutions||policy?.observeIndicators?institutionInputsD4c3(s):null;
+ let knowledgeParts:ReturnType<typeof supportsD4c3>['knowledgeParts']|undefined;
+ if(institutions&&indicators&&supportIn&&institutionIn){const d=supportsD4c3(supportIn,institutionIn,indicators,institutions);support.exchange=d.exchange;support.knowledge=d.knowledge;knowledgeParts=d.knowledgeParts;}
+ const ageing:AgeingDetail[]|undefined=policy?.observeIndicators?[]:undefined;
+ linkReformation=institutions?.links==='i3';
  // Issue #40 D4b: the districts' coverage and stores confirmed in the year before (review-only population setting)
  const population=policy?.population,coverageBefore=population&&s.economy?s.economy.districts.map(d=>d.coverage.at(-1)):undefined;
  // Issue #40 D4c-1 (review-only H2): the same supply read from the last confirmed year only, the food moving 30% a year
@@ -480,7 +495,7 @@ export function step(s:CivilizationState,land?:ReviewLandProgression){migrateCiv
  const supply=population?.foodFromSupply&&s.economy?supplyFoodTarget(s.economy.districts.map(d=>h2?d.coverage.slice(-1):d.coverage),s.observation!.people.slice(0,3),s.economy.districts.map(d=>d.reserve)):null;
  if(policy?.observeIndicators)indicatorTap={source:'annual',changes:[]};
  const rain=(rng.next()+rng.next()+rng.next())/3;const scarcity=rain<.29?1:0;s.drought=scarcity?s.drought+1:Math.max(0,s.drought-1);s.epidemic=Math.max(0,s.epidemic-1);
- ageLegacies(s,rng,support.legacy);
+ ageLegacies(s,rng,support.legacy,institutions?{setting:institutions,carriers:institutionIn?.carriers??null}:undefined,ageing);
  const reserve=legacyStrength(s,'granary')/100;
  const waterways=legacyStrength(s,'waterworks')/100;
  const trade=legacyStrength(s,'trade_network')/100;
@@ -571,8 +586,9 @@ export function step(s:CivilizationState,land?:ReviewLandProgression){migrateCiv
  if(s.year>=60&&s.year-last>=85&&rng.next()<.012)generateDecision(s,rng);
  }
  if(policy?.observeIndicators&&indicatorTap){const changes=Object.freeze(indicatorTap.changes);indicatorTap=undefined;
-  policy.observeIndicators(Object.freeze({kind:'year',year:s.year,inputs:supportIn?Object.freeze(supportIn):null,supports:Object.freeze(support),changes,...(annualTerms?{annual:annualTerms}:{}),...(districtTerms?{districts:Object.freeze(districtTerms)}:{})}));}
- indicatorTap=undefined;
+  policy.observeIndicators(Object.freeze({kind:'year',year:s.year,inputs:supportIn?Object.freeze(supportIn):null,supports:Object.freeze(support),changes,
+   ...(ageing?{ageing:Object.freeze(ageing)}:{}),...(institutionIn?{institutionInputs:institutionIn}:{}),...(knowledgeParts?{knowledgeParts}:{}),...(annualTerms?{annual:annualTerms}:{}),...(districtTerms?{districts:Object.freeze(districtTerms)}:{})}));}
+ indicatorTap=undefined;linkReformation=false;
  if(!s.pending)finishYear(s,land);s.rngState=rng.state;return s;
 }
 export function advance(s:CivilizationState,years:number,land?:ReviewLandProgression){if(!Number.isInteger(years)||years<0||years>10000)throw Error('Invalid years');for(let i=0;i<years&&!s.pending;i++)step(s,land);return s;}
