@@ -51,7 +51,9 @@ export const REVIEW_POLICIES=['hardship-linked','hardship-linked+decisions-d2b',
  // Issue #40 D4c-3: the institution and support settings on the base p134-L1-up-C2 + Rp + S1 + HL1
  ...(Object.keys(INSTITUTION_SETTINGS_D4C3) as InstitutionSettingName[]).map(k=>`hardship-linked+decisions-d2b+episodes-all-d3e+population-d4b-p134-L1-up-C2+recovery-d4c2-rp-s1-hl1+institutions-d4c3-${k}` as const),
  // D4c-3 stage C review: I3's identity with the D3e experience weights A + B on
- 'hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-ab+population-d4b-p134-L1-up-C2+recovery-d4c2-rp-s1-hl1+institutions-d4c3-i3'] as const;
+ 'hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-ab+population-d4b-p134-L1-up-C2+recovery-d4c2-rp-s1-hl1+institutions-d4c3-i3',
+ // D4c-3 final verification (§13): I2-slow, C-Ix and C-Ix + I3 with A + B on
+ ...(['i2-slow','c-ix','c-ix-i3'] as const).map(k=>`hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-ab+population-d4b-p134-L1-up-C2+recovery-d4c2-rp-s1-hl1+institutions-d4c3-${k}` as const)] as const;
 export type ReviewPolicyName=typeof REVIEW_POLICIES[number];
 export type ReviewOperation=readonly ['advance',number,'stop'|'automatic']|readonly ['choose',number|'random'];
 export interface ReviewSave {

@@ -78,6 +78,8 @@ export const INSTITUTION_SETTINGS_D4C3=Object.freeze({
  'c-all':S('c-all',{...SLOW,...X1,...KTK2}),
  'c-all-ka0':S('c-all-ka0',{...SLOW,...X1,...KTK2,archiveTerm:false}),
  'c-all-xa0':S('c-all-xa0',{...SLOW,...X1,...KTK2,tradeNetworkTerm:false}),
+ // final verification (§13): I3 on C-Ix, for its identity on the other seed group
+ 'c-ix-i3':S('c-ix-i3',{...SLOW,...X1,links:'i3'}),
  // controlled cases (stage C review: the path of one institution from its carrier's loss; never counted with natural runs)
  'ctl-granary':S('ctl-granary',{...SLOW,control:CTL('granary')}),
  'ctl-council':S('ctl-council',{...SLOW,control:CTL('council')}),

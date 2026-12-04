@@ -18,7 +18,7 @@ const observed=async(policy,H,seed=5)=>{const receipts=[],caps=new Map();const w
 const legaciesAt=(log,year)=>{const m=new Map();for(const e of log.filter(e=>e.year<=year)){if(e.action==='lost')m.delete(e.kind);else m.set(e.kind,e.strength);}return m;};
 
 test('the settings, the policies and the trial values', () => {
- assert.deepEqual(Object.keys(INSTITUTION_SETTINGS_D4C3),['i1','t0x-x','kt','t0x','k1','p2','i2-zero','i2-slow','t1-x','k2','i3','c-ix','c-k','c-ik','c-all','c-all-ka0','c-all-xa0','ctl-granary','ctl-council','ctl-archive','ctl-trade']);
+ assert.deepEqual(Object.keys(INSTITUTION_SETTINGS_D4C3),['i1','t0x-x','kt','t0x','k1','p2','i2-zero','i2-slow','t1-x','k2','i3','c-ix','c-k','c-ik','c-all','c-all-ka0','c-all-xa0','c-ix-i3','ctl-granary','ctl-council','ctl-archive','ctl-trade']);
  for(const k of Object.keys(INSTITUTION_SETTINGS_D4C3))assert.ok(REVIEW_POLICIES.includes(P+k));
  assert.deepEqual(INSTITUTION_SETTINGS_D4C3['i2-slow'],{id:'i2-slow',decay:'i2-slow',exchange:'x0',knowledgeTrade:true,knowledgeBase:'c40',knowledgeYield:false,links:'l0',archiveTerm:true,tradeNetworkTerm:true});
  // stage C: each combination is exactly its parts; Ka0 / Xa0 differ from C-all in one field only
@@ -29,6 +29,8 @@ test('the settings, the policies and the trial values', () => {
  assert.deepEqual(diff(S['c-all-ka0'],S['c-all']),['archiveTerm']);assert.deepEqual(diff(S['c-all-xa0'],S['c-all']),['tradeNetworkTerm']);
  for(const k of ['granary','council','archive'])assert.deepEqual(diff(S['ctl-'+k],S['i2-slow']),['control']);
  assert.ok(REVIEW_POLICIES.includes(BASE.replace('+population-','+weights-d3e-ab+population-')+'+institutions-d4c3-i3'));
+ for(const k of ['i2-slow','c-ix','c-ix-i3'])assert.ok(REVIEW_POLICIES.includes(BASE.replace('+population-','+weights-d3e-ab+population-')+'+institutions-d4c3-'+k));
+ assert.deepEqual(diff(S['c-ix-i3'],S['c-ix']),['links']);
  assert.deepEqual([DECAY.slow,DECAY.none,DECAY.noneLoss],[.0144,.224,2]);
  // the rate without a carrier is production's rate below 36
  assert.ok(Math.abs(DECAY.none-(.08+1.6*.09))<1e-15);
@@ -271,6 +273,22 @@ for(const [k,kind] of [['granary','granary'],['council','council'],['archive','a
  const inWindow=years.filter(r=>r.year>=1500&&r.year<2500&&r.institutionInputs);
  assert.ok(inWindow.filter(r=>r.institutionInputs.practice[kind]).length/inWindow.length>.95);
  // a re-formation after the loss comes from an event or a choice of its year, never from the practice
+ for(const l of lives.filter(l=>l.previousLossId&&l.from>open.to)){const e=s.memory.log.find(e=>e.year===l.from&&e.kind===kind&&e.action==='formed');
+  assert.ok(s.history.some(h=>h.year===l.from&&h.id!==l.id&&(h.tag==='選択'||h.kind&&!h.kind.startsWith('legacy-'))),l.id);assert.doesNotMatch(e.reason,/維持する人々が減り/);}
+});
+
+// the trade network: the carrier (an agreement, or an open route with intact markets at both ends) reads as absent in
+// 1500..2499; the routes and the markets themselves are untouched
+test('controlled case trade: carrier lost → weakens 22.4 %/−2 → lost; the routes stay; re-formed only by an event or a choice', async () => {
+ const {s,years}=await observed(P+'ctl-trade',3200,5),kind='trade_network';
+ const lives=institutionLives(s,legacyNames).filter(l=>l.kind===kind);
+ const open=lives.find(l=>l.from<1500&&(l.to===null||l.to>=1500));assert.ok(open,'an institution existed when the carrier was taken');
+ assert.ok(open.to!==null&&open.to>=1500&&open.to<2500,'lost while the carrier was absent: '+open.to);
+ for(const r of years.filter(r=>r.ageing)){const a=r.ageing.find(a=>a.kind===kind);if(!a)continue;
+  if(r.year>=1500&&r.year<2500){assert.equal(a.carrier,false);assert.equal(a.chance,.224);if(a.draw<a.chance)assert.equal(a.loss,2);}
+  else assert.equal(a.carrier,r.institutionInputs.carriers[kind]);}
+ const inWindow=years.filter(r=>r.year>=1500&&r.year<2500&&r.institutionInputs);
+ assert.ok(inWindow.filter(r=>r.institutionInputs.carriers[kind]).length/inWindow.length>.95);
  for(const l of lives.filter(l=>l.previousLossId&&l.from>open.to)){const e=s.memory.log.find(e=>e.year===l.from&&e.kind===kind&&e.action==='formed');
   assert.ok(s.history.some(h=>h.year===l.from&&h.id!==l.id&&(h.tag==='選択'||h.kind&&!h.kind.startsWith('legacy-'))),l.id);assert.doesNotMatch(e.reason,/維持する人々が減り/);}
 });

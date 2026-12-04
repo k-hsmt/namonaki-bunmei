@@ -4,6 +4,8 @@
 // receipts, the economy of each year and the final state (memory log, chronicle, settlement ledger).
 // HISTORY40_D4C3A_SHARD=i/n runs the worlds of one shard (rows-i.json); HISTORY40_D4C3A_MERGE=n merges into report.json.
 // HISTORY40_D4C3A_QUICK=1: 2 worlds × 1500 years.
+// HISTORY40_D4C3A_SET=final (§13): base, I2-slow, C-Ix with and without A + B; HISTORY40_D4C3A_GROUP=tuning|acceptance
+// (the other seed group; never used to set a value). On acceptance, C-Ix + I3 with and without A + B for I3's identity.
 import {mkdir,writeFile,readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {execSync} from 'node:child_process';
@@ -20,18 +22,24 @@ import {allocateSeeds,distribution} from './lib/history40-measures.mjs';
 const quick=process.env.HISTORY40_D4C3A_QUICK==='1',HORIZON=quick?1500:5000,W0=quick?500:1001,PER_BIOME=quick?1:10,BIOMES=quick?['steppe','grassland']:BIOME_KINDS;
 const BASE='hardship-linked+decisions-d2b+episodes-all-d3e+population-d4b-p134-L1-up-C2+recovery-d4c2-rp-s1-hl1';
 // HISTORY40_D4C3A_SET=c: stage C (docs/issue40-d4c3-design.md §11): the combinations, their parts and the A + B pair for I3
-const STAGE_C=process.env.HISTORY40_D4C3A_SET==='c';
+const FINAL=process.env.HISTORY40_D4C3A_SET==='final',STAGE_C=process.env.HISTORY40_D4C3A_SET==='c'||FINAL;
+const GROUP=process.env.HISTORY40_D4C3A_GROUP??'tuning';if(!['tuning','acceptance'].includes(GROUP)||(!FINAL&&GROUP!=='tuning'))throw Error('unknown seed group');
 const AB=BASE.replace('+population-','+weights-d3e-ab+population-');
-const SETTINGS=STAGE_C?['base','i2-slow','t1-x','kt','k2','c-ix','c-k','c-ik','c-all','c-all-ka0','c-all-xa0']:['base','i1','t0x-x','kt','t0x','k1','p2','i2-zero','i2-slow','t1-x','k2'],STAGE={'c-ix':'C','c-k':'C','c-ik':'C','c-all':'C','c-all-ka0':'C','c-all-xa0':'C',base:'A',i1:'A','t0x-x':'A',kt:'A',t0x:'A',k1:'A',p2:'A','i2-zero':'B','i2-slow':'B','t1-x':'B',k2:'B'};
-const policyOf=k=>k==='base'?BASE:k==='base-ab'?AB:k==='i3-ab'?AB+'+institutions-d4c3-i3':BASE+'+institutions-d4c3-'+k;
+const SETTINGS=FINAL?['base','i2-slow','c-ix','base-ab','i2-slow-ab','c-ix-ab']:STAGE_C?['base','i2-slow','t1-x','kt','k2','c-ix','c-k','c-ik','c-all','c-all-ka0','c-all-xa0']:['base','i1','t0x-x','kt','t0x','k1','p2','i2-zero','i2-slow','t1-x','k2'],STAGE={'c-ix':'C','c-k':'C','c-ik':'C','c-all':'C','c-all-ka0':'C','c-all-xa0':'C',base:'A',i1:'A','t0x-x':'A',kt:'A',t0x:'A',k1:'A',p2:'A','i2-zero':'B','i2-slow':'B','t1-x':'B',k2:'B'};
+const policyOf=k=>k==='base'?BASE:k==='base-ab'?AB:k==='i3-ab'?AB+'+institutions-d4c3-i3':k.endsWith('-ab')?AB+'+institutions-d4c3-'+k.slice(0,-3):BASE+'+institutions-d4c3-'+k;
 const [shard,shards]=(process.env.HISTORY40_D4C3A_SHARD??'0/1').split('/').map(Number),merge=Number(process.env.HISTORY40_D4C3A_MERGE??0);
-const out=STAGE_C?'artifacts/history40-d4c3c':'artifacts/history40-d4c3',sha=s=>createHash('sha256').update(s).digest('hex');
+const out=FINAL?'artifacts/history40-d4c3f-'+GROUP:STAGE_C?'artifacts/history40-d4c3c':'artifacts/history40-d4c3',sha=s=>createHash('sha256').update(s).digest('hex');
 const allocation=allocateSeeds({tuning:10,acceptance:20});
-const cases=BIOMES.flatMap(b=>allocation.biomes[b].tuning.slice(0,PER_BIOME).map((seed,rank)=>({id:`${b}-${rank+1}`,biome:b,seed})));
+const cases=BIOMES.flatMap(b=>allocation.biomes[b][GROUP].slice(0,PER_BIOME).map((seed,rank)=>({id:`${b}-${rank+1}`,biome:b,seed})));
 const KINDS=['granary','waterworks','trade_network','archive','council','care','migration','fracture'];
 const CHOICE_REASON=/選択から備蓄|共同作業の経験が次の世代|異なる記憶を残す|移住者を迎え入れた経験|遠方への往来が次世代|病人を助けた記憶/;
 const AGEING_REASON=/長年の維持と環境条件|維持する人々が減り/;
 const THRESHOLDS=[20,35,38,43,55,72];
+// the engine's recordLegacy mapping, initial values and the choices' amounts (src/story/engine.ts), copied for the recheck
+const EVENT_MAP={first_granary:'granary',first_port:'trade_network',first_archive:'archive',first_confederation:'council',first_fragment:'fracture',irrigation:'waterworks',dike:'waterworks',healing:'care',arrival:'migration',trade:'trade_network',council:'council',split:'fracture',writing:'archive',well:'waterworks',bridge_repair:'waterworks',ferry:'trade_network',midwife:'care',tax:'council'};
+const INITIAL={granary:45,waterworks:28,trade_network:30,archive:36,council:32,care:25,migration:22,fracture:32};
+const CHOICE_GAIN=[[/蓄え|共同で分かち合う/,'granary',18],[/水路|橋|堤|再建/,'waterworks',18],[/記録|正本|両方を残す/,'archive',16],[/迎え入れ|共に暮らす/,'migration',25],[/交易|遠くの村/,'trade_network',15],[/看病/,'care',15]];
+const EVENT_REASON=/この経験が後の世代へ受け継がれた。$/;
 const r3=v=>v===null||v===undefined||!Number.isFinite(v)?null:Math.round(v*1000)/1000,mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,sum=a=>a.reduce((x,y)=>x+y,0);
 const fails=[];const check=(ok,msg)=>{if(!ok)fails.push(msg);};
 const legaciesAt=(log,year)=>{const m=new Map();for(const e of log){if(e.year>year)break;if(e.action==='lost')m.delete(e.kind);else m.set(e.kind,e.strength);}return m;};
@@ -66,7 +74,7 @@ async function runOne(c,setting){
    const agreements=cap?links.filter(({from,to},j)=>cap.routes[j].agreementRecord&&!cap.routes[j].blocked&&inh[from]&&inh[to]).length:0;
    const marketRoutes=cap?links.filter(({from,to},j)=>!cap.routes[j].blocked&&intact(from,'market')&&intact(to,'market')).length:0;
    check(JSON.stringify(q.carriers)===JSON.stringify({granary:pr('granary'),council:pr('council'),archive:pr('archive'),trade_network:agreements>0||marketRoutes>0}),tag+' carriers '+y);
-   check(q.marketDistricts===[0,1,2].filter(i=>intact(i,'market')).length&&q.workshops===[0,1,2].reduce((a,i)=>a+intact(i,'workshop'),0),tag+' buildings '+y);}
+   check(q.agreements===agreements&&q.marketRoutes===marketRoutes&&q.marketDistricts===[0,1,2].filter(i=>intact(i,'market')).length&&q.workshops===[0,1,2].reduce((a,i)=>a+intact(i,'workshop'),0),tag+' buildings '+y);}
   for(const a of r.ageing){const t=age[a.kind]??={n:0,supportSum:0,lt36:0,lt55:0,ge55:0,carrierYes:0,carrierNo:0,hits:0,hitsCarrier:0,hitsNoCarrier:0,losses:0,lossNoCarrier:0,lossCarrier:0,zeroChance:0};
    const late=y>=W0;if(late){t.n++;t.supportSum+=a.support;a.support<36?t.lt36++:a.support<55?t.lt55++:t.ge55++;if(a.carrier===true)t.carrierYes++;if(a.carrier===false)t.carrierNo++;if(a.chance===0)t.zeroChance++;}
    const hit=a.draw<a.chance,e=(logByYear.get(y)??[]).filter(e=>e.kind===a.kind&&AGEING_REASON.test(e.reason));
@@ -141,13 +149,20 @@ async function runOne(c,setting){
     t.years++;t.sum+=v;t.b[v<30?0:v<60?1:v<90?2:3]++;if(v>=90){t.ge90++;t.run++;}else if(t.run){t.runs90.push(t.run);t.run=0;}}}
   for(const t of Object.values(strength)){if(t.run)t.runs90.push(t.run);t.longest90=Math.max(0,...t.runs90);t.mean=t.years?r3(t.sum/t.years):null;delete t.runs90;delete t.run;delete t.sum;}}
  // ---- choices: the action taken against the autonomous weights; the tendency of the chosen action ----
- const chosen={n:0,argmax:0,byTendency:{},weightChosen:[]};
+ const chosen={n:0,argmax:0,byTendency:{},weightChosen:[],tiltedN:0,argmaxTilted:0,expectedArgmaxTilted:0,expectedChosen:0};
+ const choiceByYear=new Map(choicesR.map(c=>[c.year,c]));
  for(const d of s.decisions.filter(d=>d.templateId&&d.year>=W0)){const e=DECISION_CATALOG.find(x=>x.templateId===d.templateId);if(!e)continue;
   const at=new Map();for(const x of log){if(x.year>d.year)break;if(x.year===d.year&&CHOICE_REASON.test(x.reason))continue;if(x.action==='lost')at.delete(x.kind);else at.set(x.kind,x.strength);}
   const ws=e.actionIds.map(a=>{const k=ACTION_TENDENCY[a];return 1+2*Math.min(100,k?(at.get(k)??0):0)/100;}),i=e.actionIds.indexOf(d.actionId);if(i<0)continue;
-  chosen.n++;if(ws[i]>=Math.max(...ws)-1e-9&&Math.max(...ws)>Math.min(...ws)+1e-9)chosen.argmax++;chosen.weightChosen.push(ws[i]/(ws.reduce((a,b)=>a+b,0)/ws.length));
-  const tk=ACTION_TENDENCY[d.actionId]??'none';chosen.byTendency[tk]=(chosen.byTendency[tk]??0)+1;}
- chosen.weightChosen=r3(mean(chosen.weightChosen));
+  // with A + B: the autonomous weights rebuilt from the log are the receipt's own base weights; the draw used the
+  // receipt's weights (base × the experience factors), so the expected probabilities are taken from those
+  const cr=choiceByYear.get(d.year);if(cr)check(cr.templateId===d.templateId&&cr.base.every((b,j)=>Math.abs(b-ws[j])<1e-9),tag+' choice base '+d.year);
+  const wf=cr?cr.weights:ws,mx=Math.max(...ws),tiltedC=mx>Math.min(...ws)+1e-9,isMax=ws[i]>=mx-1e-9,tot=wf.reduce((a,b)=>a+b,0);
+  chosen.n++;if(isMax&&tiltedC)chosen.argmax++;chosen.weightChosen.push(ws[i]/(ws.reduce((a,b)=>a+b,0)/ws.length));chosen.expectedChosen+=wf[i]/tot;
+  if(tiltedC){chosen.tiltedN++;if(isMax)chosen.argmaxTilted++;chosen.expectedArgmaxTilted+=wf.filter((w,j)=>ws[j]>=mx-1e-9).reduce((a,b)=>a+b,0)/tot;}
+  // not mapped to an institution (ACTION_TENDENCY has no entry): not the same as doing nothing
+  const tk=ACTION_TENDENCY[d.actionId]??'unmapped';chosen.byTendency[tk]=(chosen.byTendency[tk]??0)+1;}
+ chosen.weightChosen=r3(mean(chosen.weightChosen));chosen.expectedArgmaxTilted=r3(chosen.expectedArgmaxTilted);chosen.expectedChosen=r3(chosen.expectedChosen);
  // ---- experience weights (A + B runs only): the voids that actually happened, by candidate ----
  const voids={draw:{},choice:{},drawApplied:0,choiceApplied:0};
  for(const d of draws){if(d.year<W0||!d.weights)continue;for(const x of d.weights){if(x.status==='legacy-void')voids.draw[x.kind]=(voids.draw[x.kind]??0)+1;if(x.status==='applied')voids.drawApplied++;}}
@@ -163,7 +178,47 @@ async function runOne(c,setting){
  for(const r of years){if(r.year<W0||!r.society)continue;const m=metricsAt(s.observation,r.year-1);
   r.society.strain.forEach((v,i)=>{if(!inhabitedAt(r.year-1,i))return;strain.districtYears++;if(v>0){strain.strained++;if(m&&m[1]>=68)strain.strainedHighCohesion++;}if(v>=8)strain.strained8++;if(r.society.recovery[i]>0)strain.recovering++;
    const cap=caps.get(r.year-1);if(cap&&m&&cap.economy.districts[i].coverage<.85&&m[1]<52)strain.approxPoorLow++;});}
+
+ // ---- final (§13): strengthening asked, applied and stopped by the cap (events and choices), from the log in order ----
+ // An event's strengthening runs after the year's ageing and before the year's choice; the engine skips it at ≥ 90 and
+ // logs nothing, so those are recomputed here (recordLegacy: + min(9, 100 − s) on an existing one, the initial value else).
+ const gainsF={};const GF=k=>gainsF[k]??={eventN:0,eventBlocked:0,eventAsked:0,eventApplied:0,choiceN:0,choiceAsked:0,choiceApplied:0,choiceCapped:0,choiceMislabel:0};
+ {const cur=new Map(),selByYear=new Map();for(const d of draws)if(d.selected)selByYear.set(d.year,d.selected);
+  for(let y=1;y<=HORIZON;y++){const es=logByYear.get(y)??[];let i=0;
+   while(i<es.length&&AGEING_REASON.test(es[i].reason)){const e=es[i++];if(e.action==='lost')cur.delete(e.kind);else cur.set(e.kind,e.strength);}
+   const k=EVENT_MAP[selByYear.get(y)];
+   if(k){const before=cur.get(k)??0,late=y>=W0,g=GF(k);
+    if(before>=90){check(!es.slice(i).some(e=>e.kind===k&&EVENT_REASON.test(e.reason)),tag+' event blocked '+y);if(late){g.eventN++;g.eventBlocked++;g.eventAsked+=9;}}
+    else{const e=es[i++],want=before?before+Math.min(9,100-before):INITIAL[k];check(!!e&&e.kind===k&&EVENT_REASON.test(e.reason)&&e.strength===want,tag+' event gain '+y);
+     if(e)cur.set(e.kind,e.strength);if(late){g.eventN++;g.eventAsked+=before?9:INITIAL[k];g.eventApplied+=want-before;}}}
+   const dec=s.decisions.find(d=>d.year===y);
+   for(;i<es.length;i++){const e=es[i];check(CHOICE_REASON.test(e.reason)&&!!dec,tag+' log entry kind '+y);const before=cur.get(e.kind)??0,asked=CHOICE_GAIN.find(([re,kk])=>kk===e.kind&&re.test(dec?.label??''))?.[2];
+    check(asked!==undefined&&e.strength===Math.min(100,before+asked),tag+' choice gain '+y);
+    if(y>=W0&&asked!==undefined){const g=GF(e.kind);g.choiceN++;g.choiceAsked+=asked;g.choiceApplied+=e.strength-before;if(before+asked>100)g.choiceCapped++;if(e.action==='weakened'&&e.strength===before)g.choiceMislabel++;}
+    if(e.action==='lost')cur.delete(e.kind);else cur.set(e.kind,e.strength);}}}
+ // ---- final: the trade network's carriers by kind (an agreement, a market route, both, none), from the year's inputs ----
+ const tradeCarrier={existing:{agreementOnly:0,marketOnly:0,both:0,none:0},all:{agreementOnly:0,marketOnly:0,both:0,none:0}};
+ for(const r of years){if(r.year<W0||!r.institutionInputs)continue;const q=r.institutionInputs,c=q.agreements>0&&q.marketRoutes>0?'both':q.agreements>0?'agreementOnly':q.marketRoutes>0?'marketOnly':'none';
+  tradeCarrier.all[c]++;if(r.ageing?.some(a=>a.kind==='trade_network'))tradeCarrier.existing[c]++;}
+ // ---- final: exchange against the regional state of the same year (Pearson, by world) ----
+ const inputsAt=new Map();for(const r of years)if(r.institutionInputs)inputsAt.set(r.year-1,r.institutionInputs);
+ const xs={exchange:[],short:[],traded:[],markets:[],agreements:[]};
+ for(const [y,v] of exSeries){if(y<W0)continue;const cap=caps.get(y),q=inputsAt.get(y);if(!cap||!q)continue;let dY2=0,sh=0;cap.economy.districts.forEach((d,i)=>{if(!inhabitedAt(y,i))return;dY2++;if(d.coverage<1)sh++;});
+  xs.exchange.push(v);xs.short.push(dY2?sh/dY2:0);xs.traded.push(sum(cap.traded));xs.markets.push(q.marketDistricts);xs.agreements.push(q.agreements);}
+ const corr=(a,b)=>{const ma=mean(a),mb=mean(b);let sab=0,saa=0,sbb=0;for(let i=0;i<a.length;i++){sab+=(a[i]-ma)*(b[i]-mb);saa+=(a[i]-ma)**2;sbb+=(b[i]-mb)**2;}return saa&&sbb?r3(sab/Math.sqrt(saa*sbb)):null;};
+ const exchangeCorr={short:corr(xs.exchange,xs.short),traded:corr(xs.exchange,xs.traded),markets:corr(xs.exchange,xs.markets),agreements:corr(xs.exchange,xs.agreements)};
+ // ---- final: the experience weights on the drawn candidates: selected with and without the weights, by status ----
+ const weighted={};for(const d of draws){if(d.year<W0||!d.weights||!d.drawn)continue;for(const x of d.weights){const w=weighted[x.status+':'+x.kind]??={n:0,selected:0,selectedWithout:0,shareWith:0,shareWithout:0};
+  w.n++;if(d.selected===x.kind)w.selected++;if(d.selectedWithout===x.kind)w.selectedWithout++;w.shareWith+=x.shareWith;w.shareWithout+=x.shareWithout;}}
+ for(const w of Object.values(weighted)){w.shareWith=r3(w.shareWith);w.shareWithout=r3(w.shareWithout);}
+ const choiceWeighted={n:0,changed:0,byStatus:{}};for(const c of choicesR){if(c.year<W0)continue;choiceWeighted.n++;if(c.indexWithout!==c.autonomousIndex)choiceWeighted.changed++;
+  for(const x of c.report??[]){const k=x.status+':'+x.kind;choiceWeighted.byStatus[k]=(choiceWeighted.byStatus[k]??0)+1;}}
+ // ---- final: the districts' strain against its approximation, district by district and year by year ----
+ let strainMismatch=0,strainCompared=0;
+ for(const r of years){if(r.year<W0||!r.society)continue;const m=metricsAt(s.observation,r.year-1),cap=caps.get(r.year-1);if(!m||!cap)continue;
+  r.society.strain.forEach((v,i)=>{if(!inhabitedAt(r.year-1,i))return;strainCompared++;if((v>0)!==(cap.economy.districts[i].coverage<.85&&m[1]<52))strainMismatch++;});}
  return {row:{id:c.id,biome:c.biome,seed:c.seed,setting,ms:Math.round(ms),
+  gainsF,tradeCarrier,exchangeCorr,weighted,choiceWeighted,strainCheck:{compared:strainCompared,mismatch:strainMismatch},
   strength,chosen,voids,housing,scaleMean:r3(mean(scale)),episodes,splits,strain,
   levels:Object.fromEntries(Object.entries(lev).map(([k,a])=>[k,r3(mean(a))])),
   supports:Object.fromEntries(Object.entries(sup).map(([k,a])=>[k,r3(mean(a))])),knowledgeParts:Object.fromEntries(Object.entries(parts).map(([k,a])=>[k,r3(mean(a))])),
@@ -175,7 +230,7 @@ async function runOne(c,setting){
   choices:{n:tilt.length,tiltMean:r3(mean(tilt)),tiltedShare:r3(tilt.filter(x=>x>1.0001).length/Math.max(1,tilt.length))},
   voidExposure:{waterworksYears:voidA,granaryYears:voidB},
   checks:{drawsTotal,drawsExpected,carrierChecked,lives:lives.length}},
-  sig,state:s,arch:w.architecture};
+  sig,state:s,arch:w.architecture,receiptHash:sha(JSON.stringify([draws,choicesR],(k,v)=>k==='ms'||k==='weightMs'?undefined:v))};
 }
 
 // the first year where a setting's year differs from the base's, and what differs first in that year
@@ -190,6 +245,19 @@ function divergence(base,other){
 
 async function world(c){
  const rows=[];let baseSig=null,baseState=null,baseArch=null;
+ if(FINAL){// divergence against base (without A + B) or base A + B; I3's identity on C-Ix (acceptance group)
+  const ref={},keep={};for(const setting of SETTINGS){const r=await runOne(c,setting),ab=setting.endsWith('-ab');
+   if(setting==='base'||setting==='base-ab'){ref[ab]=r.sig;r.row.divergence=null;}else r.row.divergence=divergence(ref[ab],r.sig);
+   if(setting==='c-ix'||setting==='c-ix-ab')keep[setting]=r;rows.push(r.row);}
+  if(GROUP==='acceptance')for(const [k,i3] of [['c-ix','c-ix-i3'],['c-ix-ab','c-ix-i3-ab']]){const a=keep[k],b=await runOne(c,i3);b.row.divergence=divergence(a.sig,b.sig);
+   const strip=s=>JSON.stringify({...s,history:s.history.map(({relatedIds,...h})=>/^legacy-formed-/.test(h.kind??'')?h:{...h,relatedIds})});
+   check(strip(b.state)===strip(a.state)&&JSON.stringify(b.arch)===JSON.stringify(a.arch),c.id+' '+i3+' identity');check(b.row.divergence===null,c.id+' '+i3+' draws');
+   // the experience weights: every draw and choice receipt the same (so no experience is applied twice through a link)
+   check(b.receiptHash===a.receiptHash,c.id+' '+i3+' receipts');
+   check(JSON.stringify(b.row.voids)===JSON.stringify(a.row.voids)&&JSON.stringify(b.row.chosen)===JSON.stringify(a.row.chosen)&&JSON.stringify(b.row.episodes)===JSON.stringify(a.row.episodes),c.id+' '+i3+' weights');
+   const lives=institutionLives(b.state,legacyNames);let linked=0;for(const l of lives){const f=b.state.history.find(h=>h.id===l.id);if(l.previousLossId){linked++;check(JSON.stringify(f.relatedIds)===JSON.stringify([l.previousLossId]),c.id+' '+i3+' link');}else check(f.relatedIds===undefined,c.id+' '+i3+' no link');}
+   b.row.linked=linked;rows.push(b.row);}
+  return rows;}
  for(const setting of SETTINGS){const r=await runOne(c,setting);if(setting==='base'){baseSig=r.sig;baseState=r.state;baseArch=r.arch;r.row.divergence=null;}else r.row.divergence=divergence(baseSig,r.sig);rows.push(r.row);}
  // I3 identity: the same world as the base but for the re-formation records' relatedIds (stage C: with A + B on)
  if(STAGE_C){const a=await runOne(c,'base-ab'),b=await runOne(c,'i3-ab');a.row.divergence=null;b.row.divergence=divergence(a.sig,b.sig);
@@ -209,7 +277,7 @@ async function world(c){
 // save and restore mid-way (sample: the first two worlds of the shard; I2-slow, I2-zero, T1-X, K2)
 async function saves(c){const out=[];
  const go=async(w,H)=>{while(w.terrain.review.state.year<H||w.terrain.review.state.pending){const t=w.terrain.review.state;w=t.pending?await chooseReviewWorld(w,'random'):await advanceReviewWorld(w,H-t.year,'automatic');}return w;};
- for(const k of STAGE_C?['c-all','c-ik','c-all-ka0','c-all-xa0']:['i2-slow','i2-zero','t1-x','k2'])for(const y of [1777,3333]){let w=await go(await createReviewWorld(c.seed,policyOf(k)),y);
+ for(const k of FINAL?['i2-slow','c-ix','i2-slow-ab','c-ix-ab']:STAGE_C?['c-all','c-ik','c-all-ka0','c-all-xa0']:['i2-slow','i2-zero','t1-x','k2'])for(const y of [1777,3333]){let w=await go(await createReviewWorld(c.seed,policyOf(k)),y);
   const back=await restoreReviewSave(JSON.parse(JSON.stringify(await prepareReviewSave(w))));
   const a=await go(back,y+300),b=await go(w,y+300);const same=JSON.stringify(a.terrain.review.state)===JSON.stringify(b.terrain.review.state);check(same,c.id+' save '+k+' '+y);out.push({setting:k,year:y,same});}
  return out;}
@@ -225,7 +293,7 @@ else{const mine=cases.filter((c,i)=>i%shards===shard);
 const D=(rs,f)=>distribution(rs.map(f).filter(v=>v!==null&&v!==undefined&&Number.isFinite(v)));
 const summary={horizon:HORIZON,from:W0,worlds:new Set(rows.map(r=>r.id)).size,fails:failsAll.length,failSamples:failsAll.slice(0,20),saves:{n:saveRows.length,same:saveRows.filter(x=>x.same).length},
  i3:{worlds:rows.filter(r=>r.setting==='i3').length,linked:sum(rows.filter(r=>r.setting==='i3').map(r=>r.linked)),lives:sum(rows.filter(r=>r.setting==='i3').map(r=>r.lives))},settings:{}};
-for(const k of [...SETTINGS,...(STAGE_C?['base-ab','i3-ab']:[])]){const rs=rows.filter(r=>r.setting===k);if(!rs.length)continue;
+for(const k of [...SETTINGS,...(FINAL?['c-ix-i3','c-ix-i3-ab']:STAGE_C?['base-ab','i3-ab']:[])]){const rs=rows.filter(r=>r.setting===k);if(!rs.length)continue;
  const inst=Object.fromEntries(KINDS.map(kind=>{const ls=rs.flatMap(r=>r.lives.filter(l=>l.kind===kind)),closed=ls.filter(l=>l.to!==null),A=rs.map(r=>r.age[kind]).filter(Boolean),S=f=>sum(A.map(a=>a[f]));
   const gsum=(q,key)=>sum(rs.map(r=>r.gains[kind]?.[q]?.[key]??0));
   return [kind,{lives:ls.length,closed:closed.length,censored:ls.length-closed.length,lifespanClosed:distribution(closed.map(l=>l.to-Math.max(l.from,0))),reformGap:distribution(ls.filter(l=>l.gap!==null).map(l=>l.gap)),
@@ -266,6 +334,14 @@ for(const k of [...SETTINGS,...(STAGE_C?['base-ab','i3-ab']:[])]){const rs=rows.
    housing:Object.fromEntries([...new Set(rs.flatMap(r=>Object.keys(r.housing)))].map(q=>[q,D(rs,r=>r.housing[q]??0).median])),scaleMean:D(rs,r=>r.scaleMean),
    episodes:Object.fromEntries([...new Set(rs.flatMap(r=>Object.keys(r.episodes)))].sort().map(q=>[q,sum(rs.map(r=>r.episodes[q]??0))])),
    splits:Object.fromEntries(Object.keys(rs[0].splits).map(q=>[q,sum(rs.map(r=>r.splits[q]))])),
+   ...(rs[0].gainsF?{gainsF:Object.fromEntries([...new Set(rs.flatMap(r=>Object.keys(r.gainsF)))].map(q=>[q,Object.fromEntries(Object.keys(rs.find(r=>r.gainsF[q]).gainsF[q]).map(f=>[f,sum(rs.map(r=>r.gainsF[q]?.[f]??0))]))])),
+    tradeCarrier:Object.fromEntries(['existing','all'].map(w=>[w,Object.fromEntries(['agreementOnly','marketOnly','both','none'].map(c=>[c,sum(rs.map(r=>r.tradeCarrier[w][c]))]))])),
+    exchangeCorr:Object.fromEntries(Object.keys(rs[0].exchangeCorr).map(q=>[q,D(rs,r=>r.exchangeCorr[q])])),
+    weighted:Object.fromEntries([...new Set(rs.flatMap(r=>Object.keys(r.weighted)))].sort().map(q=>[q,Object.fromEntries(['n','selected','selectedWithout','shareWith','shareWithout'].map(f=>[f,r3(sum(rs.map(r=>r.weighted[q]?.[f]??0)))]))])),
+    choiceWeighted:{n:sum(rs.map(r=>r.choiceWeighted.n)),changed:sum(rs.map(r=>r.choiceWeighted.changed)),byStatus:Object.fromEntries([...new Set(rs.flatMap(r=>Object.keys(r.choiceWeighted.byStatus)))].sort().map(q=>[q,sum(rs.map(r=>r.choiceWeighted.byStatus[q]??0))]))},
+    strainCheck:{compared:sum(rs.map(r=>r.strainCheck.compared)),mismatch:sum(rs.map(r=>r.strainCheck.mismatch))},
+    chosenTilted:{n:sum(rs.map(r=>r.chosen.tiltedN)),argmax:sum(rs.map(r=>r.chosen.argmaxTilted)),expectedArgmax:r3(sum(rs.map(r=>r.chosen.expectedArgmaxTilted))),expectedChosenAll:r3(sum(rs.map(r=>r.chosen.expectedChosen)))},
+    linked:rs[0].linked!==undefined?sum(rs.map(r=>r.linked)):undefined}:{}),
    strain:{strainedShare:D(rs,r=>r.strain.strained/Math.max(1,r.strain.districtYears)),strained8:sum(rs.map(r=>r.strain.strained8)),recoveringShare:D(rs,r=>r.strain.recovering/Math.max(1,r.strain.districtYears)),
     strainedHighCohesion:sum(rs.map(r=>r.strain.strainedHighCohesion)),strained:sum(rs.map(r=>r.strain.strained)),approxPoorLow:sum(rs.map(r=>r.strain.approxPoorLow))}}:{})};
 }
