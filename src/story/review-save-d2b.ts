@@ -30,6 +30,7 @@ import {climateDeviation} from './climate-deviation-s2-review.js';
 import {HARDSHIP_SETTINGS_D4C1,type HardshipSettingName} from './hardship-d4c1-review.js';
 import {RECOVERY_SETTINGS_D4C2,checkGrowthSettingD4c2,type RecoverySettingName} from './recovery-d4c2-review.js';
 import {INSTITUTION_SETTINGS_D4C3,type InstitutionSettingName} from './institutions-d4c3-review.js';
+import {MEMORY_SETTINGS_D4C4} from './memory-d4c4-review.js';
 
 export const REVIEW_SAVE_FORMAT='namonaki-review-save' as const;
 export const REVIEW_POLICIES=['hardship-linked','hardship-linked+decisions-d2b','hardship-linked+decisions-d2b+episodes-food-d3a','hardship-linked+decisions-d2b+episodes-trade-d3b','hardship-linked+decisions-d2b+episodes-recovery-d3c','hardship-linked+decisions-d2b+episodes-society-d3d','hardship-linked+decisions-d2b+episodes-all-d3e','hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-a','hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-b','hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-ab',
@@ -53,7 +54,10 @@ export const REVIEW_POLICIES=['hardship-linked','hardship-linked+decisions-d2b',
  // D4c-3 stage C review: I3's identity with the D3e experience weights A + B on
  'hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-ab+population-d4b-p134-L1-up-C2+recovery-d4c2-rp-s1-hl1+institutions-d4c3-i3',
  // D4c-3 final verification (§13): I2-slow, C-Ix and C-Ix + I3 with A + B on
- ...(['i2-slow','c-ix','c-ix-i3'] as const).map(k=>`hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-ab+population-d4b-p134-L1-up-C2+recovery-d4c2-rp-s1-hl1+institutions-d4c3-${k}` as const)] as const;
+ ...(['i2-slow','c-ix','c-ix-i3'] as const).map(k=>`hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-ab+population-d4b-p134-L1-up-C2+recovery-d4c2-rp-s1-hl1+institutions-d4c3-${k}` as const),
+ // Issue #40 D4c-4 (§12): R0 on the base (+ I3), I2-slow and C-Ix + I3, each with and without A + B
+ ...(['i3','i2-slow','c-ix-i3'] as const).flatMap(k=>[`hardship-linked+decisions-d2b+episodes-all-d3e+population-d4b-p134-L1-up-C2+recovery-d4c2-rp-s1-hl1+institutions-d4c3-${k}+memory-d4c4-r0` as const,
+  `hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-ab+population-d4b-p134-L1-up-C2+recovery-d4c2-rp-s1-hl1+institutions-d4c3-${k}+memory-d4c4-r0` as const])] as const;
 export type ReviewPolicyName=typeof REVIEW_POLICIES[number];
 export type ReviewOperation=readonly ['advance',number,'stop'|'automatic']|readonly ['choose',number|'random'];
 export interface ReviewSave {
@@ -70,14 +74,19 @@ const WEIGHTS:Partial<Record<ReviewPolicyName,{weights?:typeof EXPERIENCE_WEIGHT
 };
 const INDICATORS_PREFIX='hardship-linked+decisions-d2b+episodes-all-d3e+indicators-d4a-',POPULATION_PREFIX='hardship-linked+decisions-d2b+episodes-all-d3e+population-d4b-';
 const AB_POPULATION_PREFIX='hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-ab+population-d4b-';
+const MEMORY_SUFFIX='+memory-d4c4-r0';
+// D4c-4: R0 is the last part of a policy name; the rest names the setting it is on
 const policyOf=(name:ReviewPolicyName,observeDraw?:(r:EventDrawReceipt)=>void,observeChoice?:(r:ChoiceDrawReceipt)=>void,observeIndicators?:(r:IndicatorReceipt)=>void):EventPolicyInternal=>
+ name.endsWith(MEMORY_SUFFIX)?policyOfSetting(name.slice(0,-MEMORY_SUFFIX.length) as ReviewPolicyName,{memory:MEMORY_SETTINGS_D4C4.r0},observeDraw,observeChoice,observeIndicators):
+ policyOfSetting(name,{},observeDraw,observeChoice,observeIndicators);
+const policyOfSetting=(name:ReviewPolicyName,extra:{readonly memory?:typeof MEMORY_SETTINGS_D4C4.r0},observeDraw?:(r:EventDrawReceipt)=>void,observeChoice?:(r:ChoiceDrawReceipt)=>void,observeIndicators?:(r:IndicatorReceipt)=>void):EventPolicyInternal=>
  name.startsWith(AB_POPULATION_PREFIX)?((p,r,n)=>createEventPolicyD2a('hardship-linked',{...(observeDraw?{observeDraw}:{}),decisions:true,episodes:EPISODE_ALL_D3E,
   weights:EXPERIENCE_WEIGHTS_POLICY_D3E_A,choiceWeights:EXPERIENCE_WEIGHTS_POLICY_D3E_B,...(observeChoice?{observeChoice}:{}),
-  indicators:INDICATOR_SETTINGS_D4A[p.indicators],population:p,...(p.climate?.startsWith('s2')?{climateDeviation}:{}),...(observeIndicators?{observeIndicators}:{}),...(r?{recovery:r}:{}),...(n?{institutions:n}:{})}))(...((whole=>{const [rest,nn]=whole.split('+institutions-d4c3-'),[pn,rn]=rest!.split('+recovery-d4c2-');
+  indicators:INDICATOR_SETTINGS_D4A[p.indicators],population:p,...(p.climate?.startsWith('s2')?{climateDeviation}:{}),...(observeIndicators?{observeIndicators}:{}),...(r?{recovery:r}:{}),...(n?{institutions:n}:{}),...extra}))(...((whole=>{const [rest,nn]=whole.split('+institutions-d4c3-'),[pn,rn]=rest!.split('+recovery-d4c2-');
   return [POPULATION_SETTINGS_D4B[pn as PopulationSettingName]??fail('unknown population setting'),rn===undefined?undefined:RECOVERY_SETTINGS_D4C2[rn as RecoverySettingName]??fail('unknown recovery setting'),
    nn===undefined?undefined:INSTITUTION_SETTINGS_D4C3[nn as InstitutionSettingName]??fail('unknown institution setting')] as const;})(name.slice(AB_POPULATION_PREFIX.length)))):
  name.startsWith(POPULATION_PREFIX)?(([p,h,r,n])=>createEventPolicyD2a('hardship-linked',{...(observeDraw?{observeDraw}:{}),decisions:true,episodes:EPISODE_ALL_D3E,
-  ...(h?{hardship:h}:{}),...(r?{recovery:r}:{}),...(n?{institutions:n}:{}),indicators:INDICATOR_SETTINGS_D4A[p.indicators],population:p,...(p.climate?.startsWith('s2')?{climateDeviation}:{}),...(observeIndicators?{observeIndicators}:{})}))((whole=>{const [rest,nn]=whole.split('+institutions-d4c3-'),[head,rn]=rest!.split('+recovery-d4c2-'),[pn,hn]=head!.split('+hardship-d4c1-');
+  ...(h?{hardship:h}:{}),...(r?{recovery:r}:{}),...(n?{institutions:n}:{}),...extra,indicators:INDICATOR_SETTINGS_D4A[p.indicators],population:p,...(p.climate?.startsWith('s2')?{climateDeviation}:{}),...(observeIndicators?{observeIndicators}:{})}))((whole=>{const [rest,nn]=whole.split('+institutions-d4c3-'),[head,rn]=rest!.split('+recovery-d4c2-'),[pn,hn]=head!.split('+hardship-d4c1-');
   return [POPULATION_SETTINGS_D4B[pn as PopulationSettingName]??fail('unknown population setting'),hn===undefined?undefined:HARDSHIP_SETTINGS_D4C1[hn as HardshipSettingName]??fail('unknown hardship setting'),
    rn===undefined?undefined:RECOVERY_SETTINGS_D4C2[rn as RecoverySettingName]??fail('unknown recovery setting'),
    nn===undefined?undefined:INSTITUTION_SETTINGS_D4C3[nn as InstitutionSettingName]??fail('unknown institution setting')] as const;})(name.slice(POPULATION_PREFIX.length))):

@@ -331,9 +331,12 @@ export {descriptions as legacyNames};
 export function legacyStrength(s:CivilizationState,k:LegacyKind):number{return ensureMemory(s).legacies[k]?.strength??0;}
 // Issue #40 D4c-3 (review-only I3): set for the year's step or the choice by the review policy; production leaves it off
 let linkReformation=false;
-function remember(s:CivilizationState,k:LegacyKind,delta:number,reason:string){
+// Issue #40 D4c-4 (review-only R0): `keepUnchanged` leaves the memory as it was when an existing institution's strength
+// does not change (a choice's growth at 100): no log entry, no new lastChanged. Production never passes it.
+function remember(s:CivilizationState,k:LegacyKind,delta:number,reason:string,keepUnchanged=false){
  const m=ensureMemory(s),before=m.legacies[k];const next=clamp((before?.strength??0)+delta,0,100);
  if(!before&&next===0)return;
+ if(keepUnchanged&&before&&next===before.strength)return;
  const action:MemoryLog['action']=!before?'formed':next===0?'lost':next>before.strength?'strengthened':'weakened';
  if(next===0)delete m.legacies[k];else m.legacies[k]={kind:k,established:before?.established??s.year,strength:next,lastChanged:s.year,origin:before?.origin??reason};
  m.log.push({year:s.year,kind:k,action,reason,strength:next,established:before?.established??s.year});
@@ -469,13 +472,13 @@ export function choose(s:CivilizationState,index:number,source:'manual'|'auto'='
   s.decisions.push({year:s.year,label:option.label,templateId:review.templateId,actionId:review.actionIds[index]!,chooser:source==='auto'?'people':'observer'});
   entry(s,'選択',option.label,option.consequence,[source==='auto'?'人々の判断に委ねられた選択':'観察者が選んだ一度きりの分岐'],true,review.sources.length?[...review.sources]:undefined);
  }else{s.decisions.push({year:s.year,label:option.label});entry(s,'選択',option.label,option.consequence,[source==='auto'?'偶然に委ねられた選択':'観察者が選んだ一度きりの分岐'],true);}
- const label=option.label;linkReformation=land?.eventPolicyInternal?.institutions?.links==='i3';
- if(/蓄え|共同で分かち合う/.test(label))remember(s,'granary',18,`世界暦${s.year}年の選択から備蓄を共有する習慣が深まった。`);
- if(/水路|橋|堤|再建/.test(label))remember(s,'waterworks',18,'共同作業の経験が次の世代へ伝わった。');
- if(/記録|正本|両方を残す/.test(label))remember(s,'archive',16,'異なる記憶を残すという判断が伝承された。');
- if(/迎え入れ|共に暮らす/.test(label))remember(s,'migration',25,'移住者を迎え入れた経験が地域の習慣になった。');
- if(/交易|遠くの村/.test(label))remember(s,'trade_network',15,'遠方への往来が次世代まで続いた。');
- if(/看病/.test(label))remember(s,'care',15,'病人を助けた記憶が残った。');linkReformation=false;s.pending=null;finishYear(s,land);return s;}
+ const label=option.label;linkReformation=land?.eventPolicyInternal?.institutions?.links==='i3';const keep=land?.eventPolicyInternal?.memory?.unchanged==='skip';
+ if(/蓄え|共同で分かち合う/.test(label))remember(s,'granary',18,`世界暦${s.year}年の選択から備蓄を共有する習慣が深まった。`,keep);
+ if(/水路|橋|堤|再建/.test(label))remember(s,'waterworks',18,'共同作業の経験が次の世代へ伝わった。',keep);
+ if(/記録|正本|両方を残す/.test(label))remember(s,'archive',16,'異なる記憶を残すという判断が伝承された。',keep);
+ if(/迎え入れ|共に暮らす/.test(label))remember(s,'migration',25,'移住者を迎え入れた経験が地域の習慣になった。',keep);
+ if(/交易|遠くの村/.test(label))remember(s,'trade_network',15,'遠方への往来が次世代まで続いた。',keep);
+ if(/看病/.test(label))remember(s,'care',15,'病人を助けた記憶が残った。',keep);linkReformation=false;s.pending=null;finishYear(s,land);return s;}
 export function step(s:CivilizationState,land?:ReviewLandProgression){migrateCivilization(s);indicatorTap=undefined;if(s.pending)return s;const rng=new SeededRng(s.rngState);s.year++;
  const policy=land?.eventPolicyInternal;if(policy!==undefined)checkEventPolicyInternal(policy);
  // Issue #40 D4a: the review-only support, read from the state confirmed at the end of the previous year (nothing of this
