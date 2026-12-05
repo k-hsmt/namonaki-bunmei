@@ -18,7 +18,7 @@ const observed=async(policy,H,seed=5)=>{const receipts=[],caps=new Map();const w
 const legaciesAt=(log,year)=>{const m=new Map();for(const e of log.filter(e=>e.year<=year)){if(e.action==='lost')m.delete(e.kind);else m.set(e.kind,e.strength);}return m;};
 
 test('the settings, the policies and the trial values', () => {
- assert.deepEqual(Object.keys(INSTITUTION_SETTINGS_D4C3),['i1','t0x-x','kt','t0x','k1','p2','i2-zero','i2-slow','t1-x','k2','i3','c-ix','c-k','c-ik','c-all','c-all-ka0','c-all-xa0','c-ix-i3','ctl-granary','ctl-council','ctl-archive','ctl-trade']);
+ assert.deepEqual(Object.keys(INSTITUTION_SETTINGS_D4C3),['i1','t0x-x','kt','t0x','k1','p2','i2-zero','i2-slow','t1-x','k2','i3','c-ix','c-k','c-ik','c-all','c-all-ka0','c-all-xa0','c-ix-i3','i2-slow-i3','ctl-granary','ctl-council','ctl-archive','ctl-trade']);
  for(const k of Object.keys(INSTITUTION_SETTINGS_D4C3))assert.ok(REVIEW_POLICIES.includes(P+k));
  assert.deepEqual(INSTITUTION_SETTINGS_D4C3['i2-slow'],{id:'i2-slow',decay:'i2-slow',exchange:'x0',knowledgeTrade:true,knowledgeBase:'c40',knowledgeYield:false,links:'l0',archiveTerm:true,tradeNetworkTerm:true});
  // stage C: each combination is exactly its parts; Ka0 / Xa0 differ from C-all in one field only
@@ -30,7 +30,7 @@ test('the settings, the policies and the trial values', () => {
  for(const k of ['granary','council','archive'])assert.deepEqual(diff(S['ctl-'+k],S['i2-slow']),['control']);
  assert.ok(REVIEW_POLICIES.includes(BASE.replace('+population-','+weights-d3e-ab+population-')+'+institutions-d4c3-i3'));
  for(const k of ['i2-slow','c-ix','c-ix-i3'])assert.ok(REVIEW_POLICIES.includes(BASE.replace('+population-','+weights-d3e-ab+population-')+'+institutions-d4c3-'+k));
- assert.deepEqual(diff(S['c-ix-i3'],S['c-ix']),['links']);
+ assert.deepEqual(diff(S['c-ix-i3'],S['c-ix']),['links']);assert.deepEqual(diff(S['i2-slow-i3'],S['i2-slow']),['links']);assert.equal(S['i2-slow-i3'].links,'i3');
  assert.deepEqual([DECAY.slow,DECAY.none,DECAY.noneLoss],[.0144,.224,2]);
  // the rate without a carrier is production's rate below 36
  assert.ok(Math.abs(DECAY.none-(.08+1.6*.09))<1e-15);

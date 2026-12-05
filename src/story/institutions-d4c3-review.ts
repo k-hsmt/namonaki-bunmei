@@ -80,6 +80,8 @@ export const INSTITUTION_SETTINGS_D4C3=Object.freeze({
  'c-all-xa0':S('c-all-xa0',{...SLOW,...X1,...KTK2,tradeNetworkTerm:false}),
  // final verification (§13): I3 on C-Ix, for its identity on the other seed group
  'c-ix-i3':S('c-ix-i3',{...SLOW,...X1,links:'i3'}),
+ // D4c-4 final review (Q2): I2-slow with I3, for D4c-5 (the existing i2-slow keeps its meaning)
+ 'i2-slow-i3':S('i2-slow-i3',{...SLOW,links:'i3'}),
  // controlled cases (stage C review: the path of one institution from its carrier's loss; never counted with natural runs)
  'ctl-granary':S('ctl-granary',{...SLOW,control:CTL('granary')}),
  'ctl-council':S('ctl-council',{...SLOW,control:CTL('council')}),
