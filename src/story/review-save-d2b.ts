@@ -57,7 +57,11 @@ export const REVIEW_POLICIES=['hardship-linked','hardship-linked+decisions-d2b',
  ...(['i2-slow','c-ix','c-ix-i3'] as const).map(k=>`hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-ab+population-d4b-p134-L1-up-C2+recovery-d4c2-rp-s1-hl1+institutions-d4c3-${k}` as const),
  // Issue #40 D4c-4 (§12): R0 on the base (+ I3), I2-slow and C-Ix + I3, each with and without A + B
  ...(['i3','i2-slow','c-ix-i3'] as const).flatMap(k=>[`hardship-linked+decisions-d2b+episodes-all-d3e+population-d4b-p134-L1-up-C2+recovery-d4c2-rp-s1-hl1+institutions-d4c3-${k}+memory-d4c4-r0` as const,
-  `hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-ab+population-d4b-p134-L1-up-C2+recovery-d4c2-rp-s1-hl1+institutions-d4c3-${k}+memory-d4c4-r0` as const])] as const;
+  `hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-ab+population-d4b-p134-L1-up-C2+recovery-d4c2-rp-s1-hl1+institutions-d4c3-${k}+memory-d4c4-r0` as const]),
+ // Issue #40 D4c-5 stage 0: I2-slow + I3, and the base without HL1 (each without and with A + B); stage 1: the base with A alone
+ ...(['','+weights-d3e-ab'] as const).flatMap(w=>[`hardship-linked+decisions-d2b+episodes-all-d3e${w}+population-d4b-p134-L1-up-C2+recovery-d4c2-rp-s1-hl1+institutions-d4c3-i2-slow-i3+memory-d4c4-r0` as const,
+  `hardship-linked+decisions-d2b+episodes-all-d3e${w}+population-d4b-p134-L1-up-C2+recovery-d4c2-rp-s1+institutions-d4c3-i3+memory-d4c4-r0` as const]),
+ 'hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-a+population-d4b-p134-L1-up-C2+recovery-d4c2-rp-s1-hl1+institutions-d4c3-i3+memory-d4c4-r0'] as const;
 export type ReviewPolicyName=typeof REVIEW_POLICIES[number];
 export type ReviewOperation=readonly ['advance',number,'stop'|'automatic']|readonly ['choose',number|'random'];
 export interface ReviewSave {
@@ -72,29 +76,42 @@ const WEIGHTS:Partial<Record<ReviewPolicyName,{weights?:typeof EXPERIENCE_WEIGHT
  'hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-b':{choiceWeights:EXPERIENCE_WEIGHTS_POLICY_D3E_B},
  'hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-ab':{weights:EXPERIENCE_WEIGHTS_POLICY_D3E_A,choiceWeights:EXPERIENCE_WEIGHTS_POLICY_D3E_B},
 };
-const INDICATORS_PREFIX='hardship-linked+decisions-d2b+episodes-all-d3e+indicators-d4a-',POPULATION_PREFIX='hardship-linked+decisions-d2b+episodes-all-d3e+population-d4b-';
-const AB_POPULATION_PREFIX='hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-ab+population-d4b-';
-const MEMORY_SUFFIX='+memory-d4c4-r0';
-// D4c-4: R0 is the last part of a policy name; the rest names the setting it is on
+const INDICATORS_PREFIX='hardship-linked+decisions-d2b+episodes-all-d3e+indicators-d4a-',POPULATION_HEAD='hardship-linked+decisions-d2b+episodes-all-d3e';
+/**
+ * Issue #40 D4c-5 (Human review Q4): a policy name with a population setting, read part by part. The grammar, each part at
+ * most once and in this order: the D3e head, [+weights-d3e-a | +weights-d3e-ab], +population-d4b-<p>,
+ * [+hardship-d4c1-<h>], [+recovery-d4c2-<r>], [+institutions-d4c3-<i>], [+memory-d4c4-r0]. An unknown part or value, a
+ * repeated part or another order does not parse (null); which names are allowed is still REVIEW_POLICIES alone, and the
+ * dependencies between the parts are checked by createEventPolicyD2a. The names made before keep their meaning and key.
+ */
+const POPULATION_GRAMMAR=/^hardship-linked\+decisions-d2b\+episodes-all-d3e(?:\+weights-d3e-(a|ab))?\+population-d4b-([^+]+)(?:\+hardship-d4c1-([^+]+))?(?:\+recovery-d4c2-([^+]+))?(?:\+institutions-d4c3-([^+]+))?(\+memory-d4c4-r0)?$/;
+const own=<T extends object>(o:T,k:string|undefined):T[keyof T]|undefined=>k!==undefined&&Object.hasOwn(o,k)?o[k as keyof T]:undefined;
+export function parsePopulationPolicyInternal(name:string){
+ const m=POPULATION_GRAMMAR.exec(name);if(!m)return null;
+ const [,w,pn,hn,rn,nn,mem]=m;
+ const population=own(POPULATION_SETTINGS_D4B,pn)??fail('unknown population setting');
+ return {weights:(w??'none') as 'none'|'a'|'ab',population,
+  hardship:hn===undefined?undefined:own(HARDSHIP_SETTINGS_D4C1,hn)??fail('unknown hardship setting'),
+  recovery:rn===undefined?undefined:own(RECOVERY_SETTINGS_D4C2,rn)??fail('unknown recovery setting'),
+  institutions:nn===undefined?undefined:own(INSTITUTION_SETTINGS_D4C3,nn)??fail('unknown institution setting'),
+  memory:mem?MEMORY_SETTINGS_D4C4.r0:undefined};
+}
+// a policy with a population setting: the parts as options of the review event policy. The autonomous choice can be
+// observed in every such policy (D4c-5 additional item); without B its factors are 1.
+const populationPolicy=(q:NonNullable<ReturnType<typeof parsePopulationPolicyInternal>>,observeDraw?:(r:EventDrawReceipt)=>void,observeChoice?:(r:ChoiceDrawReceipt)=>void,observeIndicators?:(r:IndicatorReceipt)=>void):EventPolicyInternal=>
+ createEventPolicyD2a('hardship-linked',{...(observeDraw?{observeDraw}:{}),decisions:true,episodes:EPISODE_ALL_D3E,
+  ...(q.weights!=='none'?{weights:EXPERIENCE_WEIGHTS_POLICY_D3E_A}:{}),...(q.weights==='ab'?{choiceWeights:EXPERIENCE_WEIGHTS_POLICY_D3E_B}:{}),...(observeChoice?{observeChoice}:{}),
+  indicators:INDICATOR_SETTINGS_D4A[q.population.indicators],population:q.population,...(q.population.climate?.startsWith('s2')?{climateDeviation}:{}),...(observeIndicators?{observeIndicators}:{}),
+  ...(q.hardship?{hardship:q.hardship}:{}),...(q.recovery?{recovery:q.recovery}:{}),...(q.institutions?{institutions:q.institutions}:{}),...(q.memory?{memory:q.memory}:{})});
 const policyOf=(name:ReviewPolicyName,observeDraw?:(r:EventDrawReceipt)=>void,observeChoice?:(r:ChoiceDrawReceipt)=>void,observeIndicators?:(r:IndicatorReceipt)=>void):EventPolicyInternal=>
- name.endsWith(MEMORY_SUFFIX)?policyOfSetting(name.slice(0,-MEMORY_SUFFIX.length) as ReviewPolicyName,{memory:MEMORY_SETTINGS_D4C4.r0},observeDraw,observeChoice,observeIndicators):
- policyOfSetting(name,{},observeDraw,observeChoice,observeIndicators);
-const policyOfSetting=(name:ReviewPolicyName,extra:{readonly memory?:typeof MEMORY_SETTINGS_D4C4.r0},observeDraw?:(r:EventDrawReceipt)=>void,observeChoice?:(r:ChoiceDrawReceipt)=>void,observeIndicators?:(r:IndicatorReceipt)=>void):EventPolicyInternal=>
- name.startsWith(AB_POPULATION_PREFIX)?((p,r,n)=>createEventPolicyD2a('hardship-linked',{...(observeDraw?{observeDraw}:{}),decisions:true,episodes:EPISODE_ALL_D3E,
-  weights:EXPERIENCE_WEIGHTS_POLICY_D3E_A,choiceWeights:EXPERIENCE_WEIGHTS_POLICY_D3E_B,...(observeChoice?{observeChoice}:{}),
-  indicators:INDICATOR_SETTINGS_D4A[p.indicators],population:p,...(p.climate?.startsWith('s2')?{climateDeviation}:{}),...(observeIndicators?{observeIndicators}:{}),...(r?{recovery:r}:{}),...(n?{institutions:n}:{}),...extra}))(...((whole=>{const [rest,nn]=whole.split('+institutions-d4c3-'),[pn,rn]=rest!.split('+recovery-d4c2-');
-  return [POPULATION_SETTINGS_D4B[pn as PopulationSettingName]??fail('unknown population setting'),rn===undefined?undefined:RECOVERY_SETTINGS_D4C2[rn as RecoverySettingName]??fail('unknown recovery setting'),
-   nn===undefined?undefined:INSTITUTION_SETTINGS_D4C3[nn as InstitutionSettingName]??fail('unknown institution setting')] as const;})(name.slice(AB_POPULATION_PREFIX.length)))):
- name.startsWith(POPULATION_PREFIX)?(([p,h,r,n])=>createEventPolicyD2a('hardship-linked',{...(observeDraw?{observeDraw}:{}),decisions:true,episodes:EPISODE_ALL_D3E,
-  ...(h?{hardship:h}:{}),...(r?{recovery:r}:{}),...(n?{institutions:n}:{}),...extra,indicators:INDICATOR_SETTINGS_D4A[p.indicators],population:p,...(p.climate?.startsWith('s2')?{climateDeviation}:{}),...(observeIndicators?{observeIndicators}:{})}))((whole=>{const [rest,nn]=whole.split('+institutions-d4c3-'),[head,rn]=rest!.split('+recovery-d4c2-'),[pn,hn]=head!.split('+hardship-d4c1-');
-  return [POPULATION_SETTINGS_D4B[pn as PopulationSettingName]??fail('unknown population setting'),hn===undefined?undefined:HARDSHIP_SETTINGS_D4C1[hn as HardshipSettingName]??fail('unknown hardship setting'),
-   rn===undefined?undefined:RECOVERY_SETTINGS_D4C2[rn as RecoverySettingName]??fail('unknown recovery setting'),
-   nn===undefined?undefined:INSTITUTION_SETTINGS_D4C3[nn as InstitutionSettingName]??fail('unknown institution setting')] as const;})(name.slice(POPULATION_PREFIX.length))):
+ name.startsWith(POPULATION_HEAD)&&name.includes('+population-d4b-')?populationPolicy(parsePopulationPolicyInternal(name)??fail('policy name out of the grammar'),observeDraw,observeChoice,observeIndicators):
  name.startsWith(INDICATORS_PREFIX)?createEventPolicyD2a('hardship-linked',{...(observeDraw?{observeDraw}:{}),decisions:true,episodes:EPISODE_ALL_D3E,
   indicators:INDICATOR_SETTINGS_D4A[name.slice(INDICATORS_PREFIX.length) as IndicatorSettingName]??fail('unknown indicator setting'),...(observeIndicators?{observeIndicators}:{})}):
  name==='hardship-linked+decisions-d2b+episodes-all-d3e'&&observeIndicators?createEventPolicyD2a('hardship-linked',{...(observeDraw?{observeDraw}:{}),decisions:true,episodes:EPISODE_ALL_D3E,observeIndicators}):
  WEIGHTS[name]?createEventPolicyD2a('hardship-linked',{...(observeDraw?{observeDraw}:{}),decisions:true,episodes:EPISODE_ALL_D3E,...WEIGHTS[name],...(observeChoice&&WEIGHTS[name]!.choiceWeights?{observeChoice}:{}),...(observeIndicators?{observeIndicators}:{})}):
  createEventPolicyD2a('hardship-linked',{...(observeDraw?{observeDraw}:{}),decisions:name!=='hardship-linked',...(name==='hardship-linked+decisions-d2b+episodes-food-d3a'?{episodes:EPISODE_FOOD_D3A}:name==='hardship-linked+decisions-d2b+episodes-trade-d3b'?{episodes:EPISODE_TRADE_D3B}:name==='hardship-linked+decisions-d2b+episodes-recovery-d3c'?{episodes:EPISODE_RECOVERY_D3C}:name==='hardship-linked+decisions-d2b+episodes-society-d3d'?{episodes:EPISODE_SOCIETY_D3D}:name==='hardship-linked+decisions-d2b+episodes-all-d3e'?{episodes:EPISODE_ALL_D3E}:name==='hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-a'?{episodes:EPISODE_ALL_D3E,weights:EXPERIENCE_WEIGHTS_POLICY_D3E_A}:{})});
+/** Review tests only: the event policy a review policy name makes (no observers). */
+export function reviewEventPolicyInternal(name:ReviewPolicyName):EventPolicyInternal {if(!REVIEW_POLICIES.includes(name))fail('unknown policy');return policyOf(name);}
 const logOf=(world:ArchitectureProductionWorld)=>logs.get(world)??fail('not a review world made by this module');
 const next=(world:ArchitectureProductionWorld,log:Log,op:ReviewOperation)=>{logs.set(world,{...log,operations:[...log.operations,op]});return world;};
 
@@ -108,7 +125,7 @@ export async function advanceReviewWorld(world:ArchitectureProductionWorld,years
  observe?:{readonly draw?:(r:EventDrawReceipt)=>void;readonly choice?:(r:ChoiceDrawReceipt)=>void;readonly economy?:(c:InteractionCaptureInternal)=>void;readonly indicators?:(r:IndicatorReceipt)=>void}):Promise<ArchitectureProductionWorld> {
  const log=logOf(world);if(!Number.isSafeInteger(years)||years<1)fail('invalid years');
  // an indicator observer is accepted on the D3e base and its weighted runs (to measure them) and on the D4a settings
- if(observe?.indicators&&log.policy!=='hardship-linked+decisions-d2b+episodes-all-d3e'&&!WEIGHTS[log.policy]&&!log.policy.startsWith(INDICATORS_PREFIX)&&!log.policy.startsWith(POPULATION_PREFIX)&&!log.policy.startsWith(AB_POPULATION_PREFIX))fail('indicator observer needs the D3e base or a D4a setting');
+ if(observe?.indicators&&log.policy!=='hardship-linked+decisions-d2b+episodes-all-d3e'&&!WEIGHTS[log.policy]&&!log.policy.startsWith(INDICATORS_PREFIX)&&!parsePopulationPolicyInternal(log.policy))fail('indicator observer needs the D3e base or a D4a setting');
  const result=await advanceArchitectureWorld(world,years,choices,{},observe?.economy,policyOf(log.policy,observe?.draw,observe?.choice,observe?.indicators));
  // the years actually run (a 'stop' advance ends at the first branch): replaying them stops at the same branch, and the
  // save's bound on years counts the history, not what was asked for

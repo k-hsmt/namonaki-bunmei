@@ -581,8 +581,12 @@ export function step(s:CivilizationState,land?:ReviewLandProgression){migrateCiv
    const weighted=policy.choiceWeights?.factors(s,e.templateId,e.actionIds,base);
    if(weighted&&(weighted.factors.length!==base.length||weighted.factors.some(f=>!(f>0&&Number.isFinite(f)))))throw Error('event policy: invalid choice weight factor');
    const weights=weighted?base.map((w,i)=>w*weighted.factors[i]!):base,value=rng.next(),autonomousIndex=weightedIndex(value,weights);
-   if(weighted&&policy.observeChoice)policy.observeChoice(Object.freeze({year:s.year,templateId:e.templateId,actionIds:Object.freeze([...e.actionIds]),base:Object.freeze([...base]),factors:Object.freeze([...weighted.factors]),
-    weights:Object.freeze([...weights]),draw:value,autonomousIndex,indexWithout:weightedIndex(value,base),report:Object.freeze(weighted.report),ms:weighted.ms}));
+   // Issue #40 D4c-5 (observer only): every review policy with branches may observe the choice; without B the factors are 1.
+   // indexWithout: the same draw without the experience factors; indexWithoutInstitutions: without the institutions' weights.
+   if(policy.observeChoice){const factors=weighted?weighted.factors:base.map(()=>1);
+    policy.observeChoice(Object.freeze({year:s.year,templateId:e.templateId,actionIds:Object.freeze([...e.actionIds]),base:Object.freeze([...base]),factors:Object.freeze([...factors]),
+    weights:Object.freeze([...weights]),draw:value,autonomousIndex,indexWithout:weightedIndex(value,base),indexWithoutInstitutions:weightedIndex(value,factors),
+    report:Object.freeze(weighted?weighted.report:[]),ms:weighted?weighted.ms:0}));}
    s.lastDecisionId=proposal.templateIndex;
    s.pending={id:`choice-${s.year}`,year:s.year,question:t.question,context:`世界暦${s.year}年。${s.name}は${s.homeland}で暮らしている。どの道も、未来を約束するものではない。`,options:t.options,
     review:{ruleId:DECISION_POLICY_D2B_ID,templateId:e.templateId,actionIds:[...e.actionIds],sources:[...proposal.facts.sources],evidence:[...proposal.facts.evidence],weights,autonomousIndex}};}

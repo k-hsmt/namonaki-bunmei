@@ -142,9 +142,11 @@ export interface EventDrawReceipt {
 /** Issue #40 D3e stage 3B: one presented branch, as the people's choice saw it (review-only audit; never persisted). */
 export interface ChoiceDrawReceipt {
  readonly year:number;readonly templateId:string;readonly actionIds:readonly string[];
- /** The existing weights (institutions), the factors, the weights used, the one draw, and the index with and without. */
+ /** The existing weights (institutions), the factors (1 without B), the weights used, the one draw, and the index with and without. */
  readonly base:readonly number[];readonly factors:readonly number[];readonly weights:readonly number[];readonly draw:number;
  readonly autonomousIndex:number;readonly indexWithout:number;
+ /** Issue #40 D4c-5: the same draw with the institutions' weights removed (the factors alone; 1 without B). */
+ readonly indexWithoutInstitutions:number;
  readonly report:readonly CandidateWeight[];readonly ms:number;
 }
 export interface EventPolicyInternal {
@@ -188,7 +190,7 @@ export function createEventPolicyD2a(setting:EventPolicySetting,options:{readonl
  if(options.observeIndicators!==undefined&&(typeof options.observeIndicators!=='function'))throw Error('event policy: invalid indicator observer');
  if(options.choiceWeights!==undefined&&options.choiceWeights!==EXPERIENCE_WEIGHTS_POLICY_D3E_B)throw Error('event policy: unknown choice weight policy');
  if(options.choiceWeights!==undefined&&(options.episodes===undefined||!options.decisions))throw Error('event policy: choice weights need the episodes and the decisions');
- if(options.observeChoice!==undefined&&(typeof options.observeChoice!=='function'||options.choiceWeights===undefined))throw Error('event policy: invalid choice observer');
+ if(options.observeChoice!==undefined&&(typeof options.observeChoice!=='function'||!options.decisions))throw Error('event policy: invalid choice observer');
  if(options.weights!==undefined&&options.weights!==EXPERIENCE_WEIGHTS_POLICY_D3E_A)throw Error('event policy: unknown weight policy');
  if(options.weights!==undefined&&options.episodes===undefined)throw Error('event policy: weights need the episodes');
  if(options.episodes!==undefined)checkEpisodeSet(options.episodes);
