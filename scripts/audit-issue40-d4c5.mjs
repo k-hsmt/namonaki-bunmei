@@ -94,6 +94,9 @@ function measures(c,k,x){const {s,draws,choices}=x,byId=new Map(s.history.map(r=
  for(const p of Object.keys(b))if(b[p].absProbChange!==undefined)b[p].absProbChange=r3(b[p].absProbChange);
  // the people's choices: the institutions' weights (all templates)
  const ch=per();for(const r of choices)for(const p of periodsOf(r.year)){const t=ch[p];inc(t,'n');if(Math.max(...r.base)>Math.min(...r.base)+1e-9)inc(t,'tilted');if(r.indexWithoutInstitutions!==r.autonomousIndex)inc(t,'directInstitutions');}
+ // the actions by branch (presentations, counts) and the entropy normalized by log(number of actions)
+ const branch={};for(const r of choices){const t=branch[r.templateId]??={n:0,actions:r.actionIds.length,late:0,counts:{}};t.n++;if(r.year>=W0)t.late++;inc(t.counts,r.actionIds[r.autonomousIndex]);}
+ for(const t of Object.values(branch)){const ps=Object.values(t.counts).map(v=>v/t.n);t.entropy=t.actions>1?r3(-sum(ps.map(p=>p*Math.log(p)))/Math.log(t.actions)):null;}
  // the world: records, quiet years, crises, institutions, food / cohesion, the final population
  const w=per();const civ=new Set(),any=new Set();for(const r of s.history){any.add(r.year);if(r.tag!=='地域')civ.add(r.year);
   for(const p of periodsOf(r.year)){inc(w[p],r.tag==='地域'?'regional':'civilization');if(['famine','flood','epidemic','drought','fire','raid','dispute'].includes(r.kind))inc(w[p],'crisis');}}
@@ -102,7 +105,7 @@ function measures(c,k,x){const {s,draws,choices}=x,byId=new Map(s.history.map(r=
  for(const [p,[from,to]] of Object.entries(PERIODS)){let q=0,run=0,longest=0,f=0,co=0,n=0;for(let y=from;y<=to;y++){if(civ.has(y)){run=0;}else{q++;run++;longest=Math.max(longest,run);}const v=V[y];if(v){f+=v[0];co+=v[1];n++;}}
   Object.assign(w[p],{quietYears:q,longestQuiet:longest,food:r3(f/n),cohesion:r3(co/n),decisions:s.decisions.filter(d=>d.year>=from&&d.year<=to&&d.templateId).length});}
  w.all.population=s.population;
- return {id:c.id,seed:c.seed,setting:k,A:a,expA,expB,B:b,choiceChanges:changes,choices:ch,world:w,stateSha:x.stateSha,
+ return {id:c.id,seed:c.seed,setting:k,A:a,expA,expB,B:b,choiceChanges:changes,choices:ch,branch,world:w,stateSha:x.stateSha,
   reproduced:k==='EA'?null:(()=>{const ref=d4c4?.sha.get(c.id+'/'+(k==='E0'?'base':'base-ab'));if(!ref)return null;check(ref===x.stateSha,c.id+'/'+k+' reproduces D4c-4');return ref===x.stateSha;})()};}
 // the first year two settings differ (the draws and the choices), and its kind in the second
 function divergence(x,y){const sig=r=>{const m=new Map();for(const d of r.draws)m.set(d.year,(d.drawn?'1':'0')+(d.selected??''));for(const d of r.s.decisions)if(d.templateId)m.set(d.year,(m.get(d.year)??'')+'|'+d.actionId);return m;};
@@ -129,6 +132,8 @@ if(STAGE==='0'){summary.checks={};for(const r of rows){const t=summary.checks[r.
 else{summary.settings={};for(const k of Object.keys(W)){const rs=rows.filter(r=>r.setting===k);
  summary.settings[k]={worlds:rs.length,A:addAll(rs.map(r=>r.A)),expA:addAll(rs.map(r=>r.expA)),expB:addAll(rs.map(r=>r.expB)),B:addAll(rs.map(r=>r.B)),choices:addAll(rs.map(r=>r.choices)),
   choiceChanges:rs.flatMap(r=>r.choiceChanges.map(x=>({id:r.id,...x}))),world:addAll(rs.map(r=>({early:r.world.early,late:r.world.late,all:{...r.world.all,population:undefined}}))),
+  branches:Object.fromEntries([...new Set(rs.flatMap(r=>Object.keys(r.branch)))].sort().map(k=>{const ts=rs.map(r=>r.branch[k]).filter(Boolean);
+   return [k,{worlds:ts.length,presentations:distribution(ts.map(t=>t.n)),entropy:distribution(ts.map(t=>t.entropy).filter(v=>v!==null)),entropyAt5plus:distribution(ts.filter(t=>t.n>=5).map(t=>t.entropy)),counts:addAll(ts.map(t=>t.counts))}];})),
   population:distribution(rs.map(r=>r.world.all.population)),reproduced:rs.filter(r=>r.reproduced).length,
   divergence:rs[0]?.divergence?Object.fromEntries(Object.keys(rs[0].divergence).map(v=>[v,{first:distribution(rs.map(r=>r.divergence[v].first).filter(x=>x!==null)),kinds:addAll(rs.map(r=>({[r.divergence[v].kind]:1})))}])):null};}
  // the differences afterwards, world by world against E0 (median of the absolute differences, and the share of worlds above / below)
