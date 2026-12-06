@@ -201,7 +201,7 @@ else{summary.settings={};const KEYS=STAGE==='2'?Object.keys(S2):Object.keys(W);f
   branches:Object.fromEntries([...new Set(rs.flatMap(r=>Object.keys(r.branch)))].sort().map(k=>{const ts=rs.map(r=>r.branch[k]).filter(Boolean);
    return [k,{worlds:ts.length,presentations:distribution(ts.map(t=>t.n)),entropy:distribution(ts.map(t=>t.entropy).filter(v=>v!==null)),entropyAt5plus:distribution(ts.filter(t=>t.n>=5).map(t=>t.entropy)),counts:addAll(ts.map(t=>t.counts))}];})),
   population:distribution(rs.map(r=>r.world.all.population)),reproduced:rs.filter(r=>r.reproduced).length,
-  shadowApplied:{n:sum(rs.map(r=>r.shadowApplied.length)),changes:sum(rs.map(r=>r.shadowApplied.filter(q=>q.changes).length)),maxAbs:distribution(rs.flatMap(r=>r.shadowApplied.map(q=>q.maxAbs))),
+  shadowApplied:{n:sum(rs.map(r=>(r.shadowApplied??=[]).length)),changes:sum(rs.map(r=>r.shadowApplied.filter(q=>q.changes).length)),maxAbs:distribution(rs.flatMap(r=>r.shadowApplied.map(q=>q.maxAbs))),
    byStatus:addAll(rs.map(r=>{const o={};for(const q of r.shadowApplied)inc(o,q.templateId+':'+q.status);return o;})),list:rs.flatMap(r=>r.shadowApplied.map(q=>({id:r.id,...q})))},
   ...(STAGE==='2'?{stage2:stage2Summary(rs)}:{}),
   divergence:rs[0]?.divergence?Object.fromEntries(Object.keys(rs[0].divergence).map(v=>[v,{first:distribution(rs.map(r=>r.divergence[v].first).filter(x=>x!==null)),kinds:addAll(rs.map(r=>({[r.divergence[v].kind]:1})))}])):null};}
