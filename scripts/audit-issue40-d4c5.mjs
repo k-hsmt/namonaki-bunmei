@@ -27,13 +27,14 @@ import {allocateSeeds,distribution} from './lib/history40-measures.mjs';
 import {populationTotalsBetween} from '../dist/story/observations.js';
 
 const STAGE=process.env.STAGE??'1',GROUP=process.env.GROUP??'tuning';
-if(!['0','1','2'].includes(STAGE)||!['tuning','acceptance'].includes(GROUP))throw Error('STAGE / GROUP');
+if(!['0','1','2','3'].includes(STAGE)||!['tuning','acceptance'].includes(GROUP))throw Error('STAGE / GROUP');
 const quick=process.env.HISTORY40_D4C5_QUICK==='1',HORIZON=quick?1500:5000,W0=quick?500:1001,PER_BIOME=quick?1:10,BIOMES=quick?['steppe','grassland']:BIOME_KINDS;
 const [shard,shards]=(process.env.HISTORY40_D4C5_SHARD??'0/1').split('/').map(Number),merge=Number(process.env.HISTORY40_D4C5_MERGE??0);
 const out=`artifacts/history40-d4c5-s${STAGE}-${GROUP}`,sha=s=>createHash('sha256').update(s).digest('hex');
 const HEAD='hardship-linked+decisions-d2b+episodes-all-d3e',POP='+population-d4b-p134-L1-up-C2',R0='+memory-d4c4-r0';
 const W={E0:'',EA:'+weights-d3e-a',EAB:'+weights-d3e-ab'};
-const P=(w,rec,inst)=>HEAD+W[w]+POP+'+recovery-d4c2-'+rec+'+institutions-d4c3-'+inst+R0;
+const P=(w,rec,inst,h)=>HEAD+W[w]+POP+(h?'+hardship-d4c1-'+h:'')+'+recovery-d4c2-'+rec+'+institutions-d4c3-'+inst+R0;
+const S23=STAGE==='2'||STAGE==='3';
 const allocation=allocateSeeds({tuning:10,acceptance:20});
 const cases=BIOMES.flatMap(b=>allocation.biomes[b][GROUP].slice(0,PER_BIOME).map((seed,rank)=>({id:`${b}-${rank+1}`,biome:b,seed})));
 const firstOfBiome=new Set(BIOMES.map(b=>cases.find(c=>c.biome===b).id));
@@ -124,22 +125,23 @@ function measures(c,k,x){const {s,draws,choices}=x,byId=new Map(s.history.map(r=
    // stage 1 counted ['famine','flood','epidemic','drought','fire','raid','dispute'] (no record has 'epidemic' or 'raid';
    // disease missed): kept as 'crisis' for stage 1 only. From stage 2 the records by group:
    if(STAGE==='1'){if(['famine','flood','epidemic','drought','fire','raid','dispute'].includes(r.kind))inc(w[p],'crisis');}
-   else{const g=CRISIS[r.kind];if(g)inc(w[p],'crisis:'+g);if(STAGE==='2'&&r.tag!=='地域'&&r.tag!=='継承'&&r.tag!=='選択'&&r.tag!=='誕生')inc(w[p],'tag:'+r.tag);}}}
+   else{const g=CRISIS[r.kind];if(g)inc(w[p],'crisis:'+g);if(S23&&r.tag!=='地域'&&r.tag!=='継承'&&r.tag!=='選択'&&r.tag!=='誕生')inc(w[p],'tag:'+r.tag);}}}
  for(const e of s.memory.log)for(const p of periodsOf(e.year))if(e.action==='formed'||e.action==='lost')inc(w[p],'institution:'+e.action);
  const V=s.observation.metrics.values;
  for(const [p,[from,to]] of Object.entries(PERIODS)){let q=0,run=0,longest=0,f=0,co=0,n=0;for(let y=from;y<=to;y++){if(civ.has(y)){run=0;}else{q++;run++;longest=Math.max(longest,run);}const v=V[y];if(v){f+=v[0];co+=v[1];n++;}}
   Object.assign(w[p],{quietYears:q,longestQuiet:longest,food:r3(f/n),cohesion:r3(co/n),decisions:s.decisions.filter(d=>d.year>=from&&d.year<=to&&d.templateId).length});
-  if(STAGE==='2'){const gc=gapsOf(civ,from,to),ga=gapsOf(any,from,to);Object.assign(w[p],{civGe50:gc.ge50,civGe100:gc.ge100,allQuiet:ga.quiet,allLongest:ga.longest,allGe50:ga.ge50,allGe100:ga.ge100});}}
+  if(S23){const gc=gapsOf(civ,from,to),ga=gapsOf(any,from,to);Object.assign(w[p],{civGe50:gc.ge50,civGe100:gc.ge100,allQuiet:ga.quiet,allLongest:ga.longest,allGe50:ga.ge50,allGe100:ga.ge100});}}
  w.all.population=s.population;
  return {id:c.id,seed:c.seed,setting:k,A:a,expA,expB,B:b,choiceChanges:changes,choices:ch,branch,world:w,stateSha:x.stateSha,
-  shadowApplied:x.shadowApplied??[],...(STAGE==='2'?{extra:stage2Measures(x)}:{}),
-  reproduced:STAGE==='2'?null:k==='EA'?null:(()=>{const ref=d4c4?.sha.get(c.id+'/'+(k==='E0'?'base':'base-ab'));if(!ref)return null;check(ref===x.stateSha,c.id+'/'+k+' reproduces D4c-4');return ref===x.stateSha;})()};}
+  shadowApplied:x.shadowApplied??[],...(S23?{extra:stage2Measures(x)}:{}),...(STAGE==='3'?{h1:h1Measures(x,k)}:{}),
+  reproduced:S23?null:k==='EA'?null:(()=>{const ref=d4c4?.sha.get(c.id+'/'+(k==='E0'?'base':'base-ab'));if(!ref)return null;check(ref===x.stateSha,c.id+'/'+k+' reproduces D4c-4');return ref===x.stateSha;})()};}
 // the first year two settings differ (the draws and the choices), and its kind in the second
 function divergence(x,y){const sig=r=>{const m=new Map();for(const d of r.draws)m.set(d.year,(d.drawn?'1':'0')+(d.selected??''));for(const d of r.s.decisions)if(d.templateId)m.set(d.year,(m.get(d.year)??'')+'|'+d.actionId);return m;};
  const a=sig(x),b=sig(y);let first=null;for(let yr=1;yr<=HORIZON;yr++)if((a.get(yr)??'')!==(b.get(yr)??'')){first=yr;break;}
  if(first===null)return {first:null,kind:'never'};
  const dx=y.draws.find(d=>d.year===first),cx=y.choices.find(r=>r.year===first);
- const kind=dx?.weights&&dx.selected!==dx.selectedWithout?'draw-direct':cx&&cx.indexWithout!==cx.autonomousIndex?'choice-direct':'other';
+ const d0=x.draws.find(d=>d.year===first);
+ const kind=dx?.weights&&dx.selected!==dx.selectedWithout?'draw-direct':cx&&cx.indexWithout!==cx.autonomousIndex?'choice-direct':dx&&d0&&dx.probability!==d0.probability?'draw-probability':'other';
  return {first,kind};}
 // ---- stage 2 ----
 function stage2Summary(rs){const ex=rs.map(r=>r.extra),vs=ex.flatMap(e=>e.valleys);
@@ -180,6 +182,39 @@ async function stage2(c){const runs={};for(const [k,[w,i]] of Object.entries(S2)
  const rows=Object.entries(runs).map(([k,x])=>measures(c,k,x));
  for(const r of rows){const [inst,w]=r.setting.split('/');if(inst!=='base')r.divergence={vsBase:divergence(runs['base/'+w],runs[r.setting])};if(w==='EA')r.divergence={...r.divergence,vsE0:divergence(runs[inst+'/E0'],runs[r.setting])};}
  return rows;}
+// ---- stage 3 (Human review ②): H1 on base + EA and C-Ix + EA ----
+const S3={'base/EA':['EA','i3',null],'base/EA+H1':['EA','i3','h1'],'cx/EA':['EA','c-ix-i3',null],'cx/EA+H1':['EA','c-ix-i3','h1']};
+// the stage 2 and stage 3 policies whose choice receipts carry the B shadow: observed and not observed, the same world
+const OBS={'base/E0':['E0','i3',null],'base/EA':['EA','i3',null],'i2/E0':['E0','i2-slow-i3',null],'i2/EA':['EA','i2-slow-i3',null],'cx/E0':['E0','c-ix-i3',null],'cx/EA':['EA','c-ix-i3',null],'base/EA+H1':['EA','i3','h1'],'cx/EA+H1':['EA','c-ix-i3','h1']};
+const quarter=(v,one,half,low)=>low?(v<one?1:v<half?.5:0):(v>=one?1:v>=half?.5:0);
+const restQ=i=>quarter(i.cohesion,40,55,true)+(i.drought>2?1:i.drought>0?.5:0)+(i.epidemic>0?1:0);
+/**
+ * H1 on the same confirmed state: each year's receipt (the state before the draw: food, cohesion, drought, epidemic, and the
+ * districts' burden B) read with the current hardship (food quarter) and with H1's (B quarter). The run's own probability
+ * must be its formula's. By period; by the year's food change (the food of the year before against two years before,
+ * |Δ| ≥ 3: the years whose hardship H0 reads from a food that moved); the years each formula raises the probability.
+ */
+function h1Measures(x,k){const h1=k.endsWith('+H1'),ds=x.draws;const per=()=>({years:0,p:0,p0:0,p1:0,differ:0,higher1:0,lower1:0,food1:0,b02:0,b05:0,foodAndB:0,drawn:0});
+ const out=Object.fromEntries(Object.keys(PERIODS).map(p=>[p,per()])),byFoodMove={moved:per(),still:per()};let prev=null;
+ for(const d of ds){const i=d.inputs,B=d.burden;check(typeof B==='number',x.id+' '+k+' burden on the receipt '+d.year);
+  const h0=(quarter(i.food,40,55,true)+restQ(i))/4,hh=(quarter(B,.5,.2,false)+restQ(i))/4,p0=.07+.4*h0,p1=.07+.4*hh;
+  check(Math.abs(d.probability-(h1?p1:p0))<1e-12,k+' probability of its formula '+d.year);
+  const moved=prev!==null&&Math.abs(i.food-prev)>=3;prev=i.food;
+  for(const t of [...periodsOf(d.year).map(p=>out[p]),...(d.year>=W0?[byFoodMove[moved?'moved':'still']]:[])]){t.years++;t.p+=d.probability;t.p0+=p0;t.p1+=p1;if(Math.abs(p0-p1)>1e-12)t.differ++;if(p1>p0+1e-12)t.higher1++;if(p1<p0-1e-12)t.lower1++;
+   if(quarter(i.food,40,55,true)>0)t.food1++;if(B>=.2)t.b02++;if(B>=.5)t.b05++;if(quarter(B,.5,.2,false)>0&&quarter(i.food,40,55,true)>0)t.foodAndB++;if(d.drawn)t.drawn++;}}
+ const fin=t=>({...t,p:r3(t.p/t.years),p0:r3(t.p0/t.years),p1:r3(t.p1/t.years)});
+ return {periods:Object.fromEntries(Object.entries(out).map(([q,t])=>[q,fin(t)])),byFoodMove:{moved:fin(byFoodMove.moved),still:fin(byFoodMove.still)}};}
+async function observers(c){const rows=[];
+ for(const [k,[w,i,h]] of Object.entries(OBS)){const a=await run(c,P(w,'rp-s1-hl1',i,h)),b=await run(c,P(w,'rp-s1-hl1',i,h),false);
+  const same=a.stateSha===b.stateSha&&JSON.stringify(a.w.architecture)===JSON.stringify(b.w.architecture);check(same,c.id+'/observers/'+k);
+  rows.push({id:c.id,check:'observers',w:k,same,shadows:a.choices.filter(r=>r.shadowB).length});}
+ return rows;}
+async function stage3(c){const runs={};for(const [k,[w,i,h]] of Object.entries(S3))runs[k]=await run(c,P(w,'rp-s1-hl1',i,h));
+ const rows=Object.entries(runs).map(([k,x])=>measures(c,k,{...x,id:c.id}));
+ for(const r of rows){const [inst,w]=r.setting.split('/');r.divergence={};if(w.endsWith('+H1'))r.divergence.vsNoH1=divergence(runs[inst+'/EA'],runs[r.setting]);
+  if(inst==='cx')r.divergence.vsBase=divergence(runs['base/'+w],runs[r.setting]);}
+ if(firstOfBiome.has(c.id))rows.push(...await observers(c));
+ return rows;}
 async function stage1(c){const runs={};for(const k of Object.keys(W))runs[k]=await run(c,P(k,'rp-s1-hl1','i3'));
  const rows=Object.entries(runs).map(([k,x])=>measures(c,k,x));
  rows.find(r=>r.setting==='EA').divergence={vsE0:divergence(runs.E0,runs.EA)};
@@ -188,14 +223,19 @@ async function stage1(c){const runs={};for(const k of Object.keys(W))runs[k]=awa
 
 let rows=[],failsAll=[];
 if(merge){for(let i=0;i<merge;i++){const d=JSON.parse(await readFile(`${out}/rows-${i}.json`,'utf8'));rows.push(...d.rows);failsAll.push(...d.fails);}}
-else{for(const [i,c] of cases.entries()){if(i%shards!==shard)continue;const t=performance.now();rows.push(...await (STAGE==='0'?stage0(c):STAGE==='1'?stage1(c):stage2(c)));console.log(c.id,Math.round(performance.now()-t)+'ms',fails.length+' fails');}
+else{for(const [i,c] of cases.entries()){if(i%shards!==shard)continue;const t=performance.now();rows.push(...await (STAGE==='0'?stage0(c):STAGE==='1'?stage1(c):STAGE==='2'?stage2(c):stage3(c)));console.log(c.id,Math.round(performance.now()-t)+'ms',fails.length+' fails');}
  failsAll=fails;if(shards>1){await mkdir(out,{recursive:true});await writeFile(`${out}/rows-${shard}.json`,JSON.stringify({rows,fails}));process.exit();}}
 
+const h1Summary=rs=>{const add=f=>{const t={};for(const r of rs){const q=f(r.h1);for(const [k,v] of Object.entries(q))if(!['p','p0','p1'].includes(k))inc(t,k,v);}
+  for(const k of ['p','p0','p1'])t[k]=r3(sum(rs.map(r=>f(r.h1)[k]*f(r.h1).years))/Math.max(1,t.years));return t;};
+ return {early:add(h=>h.periods.early),late:add(h=>h.periods.late),moved:add(h=>h.byFoodMove.moved),still:add(h=>h.byFoodMove.still),
+  perWorldLate:{p:distribution(rs.map(r=>r.h1.periods.late.p)),p0:distribution(rs.map(r=>r.h1.periods.late.p0)),p1:distribution(rs.map(r=>r.h1.periods.late.p1)),b02:distribution(rs.map(r=>r.h1.periods.late.b02)),food1:distribution(rs.map(r=>r.h1.periods.late.food1))}};};
 const addAll=objs=>{const t={};for(const o of objs)for(const [k,v] of Object.entries(o??{}))if(typeof v==='number')inc(t,k,v);else if(v&&typeof v==='object'&&!Array.isArray(v))t[k]=addAll([t[k]??{},v]);return t;};
 const summary={stage:STAGE,group:GROUP,horizon:HORIZON,from:W0,worlds:new Set(rows.map(r=>r.id)).size,fails:failsAll.length,failSamples:failsAll.slice(0,20),d4c4Commit:d4c4?.commit??null};
+if(STAGE==='3'){summary.observers={};for(const r of rows.filter(r=>r.check==='observers')){const t=summary.observers[r.w]??={worlds:0,same:0,shadows:0};t.worlds++;if(r.same)t.same++;t.shadows+=r.shadows;}rows=rows.filter(r=>r.check!=='observers');}
 if(STAGE==='0'){summary.checks={};for(const r of rows){const t=summary.checks[r.check+'/'+r.w]??={worlds:0,sameState:0,withDifferentLinks:0,differ:0,reproduced:0,observersSame:0};
   t.worlds++;if(r.sameState)t.sameState++;if(r.differ){t.withDifferentLinks++;t.differ+=r.differ;}if(r.reproduced)t.reproduced++;if(r.same)t.observersSame++;}}
-else{summary.settings={};const KEYS=STAGE==='2'?Object.keys(S2):Object.keys(W);for(const k of KEYS){const rs=rows.filter(r=>r.setting===k);
+else{summary.settings={};const KEYS=STAGE==='3'?Object.keys(S3):STAGE==='2'?Object.keys(S2):Object.keys(W);for(const k of KEYS){const rs=rows.filter(r=>r.setting===k);
  summary.settings[k]={worlds:rs.length,A:addAll(rs.map(r=>r.A)),expA:addAll(rs.map(r=>r.expA)),expB:addAll(rs.map(r=>r.expB)),B:addAll(rs.map(r=>r.B)),choices:addAll(rs.map(r=>r.choices)),
   choiceChanges:rs.flatMap(r=>r.choiceChanges.map(x=>({id:r.id,...x}))),world:addAll(rs.map(r=>({early:r.world.early,late:r.world.late,all:{...r.world.all,population:undefined}}))),
   branches:Object.fromEntries([...new Set(rs.flatMap(r=>Object.keys(r.branch)))].sort().map(k=>{const ts=rs.map(r=>r.branch[k]).filter(Boolean);
@@ -203,11 +243,11 @@ else{summary.settings={};const KEYS=STAGE==='2'?Object.keys(S2):Object.keys(W);f
   population:distribution(rs.map(r=>r.world.all.population)),reproduced:rs.filter(r=>r.reproduced).length,
   shadowApplied:{n:sum(rs.map(r=>(r.shadowApplied??=[]).length)),changes:sum(rs.map(r=>r.shadowApplied.filter(q=>q.changes).length)),maxAbs:distribution(rs.flatMap(r=>r.shadowApplied.map(q=>q.maxAbs))),
    byStatus:addAll(rs.map(r=>{const o={};for(const q of r.shadowApplied)inc(o,q.templateId+':'+q.status);return o;})),list:rs.flatMap(r=>r.shadowApplied.map(q=>({id:r.id,...q})))},
-  ...(STAGE==='2'?{stage2:stage2Summary(rs)}:{}),
+  ...(S23?{stage2:stage2Summary(rs)}:{}),...(STAGE==='3'?{h1:h1Summary(rs)}:{}),
   divergence:rs[0]?.divergence?Object.fromEntries(Object.keys(rs[0].divergence).map(v=>[v,{first:distribution(rs.map(r=>r.divergence[v].first).filter(x=>x!==null)),kinds:addAll(rs.map(r=>({[r.divergence[v].kind]:1})))}])):null};}
  // the differences afterwards, world by world against the reference (median of the absolute differences, and the worlds above / below)
- const PAIRS=STAGE==='2'?[['base/EA','base/E0'],['i2/E0','base/E0'],['i2/EA','base/EA'],['cx/E0','base/E0'],['cx/EA','base/EA'],['i2/EA','i2/E0'],['cx/EA','cx/E0'],['cx/E0','i2/E0'],['cx/EA','i2/EA']]:[['EA','E0'],['EAB','E0']];
- const FIELDS=STAGE==='2'?['civilization','regional','crisis:hardship','crisis:disaster','crisis:social','quietYears','longestQuiet','allQuiet','allLongest','food','cohesion','decisions','institution:formed','institution:lost']:['civilization','regional','crisis','quietYears','longestQuiet','food','cohesion','decisions','institution:formed','institution:lost'];
+  const PAIRS=STAGE==='3'?[['base/EA+H1','base/EA'],['cx/EA+H1','cx/EA'],['cx/EA','base/EA'],['cx/EA+H1','base/EA+H1']]:STAGE==='2'?[['base/EA','base/E0'],['i2/E0','base/E0'],['i2/EA','base/EA'],['cx/E0','base/E0'],['cx/EA','base/EA'],['i2/EA','i2/E0'],['cx/EA','cx/E0'],['cx/E0','i2/E0'],['cx/EA','i2/EA']]:[['EA','E0'],['EAB','E0']];
+  const FIELDS=S23?['civilization','regional','crisis:hardship','crisis:disaster','crisis:social','quietYears','longestQuiet','allQuiet','allLongest','food','cohesion','decisions','institution:formed','institution:lost']:['civilization','regional','crisis','quietYears','longestQuiet','food','cohesion','decisions','institution:formed','institution:lost'];
  summary.paired={};for(const [k,ref] of PAIRS){const t=summary.paired[k+' vs '+ref]={};for(const f of FIELDS){
   const d=rows.filter(r=>r.setting===k).map(r=>{const e=rows.find(x=>x.id===r.id&&x.setting===ref);return (r.world.late[f]??0)-(e.world.late[f]??0);});
   t[f]={median:distribution(d).median,absMedian:distribution(d.map(Math.abs)).median,higher:d.filter(v=>v>0).length,lower:d.filter(v=>v<0).length,same:d.filter(v=>v===0).length};}

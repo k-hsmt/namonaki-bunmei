@@ -25,15 +25,16 @@ const BASE='hardship-linked+decisions-d2b+episodes-all-d3e+population-d4b-p134-L
 // HISTORY40_D4C3A_SET=d4c5: Issue #40 D4c-5 stage 2 (docs/issue40-d4c5-design.md §11): {base, I2-slow-i3, C-Ix-i3} × {E0, EA}
 // on p134-L1-up-C2 + Rp + S1 + HL1 + I3 + R0, both seed groups, measured as the D4c-3 final (+ the choices' requests at
 // the cap from the decisions, the lives lost with a carrier, exchange by windows and lags)
-const D4C5=process.env.HISTORY40_D4C3A_SET==='d4c5';
+// d4c5: D4c-5 stage 2; d4c5s3: stage 3 (Human review ②: H1 on base + EA and C-Ix + EA)
+const S3=process.env.HISTORY40_D4C3A_SET==='d4c5s3',D4C5=process.env.HISTORY40_D4C3A_SET==='d4c5'||S3;
 const FINAL=process.env.HISTORY40_D4C3A_SET==='final'||D4C5,STAGE_C=process.env.HISTORY40_D4C3A_SET==='c'||FINAL;
 const GROUP=process.env.HISTORY40_D4C3A_GROUP??'tuning';if(!['tuning','acceptance'].includes(GROUP)||(!FINAL&&GROUP!=='tuning'))throw Error('unknown seed group');
 const AB=BASE.replace('+population-','+weights-d3e-ab+population-');
-const SETTINGS=D4C5?['base','base-ea','i2','i2-ea','cx','cx-ea']:FINAL?['base','i2-slow','c-ix','base-ab','i2-slow-ab','c-ix-ab']:STAGE_C?['base','i2-slow','t1-x','kt','k2','c-ix','c-k','c-ik','c-all','c-all-ka0','c-all-xa0']:['base','i1','t0x-x','kt','t0x','k1','p2','i2-zero','i2-slow','t1-x','k2'],STAGE={'c-ix':'C','c-k':'C','c-ik':'C','c-all':'C','c-all-ka0':'C','c-all-xa0':'C',base:'A',i1:'A','t0x-x':'A',kt:'A',t0x:'A',k1:'A',p2:'A','i2-zero':'B','i2-slow':'B','t1-x':'B',k2:'B'};
+const SETTINGS=S3?['base-ea','base-ea-h1','cx-ea','cx-ea-h1']:D4C5?['base','base-ea','i2','i2-ea','cx','cx-ea']:FINAL?['base','i2-slow','c-ix','base-ab','i2-slow-ab','c-ix-ab']:STAGE_C?['base','i2-slow','t1-x','kt','k2','c-ix','c-k','c-ik','c-all','c-all-ka0','c-all-xa0']:['base','i1','t0x-x','kt','t0x','k1','p2','i2-zero','i2-slow','t1-x','k2'],STAGE={'c-ix':'C','c-k':'C','c-ik':'C','c-all':'C','c-all-ka0':'C','c-all-xa0':'C',base:'A',i1:'A','t0x-x':'A',kt:'A',t0x:'A',k1:'A',p2:'A','i2-zero':'B','i2-slow':'B','t1-x':'B',k2:'B'};
 const D5='hardship-linked+decisions-d2b+episodes-all-d3e',D5I={base:'i3',i2:'i2-slow-i3',cx:'c-ix-i3'};
-const policyOf=k=>D4C5?`${D5}${k.endsWith('-ea')?'+weights-d3e-a':''}+population-d4b-p134-L1-up-C2+recovery-d4c2-rp-s1-hl1+institutions-d4c3-${D5I[k.replace(/-ea$/,'')]}+memory-d4c4-r0`:k==='base'?BASE:k==='base-ab'?AB:k==='i3-ab'?AB+'+institutions-d4c3-i3':k.endsWith('-ab')?AB+'+institutions-d4c3-'+k.slice(0,-3):BASE+'+institutions-d4c3-'+k;
+const policyOf=k=>D4C5?`${D5}${/-ea(-h1)?$/.test(k)?'+weights-d3e-a':''}+population-d4b-p134-L1-up-C2${k.endsWith('-h1')?'+hardship-d4c1-h1':''}+recovery-d4c2-rp-s1-hl1+institutions-d4c3-${D5I[k.replace(/-ea(-h1)?$/,'')]}+memory-d4c4-r0`:k==='base'?BASE:k==='base-ab'?AB:k==='i3-ab'?AB+'+institutions-d4c3-i3':k.endsWith('-ab')?AB+'+institutions-d4c3-'+k.slice(0,-3):BASE+'+institutions-d4c3-'+k;
 const [shard,shards]=(process.env.HISTORY40_D4C3A_SHARD??'0/1').split('/').map(Number),merge=Number(process.env.HISTORY40_D4C3A_MERGE??0);
-const out=D4C5?'artifacts/history40-d4c5-s2i-'+GROUP:FINAL?'artifacts/history40-d4c3f-'+GROUP:STAGE_C?'artifacts/history40-d4c3c':'artifacts/history40-d4c3',sha=s=>createHash('sha256').update(s).digest('hex');
+const out=S3?'artifacts/history40-d4c5-s3i-'+GROUP:D4C5?'artifacts/history40-d4c5-s2i-'+GROUP:FINAL?'artifacts/history40-d4c3f-'+GROUP:STAGE_C?'artifacts/history40-d4c3c':'artifacts/history40-d4c3',sha=s=>createHash('sha256').update(s).digest('hex');
 const allocation=allocateSeeds({tuning:10,acceptance:20});
 const cases=BIOMES.flatMap(b=>allocation.biomes[b][GROUP].slice(0,PER_BIOME).map((seed,rank)=>({id:`${b}-${rank+1}`,biome:b,seed})));
 const KINDS=['granary','waterworks','trade_network','archive','council','care','migration','fracture'];
@@ -229,9 +230,12 @@ async function runOne(c,setting){
  // 50- and 100-year window means and with the regional state 25 and 50 years earlier (exchange at y, the other at y − lag)
  const exYears=[...exSeries.keys()].filter(y=>y>=W0&&caps.get(y)&&inputsAt.get(y));
  {const st=new Map();const cur=new Set();let li=0;for(let y=1;y<=HORIZON;y++){while(li<log.length&&log[li].year<=y){const e=log[li++];if(e.action==='lost')cur.delete(e.kind);else cur.add(e.kind);}st.set(y,cur.has('trade_network')?1:0);}
-  xs.tradeNetwork=exYears.map(y=>st.get(y));}
- const exLong=D4C5?{exchange:r3(mean(xs.exchange)),short:r3(mean(xs.short)),traded:r3(mean(xs.traded)),markets:r3(mean(xs.markets)),agreements:r3(mean(xs.agreements)),tradeNetwork:r3(mean(xs.tradeNetwork))}:null;
- const VARS=['short','traded','markets','agreements','tradeNetwork'];
+  xs.tradeNetwork=exYears.map(y=>st.get(y));
+  // D4c-5 stage 3 (Human review ②): the trade network's strength (0 while it does not stand), apart from its standing
+  if(S3){const sv=new Map();let cur=0,lj=0;for(let y=1;y<=HORIZON;y++){while(lj<log.length&&log[lj].year<=y){const e=log[lj++];if(e.kind!=='trade_network')continue;cur=e.action==='lost'?0:e.strength;}sv.set(y,cur);}
+   xs.tradeStrength=exYears.map(y=>sv.get(y-1)??0);}}
+ const exLong=D4C5?{exchange:r3(mean(xs.exchange)),short:r3(mean(xs.short)),traded:r3(mean(xs.traded)),markets:r3(mean(xs.markets)),agreements:r3(mean(xs.agreements)),tradeNetwork:r3(mean(xs.tradeNetwork)),...(S3?{tradeStrength:r3(mean(xs.tradeStrength))}:{})}:null;
+ const VARS=['short','traded','markets','agreements','tradeNetwork',...(S3?['tradeStrength']:[])];
  const windowCorr=D4C5?Object.fromEntries([50,100].map(W=>{const g=k=>{const out=[];for(let i=0;i+W<=xs.exchange.length;i+=W)out.push(mean(xs[k].slice(i,i+W)));return out;};return [W,Object.fromEntries(VARS.map(k=>[k,corr(g('exchange'),g(k))]))];})):null;
  const lagCorr=D4C5?Object.fromEntries([0,25,50].map(L=>{const idx=new Map(exYears.map((y,i)=>[y,i]));const a=[],b={};for(const k of VARS)b[k]=[];
   exYears.forEach((y,i)=>{const j=idx.get(y-L);if(j===undefined)return;a.push(xs.exchange[i]);for(const k of VARS)b[k].push(xs[k][j]);});return [L,Object.fromEntries(VARS.map(k=>[k,corr(a,b[k])]))];})):null;
@@ -274,7 +278,8 @@ function divergence(base,other){
 async function world(c){
  const rows=[];let baseSig=null,baseState=null,baseArch=null;
  if(D4C5){const ref={};for(const setting of SETTINGS){const r=await runOne(c,setting),ea=setting.endsWith('-ea');
-   if(setting==='base'||setting==='base-ea'){ref[ea]=r.sig;r.row.divergence=null;}else r.row.divergence=divergence(ref[ea],r.sig);r.row.stateSha=sha(JSON.stringify(r.state));rows.push(r.row);}
+   if(S3){ref[setting]=r.sig;r.row.divergence=setting==='base-ea'?null:divergence(ref[setting.endsWith('-h1')?setting.slice(0,-3):'base-ea'],r.sig);}
+   else if(setting==='base'||setting==='base-ea'){ref[ea]=r.sig;r.row.divergence=null;}else r.row.divergence=divergence(ref[ea],r.sig);r.row.stateSha=sha(JSON.stringify(r.state));rows.push(r.row);}
   return rows;}
  if(FINAL){// divergence against base (without A + B) or base A + B; I3's identity on C-Ix (acceptance group)
   const ref={},keep={};for(const setting of SETTINGS){const r=await runOne(c,setting),ab=setting.endsWith('-ab');
@@ -308,7 +313,7 @@ async function world(c){
 // save and restore mid-way (sample: the first two worlds of the shard; I2-slow, I2-zero, T1-X, K2)
 async function saves(c){const out=[];
  const go=async(w,H)=>{while(w.terrain.review.state.year<H||w.terrain.review.state.pending){const t=w.terrain.review.state;w=t.pending?await chooseReviewWorld(w,'random'):await advanceReviewWorld(w,H-t.year,'automatic');}return w;};
- for(const k of D4C5?['i2','cx-ea']:FINAL?['i2-slow','c-ix','i2-slow-ab','c-ix-ab']:STAGE_C?['c-all','c-ik','c-all-ka0','c-all-xa0']:['i2-slow','i2-zero','t1-x','k2'])for(const y of [1777,3333]){let w=await go(await createReviewWorld(c.seed,policyOf(k)),y);
+ for(const k of S3?['base-ea-h1','cx-ea-h1']:D4C5?['i2','cx-ea']:FINAL?['i2-slow','c-ix','i2-slow-ab','c-ix-ab']:STAGE_C?['c-all','c-ik','c-all-ka0','c-all-xa0']:['i2-slow','i2-zero','t1-x','k2'])for(const y of [1777,3333]){let w=await go(await createReviewWorld(c.seed,policyOf(k)),y);
   const back=await restoreReviewSave(JSON.parse(JSON.stringify(await prepareReviewSave(w))));
   const a=await go(back,y+300),b=await go(w,y+300);const same=JSON.stringify(a.terrain.review.state)===JSON.stringify(b.terrain.review.state);check(same,c.id+' save '+k+' '+y);out.push({setting:k,year:y,same});}
  return out;}
@@ -374,14 +379,14 @@ for(const k of [...SETTINGS,...(FINAL?['c-ix-i3','c-ix-i3-ab']:STAGE_C?['base-ab
     chosenTilted:{n:sum(rs.map(r=>r.chosen.tiltedN)),argmax:sum(rs.map(r=>r.chosen.argmaxTilted)),expectedArgmax:r3(sum(rs.map(r=>r.chosen.expectedArgmaxTilted))),expectedChosenAll:r3(sum(rs.map(r=>r.chosen.expectedChosen)))},
     linked:rs[0].linked!==undefined?sum(rs.map(r=>r.linked)):undefined,
     // D4c-5: exchange across worlds (the worlds' long-term means) first, then within the worlds (windows, lags)
-    ...(rs[0].exLong?{exchangeAcross:Object.fromEntries(['short','traded','markets','agreements','tradeNetwork'].map(q=>{const ok=rs.filter(r=>r.exLong.exchange!==null&&r.exLong[q]!==null);
+    ...(rs[0].exLong?{exchangeAcross:Object.fromEntries(['short','traded','markets','agreements','tradeNetwork',...(S3?['tradeStrength']:[])].map(q=>{const ok=rs.filter(r=>r.exLong.exchange!==null&&r.exLong[q]!==null);
       const a=ok.map(r=>r.exLong.exchange),b=ok.map(r=>r.exLong[q]),ma=mean(a),mb=mean(b);let sab=0,saa=0,sbb=0;a.forEach((v,i)=>{sab+=(v-ma)*(b[i]-mb);saa+=(v-ma)**2;sbb+=(b[i]-mb)**2;});return [q,{worlds:ok.length,r:saa&&sbb?r3(sab/Math.sqrt(saa*sbb)):null}];})),
      exchangeLevel:D(rs,r=>r.exLong.exchange),
      windowCorr:Object.fromEntries(Object.keys(rs[0].windowCorr).map(W=>[W,Object.fromEntries(Object.keys(rs[0].windowCorr[W]).map(q=>[q,D(rs,r=>r.windowCorr[W][q])]))])),
      lagCorr:Object.fromEntries(Object.keys(rs[0].lagCorr).map(L=>[L,Object.fromEntries(Object.keys(rs[0].lagCorr[L]).map(q=>[q,D(rs,r=>r.lagCorr[L][q])]))])),
      lostWithCarrier:{n:sum(rs.map(r=>r.lostWithCarrier.length)),byKind:Object.fromEntries([...new Set(rs.flatMap(r=>r.lostWithCarrier.map(x=>x.kind)))].map(q=>[q,rs.flatMap(r=>r.lostWithCarrier).filter(x=>x.kind===q).length])),
       lifespan:distribution(rs.flatMap(r=>r.lostWithCarrier.filter(x=>x.from!==null).map(x=>x.year-x.from))),carrierShare:distribution(rs.flatMap(r=>r.lostWithCarrier.map(x=>x.carrierYears/Math.max(1,x.carrierYears+x.noCarrierYears)))),
-      decays:distribution(rs.flatMap(r=>r.lostWithCarrier.map(x=>x.decays))),samples:rs.flatMap(r=>r.lostWithCarrier.map(x=>({id:r.id,...x}))).slice(0,12)}}:{})}:{}),
+      decays:distribution(rs.flatMap(r=>r.lostWithCarrier.map(x=>x.decays))),samples:rs.flatMap(r=>r.lostWithCarrier.map(x=>({id:r.id,...x}))).slice(0,S3?Infinity:12)}}:{})}:{}),
    strain:{strainedShare:D(rs,r=>r.strain.strained/Math.max(1,r.strain.districtYears)),strained8:sum(rs.map(r=>r.strain.strained8)),recoveringShare:D(rs,r=>r.strain.recovering/Math.max(1,r.strain.districtYears)),
     strainedHighCohesion:sum(rs.map(r=>r.strain.strainedHighCohesion)),strained:sum(rs.map(r=>r.strain.strained)),approxPoorLow:sum(rs.map(r=>r.strain.approxPoorLow))}}:{})};
 }

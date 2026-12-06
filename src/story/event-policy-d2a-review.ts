@@ -136,7 +136,8 @@ export interface EventDrawReceipt {
  readonly weights?:readonly CandidateWeight[]|undefined;readonly weightMs?:number|undefined;
  /** With a weight policy: the candidate the same draw selects from the same pool, in the same order, without weights. */
  readonly selectedWithout?:string|null|undefined;
- /** Issue #40 D4c-1: the districts' burden B of the year (with a hardship setting), and W1's weights and its counterfactual */
+ /** Issue #40 D4c-1: the districts' burden B of the year (with a hardship setting; D4c-5 stage 3: with any population
+  *  setting, so that H1's hardship can be read on the same state without H1), and W1's weights and its counterfactual */
  readonly burden?:number|undefined;readonly w1?:{readonly burden:number;readonly shareBefore:number;readonly shareAfter:number;readonly selectedWithout:string|null}|undefined;
 }
 /** Issue #40 D3e stage 3B: one presented branch, as the people's choice saw it (review-only audit; never persisted). */
