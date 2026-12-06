@@ -561,12 +561,13 @@ async function runWorld(c,i){
  // A + B: each world's first divergence of the course from its run without the weights (the first record that differs)
  for(const [name,v] of Object.entries(row.runs)){if(!name.endsWith('+AB')||v.status!=='ok')continue;const base=row.runs[name.slice(0,-3)];if(base?.status!=='ok')continue;
   let k=0;while(k<v.trail.length&&k<base.trail.length&&v.trail[k]===base.trail[k])k++;
-  v.ab.firstDivergence=k<Math.max(v.trail.length,base.trail.length)?Number((v.trail[k]??base.trail[k]).split('|')[0]):null;}
+  v.ab.firstDivergence=k<Math.max(v.trail.length,base.trail.length)?Math.min(...[v.trail[k],base.trail[k]].filter(Boolean).map(x=>Number(x.split('|')[0]))):null;}
  // D4c-2: each run's first divergence from base: the first record that differs (and its kind), and the first year whose
  // event draw (probability, drawn, selected) differs. The draws must not differ before the records do.
  if(D4C2){for(const [name,v] of Object.entries(row.runs)){const refName=name.endsWith('+AB')?'base+AB':D4C5&&name.endsWith('+EA')?'base+EA':'base',base=row.runs[refName];if(name===refName||v.status!=='ok'||base?.status!=='ok')continue;
   let k=0;while(k<v.trail.length&&k<base.trail.length&&v.trail[k]===base.trail[k])k++;
-  const t=k<Math.max(v.trail.length,base.trail.length)?(v.trail[k]??base.trail[k]):null;
+  // D4c-5: at the first index that differs, the earlier of the two records (either run may have the record the other lacks)
+  const t=k<Math.max(v.trail.length,base.trail.length)?[v.trail[k],base.trail[k]].filter(Boolean).sort((x,y)=>Number(x.split('|')[0])-Number(y.split('|')[0]))[0]:null;
   let j=0;while(j<v.drawLog.length&&j<base.drawLog.length&&JSON.stringify(v.drawLog[j].slice(0,4))===JSON.stringify(base.drawLog[j].slice(0,4)))j++;
   const dy=j<Math.max(v.drawLog.length,base.drawLog.length)?(v.drawLog[j]??base.drawLog[j])[0]:null,ty=t?Number(t.split('|')[0]):null;
   v.d4c2.divergence={recordYear:ty,record:t?t.split('|')[1]:null,drawYear:dy};
