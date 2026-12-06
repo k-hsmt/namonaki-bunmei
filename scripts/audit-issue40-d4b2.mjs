@@ -196,10 +196,11 @@ function d4cMeasures(c,name,r,{pop,dist,climate}){
  const inst={formed:0,lost:0,reFormed:0,activeAtEnd:Object.keys(s.memory?.legacies??{}).length},gone=new Set();
  for(const l of s.memory?.log??[]){if(l.action==='formed'){inst.formed++;if(gone.has(l.kind))inst.reFormed++;}else if(l.action==='lost'){inst.lost++;gone.add(l.kind);}}
  // 6. branches: each template's issue re-derived from the records, and why it was not presented (gap, interval, order)
+ //    an active archive practice's record is its rooting or (after a split) its inheritance: the rule counts either (D4c-5 stage 3)
  const of=(y,f)=>s.history.some(h=>h.year===y&&f(h)),m=s.observation.metrics.values;
  const issueAt={'shortage-recorded':y=>of(y,h=>/の食糧不足が続く$/.test(h.title)),arrival:y=>of(y,h=>h.kind==='arrival'),
   'bridge-lost-to-flood':y=>of(y,h=>h.kind==='building-damaged'&&/の橋が損傷する$/.test(h.title)&&(h.relatedIds??[]).some(id=>s.history.find(x=>x.id===id)?.kind==='flood')),
-  'record-keeping-began':y=>of(y,h=>h.kind==='first_archive'||/で記録の慣習が根づく$/.test(h.title)),'homes-vacated':y=>of(y,h=>h.kind==='housing-vacated'),
+  'record-keeping-began':y=>of(y,h=>h.kind==='first_archive'||/^(川辺|丘陵|入り江)(で記録の慣習が根づく|が記録の慣習を受け継ぐ)$/.test(h.title)),'homes-vacated':y=>of(y,h=>h.kind==='housing-vacated'),
   'plenty-reached':y=>y>=5&&m[y]?.[0]>=70&&m[y-1]?.[0]<70&&[0,1,2].every(i=>[0,1,2,3,4].every(k=>(caps.find(x=>x.year===y-k)?.economy.districts[i].coverage??0)>=.9))};
  const CATALOG=[['scarce-stores','shortage-recorded'],['visitors','arrival'],['bridge-lost','bridge-lost-to-flood'],['records-memory','record-keeping-began'],['vacant-homes','homes-vacated'],['surplus','plenty-reached']];
  const branches=Object.fromEntries(CATALOG.map(([k])=>[k,{held:0,presented:0,gap:0,interval:0,order:0}])),actual=s.decisions.filter(d=>d.templateId).map(d=>d.year+':'+d.templateId),made=[];
