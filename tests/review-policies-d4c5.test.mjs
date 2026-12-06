@@ -54,3 +54,20 @@ test('the choice can be observed in E0, EA and EAB, and observing changes nothin
   const back=await restoreReviewSave(await prepareReviewSave(a));assert.equal(JSON.stringify(back.terrain.review.state),JSON.stringify(s));
  }
 });
+
+// Issue #40 D4c-5 Human review ①: with B off, the receipt carries what B would have given at the same choice (the same
+// confirmed state, the same draw); it equals B's own receipt where the worlds are the same, and changes nothing.
+test('the shadow of B in E0 / EA equals B where B is on, and observing it changes nothing', async () => {
+ // seed 173 (B applied in 937), seed 114 (B void by the granary in 433)
+ for(const [seed,H] of [[173,950],[114,450]]){
+  const ea=[],eab=[];const a=await run(EA,H,seed,{choice:r=>ea.push(r)}),b=await run(EAB,H,seed,{choice:r=>eab.push(r)}),c=await run(EA,H,seed);
+  assert.equal(JSON.stringify(a.terrain.review.state),JSON.stringify(c.terrain.review.state));
+  assert.equal(ea.length,eab.length);
+  let reported=0;
+  for(const [i,r] of ea.entries()){const q=eab[i];assert.equal(r.year,q.year);assert.ok(r.shadowB,'shadow at '+r.year);assert.equal(q.shadowB,undefined);
+   assert.deepEqual(r.shadowB.factors,q.factors);assert.deepEqual(r.shadowB.report,q.report);assert.equal(r.shadowB.index,q.autonomousIndex);
+   assert.ok(r.factors.every(f=>f===1));if(q.report.length)reported++;}
+  assert.ok(reported>0,'B reported in seed '+seed);
+ }
+ const e0=[];await run(BASE,600,173,{choice:r=>e0.push(r)});assert.ok(e0.length&&e0.every(r=>r.shadowB));
+});

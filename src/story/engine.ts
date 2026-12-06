@@ -584,9 +584,12 @@ export function step(s:CivilizationState,land?:ReviewLandProgression){migrateCiv
    // Issue #40 D4c-5 (observer only): every review policy with branches may observe the choice; without B the factors are 1.
    // indexWithout: the same draw without the experience factors; indexWithoutInstitutions: without the institutions' weights.
    if(policy.observeChoice){const factors=weighted?weighted.factors:base.map(()=>1);
+    // B off: what B would have given here (the same confirmed state, the same draw); read only, for the receipt
+    const shadow=!weighted&&policy.shadowChoiceWeights?policy.shadowChoiceWeights.factors(s,e.templateId,e.actionIds,base):undefined;
     policy.observeChoice(Object.freeze({year:s.year,templateId:e.templateId,actionIds:Object.freeze([...e.actionIds]),base:Object.freeze([...base]),factors:Object.freeze([...factors]),
     weights:Object.freeze([...weights]),draw:value,autonomousIndex,indexWithout:weightedIndex(value,base),indexWithoutInstitutions:weightedIndex(value,factors),
-    report:Object.freeze(weighted?weighted.report:[]),ms:weighted?weighted.ms:0}));}
+    report:Object.freeze(weighted?weighted.report:[]),ms:weighted?weighted.ms:0,
+    ...(shadow?{shadowB:Object.freeze({factors:Object.freeze([...shadow.factors]),report:Object.freeze(shadow.report),index:weightedIndex(value,base.map((w,i)=>w*shadow.factors[i]!))})}:{})}));}
    s.lastDecisionId=proposal.templateIndex;
    s.pending={id:`choice-${s.year}`,year:s.year,question:t.question,context:`世界暦${s.year}年。${s.name}は${s.homeland}で暮らしている。どの道も、未来を約束するものではない。`,options:t.options,
     review:{ruleId:DECISION_POLICY_D2B_ID,templateId:e.templateId,actionIds:[...e.actionIds],sources:[...proposal.facts.sources],evidence:[...proposal.facts.evidence],weights,autonomousIndex}};}

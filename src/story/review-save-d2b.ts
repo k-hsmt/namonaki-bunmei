@@ -61,7 +61,9 @@ export const REVIEW_POLICIES=['hardship-linked','hardship-linked+decisions-d2b',
  // Issue #40 D4c-5 stage 0: I2-slow + I3, and the base without HL1 (each without and with A + B); stage 1: the base with A alone
  ...(['','+weights-d3e-ab'] as const).flatMap(w=>[`hardship-linked+decisions-d2b+episodes-all-d3e${w}+population-d4b-p134-L1-up-C2+recovery-d4c2-rp-s1-hl1+institutions-d4c3-i2-slow-i3+memory-d4c4-r0` as const,
   `hardship-linked+decisions-d2b+episodes-all-d3e${w}+population-d4b-p134-L1-up-C2+recovery-d4c2-rp-s1+institutions-d4c3-i3+memory-d4c4-r0` as const]),
- 'hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-a+population-d4b-p134-L1-up-C2+recovery-d4c2-rp-s1-hl1+institutions-d4c3-i3+memory-d4c4-r0'] as const;
+ 'hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-a+population-d4b-p134-L1-up-C2+recovery-d4c2-rp-s1-hl1+institutions-d4c3-i3+memory-d4c4-r0',
+ // Issue #40 D4c-5 stage 2 (Human review ①): I2-slow + I3 and C-Ix + I3 with A alone (without A: stage 0 and D4c-4 R0 above)
+ ...(['i2-slow-i3','c-ix-i3'] as const).map(k=>`hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-a+population-d4b-p134-L1-up-C2+recovery-d4c2-rp-s1-hl1+institutions-d4c3-${k}+memory-d4c4-r0` as const)] as const;
 export type ReviewPolicyName=typeof REVIEW_POLICIES[number];
 export type ReviewOperation=readonly ['advance',number,'stop'|'automatic']|readonly ['choose',number|'random'];
 export interface ReviewSave {

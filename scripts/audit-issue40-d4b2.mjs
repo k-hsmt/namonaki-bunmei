@@ -46,17 +46,20 @@ import {checkObservation} from './lib/history40-observation.mjs';
 const SET=process.env.HISTORY40_D4B2_SET??'d4b2';
 // Issue #40 D4c-2: d4c2 the nine settings; d4c2c the combination Rp + S1 and HL1 (with and without A + B; §12 stages 1-2);
 // d4c2f the final verification (§12 stage 3; HISTORY40_D4C2_FINAL names the candidate, HISTORY40_D4B2_GROUP the seed group)
-const D4C2=SET.startsWith('d4c2'),FINAL_D4C2=process.env.HISTORY40_D4C2_FINAL??'rp-s1-hl1';
+// Issue #40 D4c-5 stage 2 (docs/issue40-d4c5-design.md §11): d4c5 the six settings {base, I2-slow-i3, C-Ix-i3} × {E0, EA}
+// on p134-L1-up-C2 + Rp + S1 + HL1 + I3 + R0, measured as the D4c-2 final (recovery, troughs, the mid-recovery save)
+const D4C5=SET==='d4c5',D4C2=SET.startsWith('d4c2')||D4C5,FINAL_D4C2=process.env.HISTORY40_D4C2_FINAL??'rp-s1-hl1';
 // HISTORY40_D4B2_SET=final: D4b's final verification (Human review of #144 stage 1, Q3): the two bases with and without
 // the D3e experience weights A + B; HISTORY40_D4B2_GROUP=acceptance runs it on the independent seed group (the first ten
 // acceptance seeds of each biome, never used to set a value), tuning (default) on the 70 worlds of the comparisons
 const GROUP=process.env.HISTORY40_D4B2_GROUP??'tuning';if(!['tuning','acceptance'].includes(GROUP))throw Error('unknown seed group');
-const out=SET==='d4c2'?'artifacts/history40-d4c2':SET==='d4c2c'?'artifacts/history40-d4c2c':SET==='d4c2f'?`artifacts/history40-d4c2f-${GROUP}`:SET==='d4c1'?'artifacts/history40-d4c1':SET==='d4c0'?'artifacts/history40-d4c0':SET==='final2'?`artifacts/issue144-s2-final-${GROUP}`:SET==='c2'?'artifacts/issue144-s2':SET==='c144'?'artifacts/issue144-s1':SET==='final'?`artifacts/history40-d4b-final-${GROUP}`:'artifacts/history40-d4b2',quick=process.env.HISTORY40_D4B2_QUICK==='1';
+const out=D4C5?`artifacts/history40-d4c5-s2r-${GROUP}`:SET==='d4c2'?'artifacts/history40-d4c2':SET==='d4c2c'?'artifacts/history40-d4c2c':SET==='d4c2f'?`artifacts/history40-d4c2f-${GROUP}`:SET==='d4c1'?'artifacts/history40-d4c1':SET==='d4c0'?'artifacts/history40-d4c0':SET==='final2'?`artifacts/issue144-s2-final-${GROUP}`:SET==='c2'?'artifacts/issue144-s2':SET==='c144'?'artifacts/issue144-s1':SET==='final'?`artifacts/history40-d4b-final-${GROUP}`:'artifacts/history40-d4b2',quick=process.env.HISTORY40_D4B2_QUICK==='1';
 const [shard,shards]=(process.env.HISTORY40_D4B2_SHARD??'0/1').split('/').map(Number),merge=Number(process.env.HISTORY40_D4B2_MERGE??0);
 const HORIZON=quick?1500:5000,PER_BIOME=quick?1:10,BIOMES=quick?['steppe','grassland']:BIOME_KINDS,OBSERVE=quick?500:2500,SAVE_AFTER=quick?500:2500,SAVE_CONTINUE=quick?700:3000;
-const D3E='hardship-linked+decisions-d2b+episodes-all-d3e',SETTINGS=SET==='d4c2'?['base','r1','rp','rc','r1b1','r1b2','s1','s2','s3']:SET==='d4c2c'?['base','rp','s1','rp-s1','rp-s1-hl1','rp-s1+AB','rp-s1-hl1+AB']:SET==='d4c2f'?['base','base+AB',FINAL_D4C2,FINAL_D4C2+'+AB']:SET==='d4c1'?['base','c1n','c2b-only','h1','h1-max','h2','h1c','h1c-x','w1','h1w']:SET==='d4c0'?['p134-L1-up-C2','p134-L1-up-C2+AB']:SET==='final2'?['p134-L1-up-C1','p134-L1-up-C2','p134-L1-up-C1+AB','p134-L1-up-C2+AB']:SET==='c2'?['p134-L1-up-C1','p134-L1-up-C2','p134-L1-up-C2-half','p134-L1-up-C2-yield','p134-L1-up-C2-mean']:SET==='final'?['p134-L1-up','p134-L1-up-C1','p134-L1-up+AB','p134-L1-up-C1+AB']:SET==='c144'?['p134-L1-up','p134-L1-up-C1','p134-L1-up-C1q','p134-L1-up-C1-sea']:['p134','p134-L1','p134-L1-up','p134-S-world20','p134-S-world40','p134-S-district30','p134-S-era'];
+const D3E='hardship-linked+decisions-d2b+episodes-all-d3e',SETTINGS=D4C5?['base','base+EA','i2','i2+EA','cx','cx+EA']:SET==='d4c2'?['base','r1','rp','rc','r1b1','r1b2','s1','s2','s3']:SET==='d4c2c'?['base','rp','s1','rp-s1','rp-s1-hl1','rp-s1+AB','rp-s1-hl1+AB']:SET==='d4c2f'?['base','base+AB',FINAL_D4C2,FINAL_D4C2+'+AB']:SET==='d4c1'?['base','c1n','c2b-only','h1','h1-max','h2','h1c','h1c-x','w1','h1w']:SET==='d4c0'?['p134-L1-up-C2','p134-L1-up-C2+AB']:SET==='final2'?['p134-L1-up-C1','p134-L1-up-C2','p134-L1-up-C1+AB','p134-L1-up-C2+AB']:SET==='c2'?['p134-L1-up-C1','p134-L1-up-C2','p134-L1-up-C2-half','p134-L1-up-C2-yield','p134-L1-up-C2-mean']:SET==='final'?['p134-L1-up','p134-L1-up-C1','p134-L1-up+AB','p134-L1-up-C1+AB']:SET==='c144'?['p134-L1-up','p134-L1-up-C1','p134-L1-up-C1q','p134-L1-up-C1-sea']:['p134','p134-L1','p134-L1-up','p134-S-world20','p134-S-world40','p134-S-district30','p134-S-era'];
 const C2BASE=`${D3E}+population-d4b-p134-L1-up-C2`;
-const RUNS=Object.fromEntries(SETTINGS.map(k=>[k,D4C2?(r=>(k.endsWith('+AB')?`${D3E}+weights-d3e-ab+population-d4b-p134-L1-up-C2`:C2BASE)+(r==='base'?'':`+recovery-d4c2-${r}`))(k.replace(/\+AB$/,'')):SET==='d4c1'?(k==='base'?C2BASE:`${C2BASE}+hardship-d4c1-${k}`):k.endsWith('+AB')?`${D3E}+weights-d3e-ab+population-d4b-${k.slice(0,-3)}`:`${D3E}+population-d4b-${k}`])),SAVED=SET==='d4c2'?['r1','r1b2','s1','s3']:SET==='d4c2c'?['rp-s1','rp-s1-hl1+AB']:SET==='d4c2f'?[FINAL_D4C2,FINAL_D4C2+'+AB']:SET==='d4c1'?['h1','h1c','h1w']:SET==='d4c0'?['p134-L1-up-C2','p134-L1-up-C2+AB']:SET==='final2'?['p134-L1-up-C2','p134-L1-up-C2+AB']:SET==='c2'?['p134-L1-up-C2','p134-L1-up-C2-half']:SET==='final'?['p134-L1-up-C1','p134-L1-up-C1+AB']:SET==='c144'?['p134-L1-up-C1','p134-L1-up-C1q']:['p134-L1','p134-L1-up'],REF=SETTINGS[0];
+const D4C5_INST={base:'i3',i2:'i2-slow-i3',cx:'c-ix-i3'};
+const RUNS=Object.fromEntries(SETTINGS.map(k=>[k,D4C5?`${D3E}${k.endsWith('+EA')?'+weights-d3e-a':''}+population-d4b-p134-L1-up-C2+recovery-d4c2-rp-s1-hl1+institutions-d4c3-${D4C5_INST[k.replace(/\+EA$/,'')]}+memory-d4c4-r0`:D4C2?(r=>(k.endsWith('+AB')?`${D3E}+weights-d3e-ab+population-d4b-p134-L1-up-C2`:C2BASE)+(r==='base'?'':`+recovery-d4c2-${r}`))(k.replace(/\+AB$/,'')):SET==='d4c1'?(k==='base'?C2BASE:`${C2BASE}+hardship-d4c1-${k}`):k.endsWith('+AB')?`${D3E}+weights-d3e-ab+population-d4b-${k.slice(0,-3)}`:`${D3E}+population-d4b-${k}`])),SAVED=D4C5?['i2','cx+EA']:SET==='d4c2'?['r1','r1b2','s1','s3']:SET==='d4c2c'?['rp-s1','rp-s1-hl1+AB']:SET==='d4c2f'?[FINAL_D4C2,FINAL_D4C2+'+AB']:SET==='d4c1'?['h1','h1c','h1w']:SET==='d4c0'?['p134-L1-up-C2','p134-L1-up-C2+AB']:SET==='final2'?['p134-L1-up-C2','p134-L1-up-C2+AB']:SET==='c2'?['p134-L1-up-C2','p134-L1-up-C2-half']:SET==='final'?['p134-L1-up-C1','p134-L1-up-C1+AB']:SET==='c144'?['p134-L1-up-C1','p134-L1-up-C1q']:['p134-L1','p134-L1-up'],REF=SETTINGS[0];
 const CV_YEARS=[1000,2000,3000,4000,5000].filter(y=>y<=HORIZON);
 const SMALL=20000,SMALL_SPAN=500,FLOOR=60,LOCAL=2000;
 const failures=[],check=(ok,m)=>{if(!ok){failures.push(m);if(failures.length<=50)console.error('FAIL',m);}return ok;};
@@ -322,7 +325,7 @@ function climateMeasures(c,name,r,{pop,dist,prod,s}){
  */
 function d4c2Measures(c,name,r,{pop,dist}){
  const {s,captures}=r,W0=1001,SITES=['river-bank','hill-side','coast-inlet'],FLOORS=[0,950,2800,8500],key=name.replace(/\+AB$/,'');
- const setting=key==='base'?null:RECOVERY_SETTINGS_D4C2[key],form=setting?.reoccupy??'r0',growth=setting?.growth??'s0',hl1=setting?.links==='hl1';
+ const setting=D4C5?RECOVERY_SETTINGS_D4C2['rp-s1-hl1']:key==='base'?null:RECOVERY_SETTINGS_D4C2[key],form=setting?.reoccupy??'r0',growth=setting?.growth??'s0',hl1=setting?.links==='hl1';
  const capOf=new Map(captures.map(x=>[x.year,x])),cov=(y,i)=>capOf.get(y)?.economy.districts[i].coverage??1,short=(y,i)=>capOf.get(y)?.economy.districts[i].shortageYears??0;
  const ev=[...s.housing.events].sort((a,b)=>a.year-b.year||a.seq-b.seq),blocks=new Map(),last=new Map(),entry=new Map();
  const H={reoccupied:0,blockedR1:{years:0,stays:new Set(),people:0,blocks:0,both:0},blockedRp:{years:0,stays:new Set()},stays:[],built:0,builtWithSpare:0,stallYears:[0,0,0],
@@ -531,9 +534,14 @@ async function saves(c,policy){
  if(!world.terrain.review.state.pending)out.push(await saveAndContinue(c,policy,world,'ordinary'));
  // D4c-2: a save in the middle of the recovery: the first year after it with an underused block and a running growth counter
  if(D4C2&&policy.includes('+recovery-d4c2-')){let w=world;for(let n=0;n<600;n++){const st=w.terrain.review.state;if(st.year>=HORIZON)break;
-   if(!st.pending){const m=midState(st);if(m.underused>0&&m.growth.some(g=>g>0)){out.push(await saveAndContinue(c,policy,w,'mid-recovery'));break;}}
+   if(!st.pending){const m=midState(st);
+    // D4c-5 (§4.7): the underused blocks and the running growth counter as two separate save conditions, besides both at once
+    if(D4C5&&m.underused>0&&!out.some(x=>x.mode==='mid-underused'))out.push(await saveAndContinue(c,policy,w,'mid-underused'));
+    if(D4C5&&m.growth.some(g=>g>0)&&!out.some(x=>x.mode==='mid-growth'))out.push(await saveAndContinue(c,policy,w,'mid-growth'));
+    if(m.underused>0&&m.growth.some(g=>g>0)&&!out.some(x=>x.mode==='mid-recovery'))out.push(await saveAndContinue(c,policy,w,'mid-recovery'));
+    if(['mid-recovery',...(D4C5?['mid-underused','mid-growth']:[])].every(k=>out.some(x=>x.mode===k)))break;}
    w=st.pending?await chooseReviewWorld(w,'random'):await advanceReviewWorld(w,1,'stop');}
-  if(!out.some(x=>x.mode==='mid-recovery'))out.push({status:'none',policy,mode:'mid-recovery'});}
+  for(const k of ['mid-recovery',...(D4C5?['mid-underused','mid-growth']:[])])if(!out.some(x=>x.mode===k))out.push({status:'none',policy,mode:k});}
  world=await advanceReviewWorld(world,HORIZON-world.terrain.review.state.year,'stop');
  out.push(world.terrain.review.state.pending?await saveAndContinue(c,policy,world,'branch'):{status:'none',policy,mode:'branch'});
  return out;
@@ -556,7 +564,7 @@ async function runWorld(c,i){
   v.ab.firstDivergence=k<Math.max(v.trail.length,base.trail.length)?Number((v.trail[k]??base.trail[k]).split('|')[0]):null;}
  // D4c-2: each run's first divergence from base: the first record that differs (and its kind), and the first year whose
  // event draw (probability, drawn, selected) differs. The draws must not differ before the records do.
- if(D4C2){for(const [name,v] of Object.entries(row.runs)){const refName=name.endsWith('+AB')?'base+AB':'base',base=row.runs[refName];if(name===refName||v.status!=='ok'||base?.status!=='ok')continue;
+ if(D4C2){for(const [name,v] of Object.entries(row.runs)){const refName=name.endsWith('+AB')?'base+AB':D4C5&&name.endsWith('+EA')?'base+EA':'base',base=row.runs[refName];if(name===refName||v.status!=='ok'||base?.status!=='ok')continue;
   let k=0;while(k<v.trail.length&&k<base.trail.length&&v.trail[k]===base.trail[k])k++;
   const t=k<Math.max(v.trail.length,base.trail.length)?(v.trail[k]??base.trail[k]):null;
   let j=0;while(j<v.drawLog.length&&j<base.drawLog.length&&JSON.stringify(v.drawLog[j].slice(0,4))===JSON.stringify(base.drawLog[j].slice(0,4)))j++;
@@ -687,11 +695,17 @@ function summaryOf(name){
    const comp=k=>{const dec=tr.filter(t=>t[k].status!=='unchanged');return {decreased:dec.length,back:dec.filter(t=>t[k].status==='back').length,notWithin300:dec.filter(t=>t[k].status==='not-within-300').length,censored:dec.filter(t=>t[k].status==='censored').length,
     backRate:dec.filter(t=>t[k].status!=='censored').length?r3(dec.filter(t=>t[k].status==='back').length/dec.filter(t=>t[k].status!=='censored').length):null,years:distribution(dec.filter(t=>t[k].status==='back').map(t=>t[k].years))};};
    // the same trough (world, district, trough year within 10) in the base run: its status there and here, per component
-   const baseKey=name.endsWith('+AB')?'base+AB':'base',matched=name===baseKey||!RUNS[baseKey]?null:(()=>{const out={};
-    for(const k of ['people','occupied','intact','scale']){const m={pairs:0,unmatched:0,cross:{}};
-     for(const w of ok){const b=w.runs[baseKey];if(b?.status!=='ok'||!b.d4c2)continue;
-      for(const t of R(w).d4c2.troughs){const u=b.d4c2.troughs.find(u=>u.district===t.district&&Math.abs(u.trough-t.trough)<=10);
-       if(!u){m.unmatched++;continue;}m.pairs++;const key=u[k].status+'>'+t[k].status;m.cross[key]=(m.cross[key]??0)+1;}}
+   // D4c-5 (Human review ①): one to one. Each district's pairs within 10 years are taken nearest first; a tie goes to the
+   // earlier base trough, then the earlier trough here; each trough is used once. Unmatched counted on both sides.
+   const baseKey=name.endsWith('+AB')?'base+AB':D4C5&&name.endsWith('+EA')?'base+EA':'base',matched=name===baseKey||!RUNS[baseKey]?null:(()=>{const out={};
+    const pairsOf=(a,b)=>{const cand=[];a.forEach((t,i)=>b.forEach((u,j)=>{if(u.district===t.district&&Math.abs(u.trough-t.trough)<=10)cand.push([Math.abs(u.trough-t.trough),u.trough,t.trough,i,j]);}));
+     cand.sort((x,y)=>x[0]-y[0]||x[1]-y[1]||x[2]-y[2]);const ua=new Set(),ub=new Set(),p=[];let ties=0;
+     for(const [d,,,i,j] of cand){if(ua.has(i)||ub.has(j))continue;if(cand.some(x=>x!==undefined&&x[0]===d&&((x[3]===i&&x[4]!==j&&!ub.has(x[4]))||(x[4]===j&&x[3]!==i&&!ua.has(x[3])))))ties++;ua.add(i);ub.add(j);p.push([i,j]);}
+     return {p,unA:a.length-ua.size,unB:b.length-ub.size,ties};};
+    for(const k of ['people','occupied','intact','scale']){const m={pairs:0,unmatched:0,unmatchedBase:0,ties:0,cross:{}};
+     for(const w of ok){const b=w.runs[baseKey];if(b?.status!=='ok'||!b.d4c2)continue;const T=R(w).d4c2.troughs,U=b.d4c2.troughs,q=pairsOf(T,U);
+      m.unmatched+=q.unA;m.unmatchedBase+=q.unB;m.ties+=q.ties;
+      for(const [i,j] of q.p){const t=T[i],u=U[j];m.pairs++;const key=u[k].status+'>'+t[k].status;m.cross[key]=(m.cross[key]??0)+1;}}
      out[k]=m;}return out;})();
    const perDwell=i=>[0,1,2,3].map(q=>{const yrs=sum(x=>x.scale[i].years[q]);return yrs?r3(1000*sum(x=>x.scale[i].downsFrom[q])/yrs):null;});
    return {matchedTroughs:matched,

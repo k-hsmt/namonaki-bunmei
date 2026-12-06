@@ -148,6 +148,9 @@ export interface ChoiceDrawReceipt {
  /** Issue #40 D4c-5: the same draw with the institutions' weights removed (the factors alone; 1 without B). */
  readonly indexWithoutInstitutions:number;
  readonly report:readonly CandidateWeight[];readonly ms:number;
+ /** Issue #40 D4c-5 (observer only, B off): what B would have done at this choice, from the same confirmed state and the
+  *  same draw — the factors, their report and the index. No rng, no state change; absent when B is on or with no episodes. */
+ readonly shadowB?:{readonly factors:readonly number[];readonly report:readonly CandidateWeight[];readonly index:number};
 }
 export interface EventPolicyInternal {
  readonly ruleId:typeof EVENT_POLICY_D2A_ID;readonly setting:EventPolicySetting;
@@ -164,8 +167,10 @@ export interface EventPolicyInternal {
  readonly weights?:EventWeightPolicy;
  /** Issue #40 D3e stage 3B: experience weights on the people's own choice of a branch. */
  readonly choiceWeights?:ChoiceWeightPolicy;
- /** Review-only audit tap: one frozen receipt per branch presented (with choice weights only). */
+ /** Review-only audit tap: one frozen receipt per branch presented. */
  readonly observeChoice?:(receipt:ChoiceDrawReceipt)=>void;
+ /** Issue #40 D4c-5: with the choice observed and B off, B is computed for the receipt only (never used for the choice). */
+ readonly shadowChoiceWeights?:ChoiceWeightPolicy;
  /** Issue #40 D4a: the support of knowledge, culture, exchange and four institutions (story/indicator-support-d4a-review). */
  readonly indicators?:IndicatorSupportSetting;
  /** Review-only audit tap: one frozen receipt per year (support and changes) and per choice (changes). */
@@ -202,7 +207,7 @@ export function createEventPolicyD2a(setting:EventPolicySetting,options:{readonl
  if(options.recovery!==undefined&&(!isRecoverySetting(options.recovery)||!options.population))throw Error('event policy: a recovery setting needs a population setting');
  if(options.institutions!==undefined&&(!isInstitutionSetting(options.institutions)||!options.population||options.population.knowledgeYield))throw Error('event policy: an institution setting needs a population setting without P2');
  if(options.memory!==undefined&&(!isMemorySetting(options.memory)||!options.population))throw Error('event policy: a memory setting needs a population setting');
- const policy=Object.freeze({ruleId:EVENT_POLICY_D2A_ID,setting,facts:confirmedEventFacts,...(options.climateDeviation?{climateDeviation:options.climateDeviation}:{}),...(options.observeDraw?{observeDraw:options.observeDraw}:{}),...(options.decisions?{decisions:true}:{}),...(options.episodes?{episodes:options.episodes}:{}),...(options.weights?{weights:options.weights}:{}),...(options.choiceWeights?{choiceWeights:options.choiceWeights}:{}),...(options.observeChoice?{observeChoice:options.observeChoice}:{}),...(options.indicators?{indicators:options.indicators}:{}),...(options.observeIndicators?{observeIndicators:options.observeIndicators}:{}),...(options.population?{population:options.population}:{}),
+ const policy=Object.freeze({ruleId:EVENT_POLICY_D2A_ID,setting,facts:confirmedEventFacts,...(options.climateDeviation?{climateDeviation:options.climateDeviation}:{}),...(options.observeDraw?{observeDraw:options.observeDraw}:{}),...(options.decisions?{decisions:true}:{}),...(options.episodes?{episodes:options.episodes}:{}),...(options.weights?{weights:options.weights}:{}),...(options.choiceWeights?{choiceWeights:options.choiceWeights}:{}),...(options.observeChoice?{observeChoice:options.observeChoice}:{}),...(options.observeChoice&&!options.choiceWeights&&options.episodes?{shadowChoiceWeights:EXPERIENCE_WEIGHTS_POLICY_D3E_B}:{}),...(options.indicators?{indicators:options.indicators}:{}),...(options.observeIndicators?{observeIndicators:options.observeIndicators}:{}),...(options.population?{population:options.population}:{}),
   eligible:(kind:string,facts:ConfirmedEventFacts)=>{const r=EVENT_REQUIREMENTS[kind];if(r===undefined)throw Error('event policy: no requirement for '+kind);return meetsRequirement(r,facts);},
   ...(options.hardship?{hardship:options.hardship}:{}),...(options.recovery?{recovery:options.recovery}:{}),...(options.institutions?{institutions:options.institutions}:{}),...(options.memory?{memory:options.memory}:{}),
   drawProbability:options.hardship?((h:import('./hardship-d4c1-review.js').HardshipSettingD4c1)=>(s:CivilizationState)=>.07+.40*hardshipD4c1(s,h))(options.hardship):DRAW_PROBABILITY[setting]});
