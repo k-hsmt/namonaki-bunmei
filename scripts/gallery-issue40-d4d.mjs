@@ -397,7 +397,7 @@ async function htmlPhase(){
  // --- index ---
  const M=sel.metrics,metricCols=[['popLate','後期の人口'],['density','記録の密度/100年'],['districtMin','地区の最小'],['maxFall100','100年の最大の下落'],['unrecoveredTroughs','戻らない谷'],['civGap','文明の空白'],['crisis','危機の記録'],['ups','規模の上昇'],['downs','規模の減少'],['smallStableLongest','small-stable 最長'],['lives','制度の一生']];
  const rankOf=Object.fromEntries(metricCols.map(([k])=>[k,new Map(M[k].map(x=>[x.id,x]))]));
- let idx=`<h1>名もなき文明 Issue #40 D4d 比較ギャラリー</h1><div class="card">方針: <code>${esc(sel.policy)}</code><br>コミット: <code>${esc(sel.commit)}</code><br>群: acceptance の各生物群系の最初の10（70世界）。<b>この群は D4c の比較の監査に使ったので、完全な未見の群ではありません。</b><br>選定の基準は設計書 §9.3 に事前に固定し、選んだ後に変えていません。数値と年代記は実測から作り、描き足していません。</div>
+ let idx=`<h1>名もなき文明 Issue #40 D4d 比較ギャラリー</h1><div class="card">方針: <code>${esc(sel.policy)}</code><br>選定の実行のコミット: <code>${esc(sel.commit)}</code>・ギャラリーの生成のコミット: <code>${esc(commit())}</code><br>群: acceptance の各生物群系の最初の10（70世界）。<b>この群は D4c の比較の監査に使ったので、完全な未見の群ではありません。</b><br>選定の基準は設計書 §9.3 に事前に固定し、選んだ後に変えていません。数値と年代記は実測から作り、描き足していません。</div>
  <p class="mut">各世界のページの順：景観 → 推移 → 制度・エピソード・選択 → 観測の記録の欄 → E1 → 年代記の全件 → 検証。</p><nav class="toc"><a href="#dist">1. 70世界の分布と選定</a><a href="#worlds">2–3. 世界</a><a href="#old">4. 旧規則との比較</a><a href="#e1">5. E1 と全体の判断</a><a href="#v">検証</a></nav>
  <h2 id="dist">1. 全70世界の分布と選定</h2><h3>選定の結果</h3><table><tr><th>基準</th><th>世界</th><th>値</th><th>注記</th></tr>${Object.entries(sel.pick).map(([k,p])=>`<tr><td>${esc(critName(k))}</td><td>${p?`<a href="${p.id}.html">${p.id}</a>`:'該当なし'}</td><td><code>${esc(JSON.stringify(p?.value)?.slice(0,260))}</code></td><td>${esc(p?.note??'')}</td></tr>`).join('')}</table>
  <p>選ばれた世界: ${sel.chosen.length}（重複の分だけ 24 より少ない。次の順位で補っていません）。</p>
@@ -437,7 +437,7 @@ async function htmlPhase(){
   const A=w.adopted,P=w.production,r=rmap.get(w.id),crit=sel.chosen.find(c=>c.id===w.id).criteria;
   const bands=(w.row.excursions??[]).filter(x=>x.kind!=='none').map(x=>({from:x.year,to:x.year+300,c:EXC[x.kind],t:`${x.year} ${x.kind} fall ${x.fall}`}));
   const dcol=['#2b6cb0','#38a169','#d69e2e'];
-  let h=`<p><a href="index.html">← 目次</a></p><h1>${w.id}</h1><div class="card">seed ${w.seed}・生物群系 ${esc(w.biome)}・群の中の番号 ${w.rank+1}・方針 <code>${esc(POLICY)}</code>・コミット <code>${esc(sel.commit)}</code><br>
+  let h=`<p><a href="index.html">← 目次</a></p><h1>${w.id}</h1><div class="card">seed ${w.seed}・生物群系 ${esc(w.biome)}・群の中の番号 ${w.rank+1}・方針 <code>${esc(POLICY)}</code>・生成のコミット <code>${esc(commit())}</code><br>
   選ばれた基準: ${crit.map(k=>`<b>${esc(critName(k))}</b>（値 <code>${esc(JSON.stringify(sel.pick[k]?.value)?.slice(0,200))}</code>${sel.pick[k]?.note?' '+esc(sel.pick[k].note):''}）`).join('<br>')}</div>
   <h2>景観</h2><p>本番の描画（320×180）をそのまま。表示の倍率 <select id="zoom"><option value="1">1倍</option><option value="2" selected>2倍</option><option value="3">3倍</option></select>（整数倍・補間なし）。上段が採用案、下段が旧規則（同じ seed・同じ地区・同じ暦年）。</p>`;
   for(const y of w.years){if(!y.inWindow){h+=`<div class="yr"><h4>${y.year}年 — ${y.labels.map(esc).join('・')}</h4><p class="mut">観測の窓の外（描いていません）</p></div>`;continue;}
@@ -481,7 +481,7 @@ async function htmlPhase(){
    chronicle:{adopted:w.adopted.chronicle.length,production:w.production.chronicle.length},productionHas:w.production.has}:{id:w.id,status:w.status??'failed',error:w.error??null}),
   render:render.results.map(({ms,...r})=>r),fails:{select:sel.fails,worlds:worldFails,render:render.fails}};
  const json=JSON.stringify(results,(k,v)=>k==='weightMs'||k==='ms'?undefined:v);
- await writeFile(`${OUT}/site/report.json`,JSON.stringify({resultsSha256:sha(json),commit:sel.commit,generated:new Date().toISOString(),results:JSON.parse(json)},null,1));
+ await writeFile(`${OUT}/site/report.json`,JSON.stringify({resultsSha256:sha(json),commit:commit(),selectionCommit:sel.commit,generated:new Date().toISOString(),results:JSON.parse(json)},null,1));
  await rm(`${OUT}/site/png`,{recursive:true,force:true});execSync(`cp -r "${OUT}/png" "${OUT}/site/png"`);await rm(`${OUT}/site/png/render.json`,{force:true});
  await rm(`${OUT}/d4d-gallery.zip`,{force:true});execSync(`cd "${OUT}" && mv site d4d-gallery && zip -qr d4d-gallery.zip d4d-gallery && mv d4d-gallery site`);
  console.log('resultsSha256',sha(json),'fails',results.fails.select.length+worldFails.length+render.fails.length);
