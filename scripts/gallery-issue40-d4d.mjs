@@ -7,7 +7,7 @@
 // PHASE=render: the landscapes in Chromium (320×180, the production renderer), from the 5000-year state and from the
 //   world stopped at each year (V3), adopted and old rule → .../png/.
 // PHASE=html: the gallery (index.html, one page per world), report.json, the ZIP.
-import {mkdir,writeFile,readFile,rm} from 'node:fs/promises';
+import {mkdir,writeFile,readFile,rm,readdir} from 'node:fs/promises';
 import {existsSync,readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {execSync} from 'node:child_process';
@@ -174,7 +174,7 @@ async function selectPhase(){
 
 
 // ---- the years shown (§9.4) ----
-export function yearsOf(row,picks){const Y=[],add=(y,label)=>{const e=Y.find(x=>x.year===y);if(e){if(!e.labels.includes(label))e.labels.push(label);}else Y.push({year:y,labels:[label]});};
+export function yearsOf(row,picks,extra=[]){const Y=[],add=(y,label)=>{const e=Y.find(x=>x.year===y);if(e){if(!e.labels.includes(label))e.labels.push(label);}else Y.push({year:y,labels:[label]});};
  for(const y of [0,100,300,1000,2000,3000,4000,5000])add(y,'固定');
  const ex=(row.excursions??[]).filter(x=>x.year>=W0&&x.fall<=-.1).sort((a,b)=>a.fall-b.fall||a.year-b.year)[0];
  if(ex){const T=ex.year+ex.troughLag;add(ex.year-100,'最大の振れの前');add(ex.year,`振れの始まり（${ex.kind}）`);add(T,'振れの底');add(T+100,'振れの底+100');add(T+300,'振れの底+300');
@@ -186,6 +186,7 @@ export function yearsOf(row,picks){const Y=[],add=(y,label)=>{const e=Y.find(x=>
   if(k==='T2'){const t=v.trough;add(t.peakYear,'T2 谷の最大');add(t.trough,'T2 谷の底');add(t.trough+100,'T2 底+100');add(t.trough+300,'T2 底+300');if(t.years!==null)add(t.trough+t.years,'T2 戻り');}
   if(k==='F3'){add(v.peakYear,'F3 谷の最大');add(v.trough,'F3 谷の底');add(v.trough+100,'F3 底+100');add(v.trough+300,'F3 底+300');if(v.back!==null)add(v.back,'F3 戻り');}
   if(k==='S2')add(v.at,'S2 最大の下落の年');}
+ for(const e of extra)add(e.year,e.label);
  return Y.sort((a,b)=>a.year-b.year).map(x=>({...x,inWindow:x.year>=0&&x.year<=HORIZON}));}
 
 // ---- one world's page (adopted) ----
@@ -207,6 +208,8 @@ function sceneLedger(sess,s,y,i){const snap=observeWorldSession(sess,y,i),v=site
  const a=JSON.stringify(snap.objects.filter(o=>o.kind!=='ruin'&&o.kind!=='memorial').map(o=>o.id+':'+o.condition).sort()),b=JSON.stringify((v?.buildings??[]).map(o=>o.id+':'+o.condition).sort());
  const pop=observationAt(s.observation,y)?.residents?.[i]?.population??null;
  return {buildings:a===b,population:(snap.local?.population??null)===pop,objects:snap.objects.length,scale:v?.scale??null,people:pop};}
+/** T5's theme years (§11): the flood record the experience roots in, and the year the experience formed. */
+export const t5Years=t5=>(t5?.experiences??[]).flatMap(e=>[...(e.rootYear!==null?[{year:e.rootYear,label:'T5 洪水の記録'}]:[]),{year:e.formed,label:'T5 経験の成立'}]);
 /** T5: the flood, the experience, the dike-in draw, the works after (records and the run's receipt; nothing inferred). */
 function t5Data(s,d){if(!d)return null;const by=new Map(s.history.map(h=>[h.id,h]));
  const ex=experiencesThrough(s,d.year-1).filter(e=>e.type==='flood-damage').map(e=>({root:e.root,rootYear:by.get(e.root)?.year??null,rootTitle:by.get(e.root)?.title??null,rootBody:by.get(e.root)?.body??null,
@@ -247,6 +250,39 @@ async function v8(c,final){const out={id:c.id,status:'none'};
  check(out.restoredSame&&out.trailSame&&out.finalSame,`V8 ${c.id}: the restored world differs`);check(out.finalIsSelect,`V8 ${c.id}: the stepped world differs from the selection run`);
  return out;}
 
+/** V8 (scale falls, §11): from the 5000-year ledger, the years a district's scale fell (1001..5000); the world is advanced
+ *  to the year before (a confirmed state), saved, restored, and both stepped year by year through the fall and 300 years
+ *  on (the whole state compared every year), then to 5000. */
+async function v8Down(id,seed,stateSha,final,limit=3){
+ const falls=[];for(let y=W0;y<=HORIZON;y++)for(const i of [0,1,2]){const a=siteAt(final.observation.sites,i,y-1),b=siteAt(final.observation.sites,i,y);if(a&&b&&b.scale<a.scale)falls.push({year:y,district:i,from:a.scale,to:b.scale});}
+ const out={id,falls:falls.length,cases:[]};let w=await runAdopted(seed,W0-1);
+ const site=(s,i,y)=>{const v=siteAt(s.observation.sites,i,y);return {scale:v?.scale??null,growthRule:s.observation.sites[i]?.growthRule??null,growthCount:s.observation.sites[i]?.growthCount??null,
+  buildings:sha(JSON.stringify(v?.buildings??[]))};};
+ const look=s=>({year:s.year,sites:[0,1,2].map(i=>site(s,i,s.year)),housing:sha(JSON.stringify(housingAt(s.housing,s.year))),state:sha(JSON.stringify(s))});
+ for(const f of falls.filter((f,k,a)=>a.findIndex(x=>x.district===f.district)===k||k<1).slice(0,limit)){
+  const to=f.year-1;while(w.terrain.review.state.year<to||pending(w)){const st=w.terrain.review.state;w=st.pending?await chooseReviewWorld(w,'random'):await advanceReviewWorld(w,to-st.year,'automatic');}
+  const before=look(w.terrain.review.state);
+  const json=JSON.stringify(await prepareReviewSave(w)),restored=await restoreReviewSave(JSON.parse(json));
+  const c={...f,saveYear:to,saveBytes:json.length,restoredSame:JSON.stringify(restored.terrain.review.state)===JSON.stringify(w.terrain.review.state),before};
+  const trail=async x=>{const t=[];const end=Math.min(HORIZON,f.year+300);while(x.terrain.review.state.year<end||pending(x)){const st=x.terrain.review.state;x=st.pending?await chooseReviewWorld(x,'random'):await advanceReviewWorld(x,1,'automatic');if(!pending(x))t.push(look(x.terrain.review.state));}
+   const atFall=t.find(e=>e.year===f.year);
+   while(x.terrain.review.state.year<HORIZON||pending(x)){const st=x.terrain.review.state;x=st.pending?await chooseReviewWorld(x,'random'):await advanceReviewWorld(x,HORIZON-st.year,'automatic');}
+   return {t,atFall,final:sha(JSON.stringify(x.terrain.review.state))};};
+  const a=await trail(w),b=await trail(restored);
+  c.years=a.t.length;c.trailSame=JSON.stringify(a.t)===JSON.stringify(b.t);c.finalSame=a.final===b.final;c.finalIsSelect=a.final===stateSha;
+  c.atFall={continued:a.atFall,restored:b.atFall};c.fellInBoth=a.atFall?.sites[f.district].scale===f.to&&b.atFall?.sites[f.district].scale===f.to;
+  // the S1 counter at the fall: reset by the scale change (the continued world)
+  check(c.restoredSame&&c.trailSame&&c.finalSame&&c.finalIsSelect&&c.fellInBoth,`V8-down ${id} ${f.year} ${f.district}: differs`);
+  out.cases.push(c);}
+ return out;}
+async function v8DownPhase(){
+ const sel=JSON.parse(await readFile(`${OUT}/select/selection.json`,'utf8')),rows=new Map(sel.worlds.map(r=>[r.id,r]));
+ const ids=(process.env.HISTORY40_D4D_ONLY??'tundra-8').split(','),res=[];
+ for(const id of ids){const r=rows.get(id),t0=performance.now();const final=(await runAdopted(r.seed)).terrain.review.state;
+  check(sha(JSON.stringify(final))===r.stateSha,`V8-down ${id}: the run differs from the selection run`);
+  const o=await v8Down(id,r.seed,r.stateSha,final);o.ms=Math.round(performance.now()-t0);res.push(o);console.log(id,JSON.stringify(o.cases.map(c=>[c.year,c.district,c.from,c.to,c.restoredSame,c.trailSame,c.finalSame,c.fellInBoth])));}
+ await writeFile(`${OUT}/v8down.json`,JSON.stringify({results:res,fails},null,1));console.log('fails',fails.length);}
+
 // ---- the old rule (production) ----
 async function runProduction(seed,to=HORIZON){let w=(await createNewArchitectureWorld(seed)).architecture;
  while(w.terrain.review.state.year<to||w.terrain.review.state.pending){const s=w.terrain.review.state;w=s.pending?await chooseArchitectureWorld(w,'random'):await advanceArchitectureWorld(w,to-s.year,'automatic');}
@@ -264,7 +300,11 @@ function productionData(s){
 async function worldsShard(){
  const sel=JSON.parse(await readFile(`${OUT}/select/selection.json`,'utf8')),rowsById=new Map(sel.worlds.map(r=>[r.id,r]));
  const only=process.env.HISTORY40_D4D_ONLY?.split(','),mine=sel.chosen.filter((_,k)=>k%shards===shard).filter(c=>!only||only.includes(c.id));await mkdir(`${OUT}/worlds`,{recursive:true});
- for(const ch of mine){const row=rowsById.get(ch.id),t0=performance.now();const years=yearsOf(row,sel.pick),Ys=years.filter(y=>y.inWindow).map(y=>y.year);
+ for(const ch of mine){const row=rowsById.get(ch.id),t0=performance.now();
+  // T5: the flood and the experience's years, read from a run to the dike-in draw (the same run; nothing saved)
+  let extra=[];if(ch.criteria.includes('T5')&&sel.pick.T5){const d0=[];const w0=await runAdopted(row.seed,sel.pick.T5.value.year,{observe:{draw:d=>d0.push(d)}});
+   extra=t5Years(t5Data(w0.terrain.review.state,d0.find(d=>d.year===sel.pick.T5.value.year&&d.weights&&d.selected!==d.selectedWithout&&d.selected==='dike')));}
+  const years=yearsOf(row,sel.pick,extra),Ys=years.filter(y=>y.inWindow).map(y=>y.year);
   try{
    // adopted: stopped at every shown year (E1 and the state's hash there), with the draws observed
    const draws=[],stopped={};
@@ -295,7 +335,8 @@ async function renderPhase(){
  const {spawn}=await import('node:child_process'),{once}=await import('node:events'),{chromium}=await import('playwright');
  const sel=JSON.parse(await readFile(`${OUT}/select/selection.json`,'utf8')),rows=new Map(sel.worlds.map(r=>[r.id,r]));
  const only=process.env.HISTORY40_D4D_ONLY?.split(',');
- const jobs=sel.chosen.filter(c=>!only||only.includes(c.id)).map(c=>{const r=rows.get(c.id);return {id:c.id,seed:r.seed,stateSha:r.stateSha,years:yearsOf(r,sel.pick).filter(y=>y.inWindow).map(y=>y.year)};});
+ const jobs=[];for(const c of sel.chosen.filter(c=>!only||only.includes(c.id))){const r=rows.get(c.id);const wd=JSON.parse(await readFile(`${OUT}/worlds/${c.id}.json`,'utf8'));
+  jobs.push({id:c.id,seed:r.seed,stateSha:r.stateSha,years:yearsOf(r,sel.pick,t5Years(wd.t5)).filter(y=>y.inWindow).map(y=>y.year)});}
  const PORT=Number(process.env.D4D_PORT??5431);
  const server=spawn(process.execPath,['scripts/serve.mjs'],{env:{...process.env,PORT:String(PORT)},stdio:['ignore','pipe','pipe']});
  let browser;const results=[];
@@ -424,12 +465,14 @@ async function htmlPhase(){
  系列の不足の記録 ${es.shortages.toLocaleString()} のうち、正式なエピソードの遷移に引用されない記録 ${es.notInEpisodes.toLocaleString()}（${r3(es.notInEpisodes/es.shortages*100)}%）。未分類 ${es.unclassified}。<br>
  期間の長い系列（上位10）: ${es.longest.map(x=>`${x.id} ${x.span}年/${x.records}件`).join('、')}</div>
  <h3>全体の判断（Human が書く）</h3><p>採用案を観測の体験として受け入れるか（D4d の停止線）、E2 の要否、D5 へ申し送る事項。</p><textarea data-k="overall"></textarea><p><button id="export">記入した内容を JSON で保存</button> <span class="mut">記入はこのブラウザにだけ残ります。</span></p>`;
+ const v8down=[],v8downFails=[];for(const f of (await readdir(OUT)).filter(f=>/^v8down-.+\.json$/.test(f)).sort()){const x=JSON.parse(await readFile(`${OUT}/${f}`,'utf8'));v8down.push(...x.results);v8downFails.push(...x.fails);}
  idx+=`<h2 id="v">検証の要約</h2><p>report.json に全件があります。</p><table><tr><th>検証</th><th>結果</th></tr>
  <tr><td>V1 選定の再現（70世界の状態のハッシュ・照合の値）</td><td>${sel.v1.filter(x=>Object.values(x).every(v=>v===true||typeof v==='string')).length}/${sel.v1.length}</td></tr>
  <tr><td>V2 E1 の過去の観測（各年、止めた世界と 5000年の世界）</td><td>${worlds.filter(w=>w.adopted).reduce((a,w)=>a+Object.values(w.adopted.v2).filter(Boolean).length,0)}/${worlds.filter(w=>w.adopted).reduce((a,w)=>a+Object.keys(w.adopted.v2).length,0)}</td></tr>
  <tr><td>V3 景観の過去の観測（画素。採用案・旧規則）</td><td>${render.results.reduce((a,r)=>a+r.v3.filter(x=>x.same).length,0)}/${render.results.reduce((a,r)=>a+r.v3.length,0)}</td></tr>
  <tr><td>V5 景観と台帳</td><td>${worlds.filter(w=>w.adopted).reduce((a,w)=>a+Object.values(w.adopted.v5).flat().filter(x=>x.buildings&&x.population).length,0)}/${worlds.filter(w=>w.adopted).reduce((a,w)=>a+Object.values(w.adopted.v5).flat().length,0)}</td></tr>
  <tr><td>V8 回復の途中の保存と復帰（自然の実行）</td><td>${worlds.filter(w=>w.v8?.status==='found').length} 世界で状態が見つかった・${worlds.filter(w=>w.v8&&w.v8.status!=='found').length} 世界で見つからない。一致 ${worlds.filter(w=>w.v8?.status==='found'&&w.v8.restoredSame&&w.v8.trailSame&&w.v8.finalSame).length}</td></tr>
+ <tr><td>V8 規模の下降をまたぐ保存と復帰（§11）</td><td>${v8down.length?v8down.map(o=>`${o.id}: 下降 ${o.falls}回のうち ${o.cases.length}件を確認。${o.cases.map(c=>`${c.year}年 ${SITES[c.district]} ${c.from}→${c.to}（${c.saveYear}年に保存・復帰。${c.years}年を毎年比較）復帰 ${yesno(c.restoredSame)}・毎年の状態 ${yesno(c.trailSame)}・5000年 ${yesno(c.finalSame)}・下降が両方で起きた ${yesno(c.fellInBoth)}`).join('／')}`).join('<br>'):'未実行'}</td></tr>
  <tr><td>ブラウザと Node の最終の状態</td><td>${render.results.filter(r=>r.sameAsNode).length}/${render.results.length}</td></tr></table>`;
  await writeFile(`${OUT}/site/index.html`,page('D4d 比較ギャラリー',idx,NOTES_JS));
  // --- one page per world ---
@@ -479,16 +522,17 @@ async function htmlPhase(){
   worlds:worlds.map(w=>w.adopted?{id:w.id,criteria:w.criteria,years:w.years,stateSha:w.adopted.stateSha,productionSha:w.production.stateSha,init:w.init,v2:w.adopted.v2,v5:w.adopted.v5,v8:w.v8,
    e1Years:w.adopted.e1Years,e1:{series:w.adopted.e1.series.length,unclassified:w.adopted.e1.unclassified},dikeIn:w.adopted.dikeIn,t5:w.t5?{receipt:{...w.t5.receipt},experiences:w.t5.experiences,dikeRecords:w.t5.dikeRecords,later:w.t5.later,waterworks:w.t5.waterworks}:null,
    chronicle:{adopted:w.adopted.chronicle.length,production:w.production.chronicle.length},productionHas:w.production.has}:{id:w.id,status:w.status??'failed',error:w.error??null}),
-  render:render.results.map(({ms,...r})=>r),fails:{select:sel.fails,worlds:worldFails,render:render.fails}};
+  render:render.results.map(({ms,...r})=>r),v8down,fails:{select:sel.fails,worlds:worldFails,render:render.fails,v8down:v8downFails}};
  const json=JSON.stringify(results,(k,v)=>k==='weightMs'||k==='ms'?undefined:v);
  await writeFile(`${OUT}/site/report.json`,JSON.stringify({resultsSha256:sha(json),commit:commit(),selectionCommit:sel.commit,generated:new Date().toISOString(),results:JSON.parse(json)},null,1));
  await rm(`${OUT}/site/png`,{recursive:true,force:true});execSync(`cp -r "${OUT}/png" "${OUT}/site/png"`);await rm(`${OUT}/site/png/render.json`,{force:true});
  await rm(`${OUT}/d4d-gallery.zip`,{force:true});execSync(`cd "${OUT}" && mv site d4d-gallery && zip -qr d4d-gallery.zip d4d-gallery && mv d4d-gallery site`);
- console.log('resultsSha256',sha(json),'fails',results.fails.select.length+worldFails.length+render.fails.length);
+ console.log('resultsSha256',sha(json),'fails',results.fails.select.length+worldFails.length+render.fails.length+v8downFails.length);
 }
 
 const MAIN=import.meta.url===new URL('file://'+process.argv[1]).href;
 if(MAIN&&PHASE==='select')await selectPhase();
 if(MAIN&&PHASE==='worlds')await worldsShard();
 if(MAIN&&PHASE==='render')await renderPhase();
+if(MAIN&&PHASE==='v8down')await v8DownPhase();
 if(MAIN&&PHASE==='html'){await mkdir(`${OUT}/site`,{recursive:true});await htmlPhase();}
