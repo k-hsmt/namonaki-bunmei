@@ -112,18 +112,22 @@ async function runC(c){const t0=performance.now(),marks=[100,500,1000,1500,2000,
 
 async function main(){
  await mkdir(`${OUT}/${SET}`,{recursive:true});
- if(MERGE!==null){const rows=[],all=[];for(let i=0;i<MERGE;i++){const x=JSON.parse(await readFile(`${OUT}/${SET}/shard-${i}.json`,'utf8'));rows.push(...x.rows);all.push(...x.fails);}
+ if(MERGE!==null){const rows=[],all=[],metas=[];for(let i=0;i<MERGE;i++){const f=`${OUT}/${SET}/shard-${i}.json`;if(!existsSync(f)){all.push(`shard ${i} is missing`);continue;}const x=JSON.parse(await readFile(f,'utf8'));rows.push(...x.rows);all.push(...x.fails);metas.push(x.meta);}
+  // §15.2: refuse a missing or duplicated world and shards of another commit, quick mode or shard count
+  for(const [i,m] of metas.entries()){if(!m||J({...m,shard:0})!==J({...metas[0],shard:0})||m.shards!==MERGE)all.push(`shard ${i}: ${J(m)} does not match ${J(metas[0])} merged as ${MERGE}`);}
+  for(const c of cases){const n=rows.filter(r=>r.id===c.id).length;if(n!==1)all.push(`${c.id}: ${n} rows (exactly one expected)`);}
+  for(const r of rows){if(!cases.some(c=>c.id===r.id))all.push(`${r.id}: not a world of set ${SET}`);if(r.status==='failed')all.push(`${r.id}: failed`);}
   rows.sort((a,b)=>cases.findIndex(c=>c.id===a.id)-cases.findIndex(c=>c.id===b.id));
   const results={set:SET,rule:CIVILIZATION_RULE_V2_ID,reviewName:NAME,horizon:HORIZON,group,cases:cases.map(c=>c.id),rows:rows.map(({ms,...r})=>r),fails:all};
   const json=J(results);
   await writeFile(`${OUT}/${SET}/report.json`,J({resultsSha256:sha(json),commit:execSync('git rev-parse HEAD').toString().trim(),node:process.version,generated:new Date().toISOString(),totalMs:rows.reduce((a,r)=>a+(r.ms??0),0),...results},null,1));
-  console.log(SET,'rows',rows.length,'fails',all.length,'resultsSha256',sha(json));return;}
+  console.log(SET,'rows',rows.length,'fails',all.length,'resultsSha256',sha(json));if(all.length)process.exitCode=1;return;}
  const dSel=SET==='A'&&!quick&&existsSync('artifacts/history40-d4d-gallery/select/selection.json')?new Map(JSON.parse(await readFile('artifacts/history40-d4d-gallery/select/selection.json','utf8')).worlds.map(r=>[r.id,r.stateSha])):null;
  if(SET==='A'&&!quick&&!dSel)console.error('note: the D4d selection is not here; the entry is compared with the review path only');
  const rows=[];
  for(const [k,c] of cases.entries()){if(k%shards!==shard)continue;
   try{const r=SET==='C'?await runC(c):await runAB(c,dSel);rows.push(r);console.log(c.id,'ok',r.ms);}
   catch(e){check(false,`${c.id} failed: ${e?.stack??e}`);rows.push({id:c.id,status:'failed',error:String(e?.stack??e)});}}
- await writeFile(`${OUT}/${SET}/shard-${shard}.json`,J({rows,fails}));console.log('shard',shard,'fails',fails.length);
+ await writeFile(`${OUT}/${SET}/shard-${shard}.json`,J({meta:{commit:execSync('git rev-parse HEAD').toString().trim(),quick,shard,shards,node:process.version},rows,fails}));console.log('shard',shard,'fails',fails.length);if(fails.length)process.exitCode=1;
 }
 if(process.argv[1]&&import.meta.url.endsWith(process.argv[1].split('/').pop()))await main();
