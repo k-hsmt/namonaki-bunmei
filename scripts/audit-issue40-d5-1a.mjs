@@ -49,7 +49,9 @@ export function parts(w){const t=w.terrain,s=t.review.state,{state:_s,...reviewR
   observation:sha(J(s.observation??null)),economy:sha(J(s.economy??null)),society:sha(J(s.society??null)),memory:sha(J(s.memory??null)),decisions:sha(J(s.decisions)),pending:sha(J(s.pending)),
   architecture:sha(J(w.architecture)),vegetation:sha(J(t.vegetation??null)),environment:sha(J(t.environment??null)),economicCoupling:sha(J(t.economicCoupling??null)),
   terrainHistory:sha(J(t.terrainHistory??null)),terrainDevelopment:sha(J(t.terrainDevelopment??null)),irrigation:sha(J(t.irrigation??null)),reviewRest:sha(J(reviewRest)),
-  world:sha(J(w)),reviewKey:reviewOnlyWorldKeyInternal(w)??null,year:s.year,pendingYear:!!s.pending};}
+  world:sha(J(w)),reviewKey:keyOf(w,s.year),year:s.year,pendingYear:!!s.pending};}
+// The review-only mark is held on the terrain world (terrain-production-progression-v1). An advanced world must carry it.
+function keyOf(w,year){const k=reviewOnlyWorldKeyInternal(w.terrain)??null;if(year>0)check(typeof k==='string'&&k.length>0,`the world of year ${year} carries no review-only key`);return k;}
 const diff=(a,b)=>Object.keys(a).filter(k=>a[k]!==b[k]);
 const pend=w=>w.terrain.review.state.pending;
 

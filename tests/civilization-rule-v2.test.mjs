@@ -11,6 +11,7 @@ import {MEMORY_SETTINGS_D4C4} from '../dist/story/memory-d4c4-review.js';
 import {EXPERIENCE_WEIGHTS_POLICY_D3E_A} from '../dist/story/experience-weights-d3e-review.js';
 import {EPISODE_ALL_D3E} from '../dist/story/episode-all-d3e-review.js';
 import {prepareClimateWorldSave} from '../dist/climate/climate-world-v1.js';
+import {reviewOnlyWorldKeyInternal} from '../dist/story/event-policy-d2a-review.js';
 
 // Issue #40 D5-1a (docs/issue40-d5-design.md §3.2, §14): the production entry of civilization-rule-v2.
 const sha=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
@@ -44,6 +45,8 @@ test('a world of the entry is the review world of the same name: automatic, stop
   else{a=await advanceCivilizationV2World(a,420-s.year,'stop');b=await advanceReviewWorld(b,420-s.year,'stop');}
   assert.equal(sha(a),sha(b));}
  assert.ok(n>0,'a choice was met');
+ const ka=reviewOnlyWorldKeyInternal(a.terrain),kb=reviewOnlyWorldKeyInternal(b.terrain);// the mark is held on the terrain world
+ assert.equal(typeof ka,'string');assert.ok(ka.length>0);assert.equal(ka,kb);
  assert.ok(a.terrain.review.state.decisions.some(d=>d.chooser==='observer'));
 });
 
