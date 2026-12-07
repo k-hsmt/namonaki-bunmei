@@ -8,7 +8,7 @@
  *    previous one of the same district joins its series. G (25) is a display grouping by the interval between records,
  *    not the food episode's recovery condition: a gap in the records does not mean there was no shortage, and a series
  *    is a series of records, not a period of continuous shortage.
- *  - Districts: building and housing records by their buildingId; the shortage, scale and migration records only by their
+ *  - Districts: building and housing records by their buildingId, public-space records by their publicSpaceId; the shortage, scale and migration records only by their
  *    known title / body formats (a migration's title names its destination, its body begins with its origin). Anything
  *    else is unclassified, never guessed.
  *  - Citing records: records of year ≤ Y whose relatedIds name a shortage record of the series. Every reference is kept;
@@ -26,11 +26,12 @@ import {episodesAt} from './episode-d2c-review.js';
 export const E1_GROUPING_YEARS=25;
 export const E1_SITE_NAMES=Object.freeze(['川辺','丘陵','入り江'] as const);
 const SITE_PREFIX:Readonly<Record<string,number>>=Object.freeze({river:0,hill:1,coast:2});
+const PUBLIC_SPACE=/^public-(river-bank|hill-side|coast-inlet)-/,PUBLIC_SITES=['river-bank','hill-side','coast-inlet'];
 const SITE='(川辺|丘陵|入り江)';
 const SHORTAGE=new RegExp(`^${SITE}の食糧不足が続く$`),MIGRATION=new RegExp(`^${SITE}へ住まいを移す人々$`),MIGRATION_FROM=new RegExp(`^${SITE}から、`);
 const SCALE=new RegExp(`^${SITE}が(.+)と呼ばれるようになる$`);
 
-export type E1RecordKind='migration'|'housing'|'building'|'choice'|'scale'|'other';
+export type E1RecordKind='migration'|'housing'|'building'|'public-space'|'choice'|'scale'|'other';
 export interface E1Record {
  readonly id:string;readonly year:number;readonly kind:E1RecordKind;readonly title:string;readonly recordKind:string|null;
  /** The district the record is about (null: unclassified). For a migration, its origin. */
@@ -66,7 +67,7 @@ export interface E1Series {
  readonly shortagesInEpisodes:number;
 }
 export interface E1View {
- readonly year:number;readonly grouping:number;readonly episodesThrough:number|null;
+ readonly year:number;readonly grouping:number;
  readonly series:readonly E1Series[];
  /** Records that cite a shortage record but whose own kind/district could not be read, and shortage-like titles not read. */
  readonly unclassified:readonly string[];
@@ -77,10 +78,11 @@ const districtOf=(r:RecordEntry):number|null=>{
  if((m=SHORTAGE.exec(r.title)))return E1_SITE_NAMES.indexOf(m[1] as never);
  if(MIGRATION.test(r.title)){m=MIGRATION_FROM.exec(r.body);return m?E1_SITE_NAMES.indexOf(m[1] as never):null;}
  if(r.buildingId&&/^(housing|building)-/.test(r.kind??'')){const p=SITE_PREFIX[r.buildingId.split('-')[0]!];return p===undefined?null:p;}
+ if(r.publicSpaceId&&/^public-space-/.test(r.kind??'')){m=PUBLIC_SPACE.exec(r.publicSpaceId);return m?PUBLIC_SITES.indexOf(m[1]!):null;}
  if((m=SCALE.exec(r.title)))return E1_SITE_NAMES.indexOf(m[1] as never);
  return null;
 };
-const kindOf=(r:RecordEntry):E1RecordKind=>MIGRATION.test(r.title)?'migration':/^housing-/.test(r.kind??'')?'housing':/^building-/.test(r.kind??'')?'building':
+const kindOf=(r:RecordEntry):E1RecordKind=>MIGRATION.test(r.title)?'migration':/^housing-/.test(r.kind??'')?'housing':/^building-/.test(r.kind??'')?'building':/^public-space-/.test(r.kind??'')?'public-space':
  r.tag==='選択'?'choice':SCALE.test(r.title)?'scale':'other';
 const view=(r:RecordEntry,cites?:readonly string[]):E1Record=>{
  const m=MIGRATION.exec(r.title);
@@ -88,7 +90,7 @@ const view=(r:RecordEntry,cites?:readonly string[]):E1Record=>{
   ...(m?{destination:E1_SITE_NAMES.indexOf(m[1] as never)}:{}),...(cites?{cites:Object.freeze([...cites])}:{}),relatedIds:Object.freeze([...(r.relatedIds??[])])});
 };
 /** A change of a district that the later course lists (housing, buildings, scale). */
-const isChange=(k:E1RecordKind)=>k==='housing'||k==='building'||k==='scale';
+const isChange=(k:E1RecordKind)=>k==='housing'||k==='building'||k==='public-space'||k==='scale';
 
 /** E1 at year Y: reads only the records (and episode transitions) of year ≤ Y. Pure; never throws on a short history. */
 export function associationsE1(s:Readonly<CivilizationState>,Y:number,G=E1_GROUPING_YEARS):E1View {
@@ -111,7 +113,7 @@ export function associationsE1(s:Readonly<CivilizationState>,Y:number,G=E1_GROUP
   const next=groups.find(g=>g.district===district&&g.list[0]!.year>last)?.list[0]!.year??null;
   const laterUntil=next===null?Y:next-1;
   const citing=recs.filter(r=>!ids.has(r.id)&&(r.relatedIds??[]).some(id=>ids.has(id))).map(r=>view(r,(r.relatedIds??[]).filter(id=>ids.has(id))));
-  const citingCounts={migration:0,housing:0,building:0,choice:0,scale:0,other:0} as Record<E1RecordKind,number>;
+  const citingCounts={migration:0,housing:0,building:0,'public-space':0,choice:0,scale:0,other:0} as Record<E1RecordKind,number>;
   for(const id of new Set(citing.map(r=>r.id)))citingCounts[citing.find(r=>r.id===id)!.kind]++;
   const uncited=(from:number,to:number,ok:(k:E1RecordKind)=>boolean)=>recs.filter(r=>r.year>=from&&r.year<=to&&!shortageIds.has(r.id)&&!citesShortage(r)&&districtOf(r)===district&&ok(kindOf(r))).map(r=>view(r));
   const uncitedSamePeriod=uncited(first,last,k=>k==='migration'||isChange(k));
@@ -123,5 +125,5 @@ export function associationsE1(s:Readonly<CivilizationState>,Y:number,G=E1_GROUP
    citingCounts:Object.freeze(citingCounts),uncitedSamePeriod:Object.freeze(uncitedSamePeriod),laterUncited:Object.freeze(laterUncited),laterUntil,
    yearsSinceLast:Y-last,nextSeriesFirst:next,open:next===null&&Y-last<=G,episodes:Object.freeze(links),shortagesInEpisodes:[...ids].filter(id=>inEp.has(id)).length});
  });
- return Object.freeze({year:Y,grouping:G,episodesThrough:through,series:Object.freeze(series),unclassified:Object.freeze([...unclassified].sort())});
+ return Object.freeze({year:Y,grouping:G,series:Object.freeze(series),unclassified:Object.freeze([...unclassified].sort())});
 }

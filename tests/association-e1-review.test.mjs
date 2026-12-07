@@ -87,6 +87,14 @@ test('records after Y are never read: the series of Y stays when it extends late
  assert.deepEqual(associationsE1(full,130),x);
 });
 
+test('a public space is placed by its structured id, never by its title', () => {
+ const a=short(100,'入り江');
+ const ps=rec(108,'川辺の寄り合いの空地が草に覆われ始める',{kind:'public-space-overgrown',publicSpaceId:'public-coast-inlet-assembly-500',relatedIds:['60-1',a.id]});
+ const v=associationsE1(state([a,ps]),200);
+ assert.equal(v.series[0].citing[0].kind,'public-space');assert.equal(v.series[0].citing[0].district,2);
+ assert.equal(v.series[0].citingCounts['public-space'],1);assert.deepEqual(v.unclassified,[]);
+});
+
 test('unclassified records are reported, not guessed; the input is never changed', () => {
  const a=short(100,'入り江');
  const odd=rec(101,'橋が傷む',{kind:'building-damaged',buildingId:'bridge-0',relatedIds:[a.id]});
