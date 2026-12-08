@@ -22,7 +22,7 @@
 // (held outside the world, in a WeakMap). Nothing in the world is excluded.
 //
 // Env: MODE=record|check, SET=A|B|C, HISTORY40_D5_SHARD=i/n, HISTORY40_D5_MERGE=n, HISTORY40_D5_OUT
-// (default artifacts/history40-d5-reference). Exit 1 on any failure; the merge refuses a missing or duplicated world and
+// (default artifacts/history40-d5-reference), HISTORY40_D5_FIXTURE (check against another file). Exit 1 on any failure; the merge refuses a missing or duplicated world and
 // shards of another commit, set, mode or horizon.
 import {createHash} from 'node:crypto';
 import {mkdir,writeFile,readFile} from 'node:fs/promises';
@@ -38,7 +38,7 @@ const MODE=process.env.MODE??'check',SET=process.env.SET??'C',OUT=process.env.HI
 if(!['record','check'].includes(MODE))throw Error('MODE must be record or check');
 if(!['A','B','C'].includes(SET))throw Error('SET must be A, B or C');
 const [shard,shards]=(process.env.HISTORY40_D5_SHARD??'0/1').split('/').map(Number),MERGE=process.env.HISTORY40_D5_MERGE?Number(process.env.HISTORY40_D5_MERGE):null;
-const HORIZON=SET==='C'?3000:5000,FIXTURE=`tests/fixtures/issue40-d5-reference/${SET}.json`;
+const HORIZON=SET==='C'?3000:5000,FIXTURE=process.env.HISTORY40_D5_FIXTURE??`tests/fixtures/issue40-d5-reference/${SET}.json`;// override: tests of the check itself
 const MARKS=SET==='C'?[100,500,1000,1500,2000,2500]:[1000,2000,3000,4000,5000];
 const H=s=>createHash('sha256').update(s).digest('hex'),h=s=>H(s).slice(0,32),J=x=>JSON.stringify(x);
 const fails=[];const check=(ok,m)=>{if(!ok){fails.push(m);if(fails.length<=30)console.error('FAIL',m);}return ok;};
@@ -130,7 +130,14 @@ async function merge(){
   const ref=JSON.parse(await readFile(FIXTURE,'utf8'));
   check(J(ref.conditions)===J(conditions),`the conditions differ from the reference: ${firstDiff(ref.conditions,conditions)}`);
   check(H(J({conditions:ref.conditions,rows:ref.rows}))===ref.sha256,'the reference file does not match its own sha256');
-  for(const c of cases){const a=ref.rows.find(r=>r.id===c.id),b=rows.find(r=>r.id===c.id);if(!a||!b)continue;const d=firstDiff(a,b);check(d===null,`${c.id}: first difference ${d}`);}
+  // §17: the reference side is held to the same rules as the run (no world may be skipped)
+  const refIds=ref.rows.map(r=>r.id);
+  for(const c of cases)check(refIds.filter(x=>x===c.id).length===1,`reference: ${c.id} has ${refIds.filter(x=>x===c.id).length} rows (exactly one expected)`);
+  for(const id of new Set(refIds))check(cases.some(c=>c.id===id),`reference: ${id} is not a world of set ${SET}`);
+  for(const c of cases){const a=ref.rows.find(r=>r.id===c.id),b=rows.find(r=>r.id===c.id);
+   if(!check(!!a&&!!b,`${c.id}: missing in the ${a?'run':'reference'}`))continue;
+   check(a.seed===c.seed,`reference: ${c.id} seed ${a.seed}, expected ${c.seed}`);
+   const d=firstDiff(a,b);check(d===null,`${c.id}: first difference ${d}`);}
   const report={reference:FIXTURE,referenceSha256:ref.sha256,commit:meta.commit,dirty:meta.dirty,node:meta.node,worlds:rows.length,same:fails.length===0,fails};
   await mkdir(dir,{recursive:true});await writeFile(`${dir}/report.json`,J(report,null,1));
   console.log(SET,'check',rows.length,'rows, fails',fails.length,'reference',ref.sha256);}
