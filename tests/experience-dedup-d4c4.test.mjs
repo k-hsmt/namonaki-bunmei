@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {experiencesThrough,choiceExperiencesThrough,weightCandidates,strength,EXPERIENCE_WEIGHTS_POLICY_D3E_B} from '../dist/story/experience-weights-d3e-review.js';
+import {experiencesThrough,choiceExperiencesThrough,weightCandidates,strength,EXPERIENCE_WEIGHTS_POLICY_D3E_B} from '../dist/story/experience-weights.js';
 
 // Issue #40 D4c-4 (§12 audit 1): the same source cited by several episodes or transitions makes one experience; its year
 // (the first citing transition) and the factor it gives stay the same. A controlled state: no natural run had such a case.

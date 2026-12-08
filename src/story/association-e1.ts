@@ -21,7 +21,7 @@
  *    transitions through Y. Shown beside the series, never merged with it.
  */
 import type {CivilizationState,RecordEntry} from './engine.js';
-import {episodesAt} from './episode-d2c-review.js';
+import {episodesAt} from './episodes.js';
 
 export const E1_GROUPING_YEARS=25;
 export const E1_SITE_NAMES=Object.freeze(['川辺','丘陵','入り江'] as const);

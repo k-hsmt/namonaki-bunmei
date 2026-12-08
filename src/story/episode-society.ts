@@ -35,7 +35,7 @@
  * within a year: split, inherit, lost, rooted, rejoined). A rejoining of a split the episode does not cite is no part
  * of it (it is measured, like a ruin reused after a recovery episode ended).
  */
-import {defineEpisodeSet,type EpisodeDefinition,type EpisodeYear,type EvidenceRef,type ActiveEpisode,type EpisodeProposal} from './episode-d2c-review.js';
+import {defineEpisodeSet,type EpisodeDefinition,type EpisodeYear,type EvidenceRef,type ActiveEpisode,type EpisodeProposal} from './episodes.js';
 import type {RecordEntry} from './engine.js';
 import {siteNames,practiceNames} from './society.js';
 import {siteAt} from './settlement-history.js';

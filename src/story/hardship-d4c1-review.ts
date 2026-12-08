@@ -1,7 +1,7 @@
 /**
  * Issue #40 D4c-1 (review-only; docs/issue40-d4c1-design.md §8.1): the districts' burden of life, the hardship that reads
  * it, the cohesion's yearly change and the relative weights of the crisis candidates. Never used by a production entry;
- * a trial passes a setting through the review event policy (story/event-policy-d2a-review), on a population setting.
+ * a trial passes a setting through the review event policy (story/civilization-events), on a population setting.
  *
  * Every value is read from the state confirmed at the end of the year before (the regional economy's last coverage and
  * shortage years, the districts' people at the end of the year before); nothing is stored; no RNG is drawn.

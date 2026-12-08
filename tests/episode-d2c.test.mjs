@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {defineEpisodeSet,commitEpisodeYear,checkEpisodeHistory,episodesAt,EPISODE_KINDS} from '../dist/story/episode-d2c-review.js';
+import {defineEpisodeSet,commitEpisodeYear,checkEpisodeHistory,episodesAt,EPISODE_KINDS} from '../dist/story/episodes.js';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,prepareReviewSave,restoreReviewSave} from '../dist/story/review-save-d2b.js';
 
 // Issue #40 D2c: the common episode frame (review-only). Fixture definitions follow a script of proposals per year.

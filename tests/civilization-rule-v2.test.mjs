@@ -3,15 +3,15 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {CIVILIZATION_RULE_V2,CIVILIZATION_RULE_V2_ID,CIVILIZATION_RULE_V2_REVIEW_NAME,civilizationRuleV2PolicyInternal,createCivilizationV2World,advanceCivilizationV2World,chooseCivilizationV2World} from '../dist/story/civilization-rule-v2.js';
 import {reviewEventPolicyInternal,createReviewWorld,advanceReviewWorld,chooseReviewWorld,REVIEW_POLICIES} from '../dist/story/review-save-d2b.js';
-import {INDICATOR_SETTINGS_D4A} from '../dist/story/indicator-support-d4a-review.js';
-import {POPULATION_SETTINGS_D4B} from '../dist/story/population-d4b-review.js';
-import {RECOVERY_SETTINGS_D4C2} from '../dist/story/recovery-d4c2-review.js';
-import {INSTITUTION_SETTINGS_D4C3} from '../dist/story/institutions-d4c3-review.js';
-import {MEMORY_SETTINGS_D4C4} from '../dist/story/memory-d4c4-review.js';
-import {EXPERIENCE_WEIGHTS_POLICY_D3E_A} from '../dist/story/experience-weights-d3e-review.js';
-import {EPISODE_ALL_D3E} from '../dist/story/episode-all-d3e-review.js';
+import {INDICATOR_SETTINGS_D4A} from '../dist/story/indicator-support.js';
+import {POPULATION_SETTINGS_D4B} from '../dist/story/district-population.js';
+import {RECOVERY_SETTINGS_D4C2} from '../dist/story/settlement-recovery.js';
+import {INSTITUTION_SETTINGS_D4C3} from '../dist/story/institution-rules.js';
+import {MEMORY_SETTINGS_D4C4} from '../dist/story/memory-rule.js';
+import {EXPERIENCE_WEIGHTS_POLICY_D3E_A} from '../dist/story/experience-weights.js';
+import {EPISODE_ALL_D3E} from '../dist/story/episode-set.js';
 import {prepareClimateWorldSave} from '../dist/climate/climate-world-v1.js';
-import {reviewOnlyWorldKeyInternal} from '../dist/story/event-policy-d2a-review.js';
+import {reviewOnlyWorldKeyInternal} from '../dist/story/civilization-events.js';
 
 // Issue #40 D5-1a (docs/issue40-d5-design.md §3.2, §14): the production entry of civilization-rule-v2.
 const sha=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');

@@ -13,7 +13,7 @@ import {proposeHousingLifecycle,appendHousingLifecycle} from './housing-lifecycl
 import type {CivilizationState,RecordEntry} from './engine.js';
 import {siteNames} from './society.js';
 import {observationAt} from './observations.js';
-import {reoccupyDemand,type RecoverySettingD4c2} from './recovery-d4c2-review.js';
+import {reoccupyDemand,type RecoverySettingD4c2} from './settlement-recovery.js';
 import {createGeneratedFacilityReview,advanceGeneratedFacilityReview,chooseGeneratedFacilityReview,type GeneratedFacilityReview,type GeneratedLandReviewExtension} from './generated-facility-review.js';
 const sites:readonly RecordSite[]=['river-bank','hill-side','coast-inlet'];
 const prefixes:Readonly<Record<RecordSite,string>>={'river-bank':'river-residential-','hill-side':'hill-residential-','coast-inlet':'coast-residential-'};

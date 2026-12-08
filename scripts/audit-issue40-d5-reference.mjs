@@ -32,7 +32,7 @@ import {BIOME_KINDS} from '../dist/climate/initial-climate-v1.js';
 import {allocateSeeds} from './lib/history40-measures.mjs';
 import {createCivilizationV2World,advanceCivilizationV2World,chooseCivilizationV2World,CIVILIZATION_RULE_V2_ID} from '../dist/story/civilization-rule-v2.js';
 import {architectureProductionSession,observeWorldSession} from '../dist/story/world-session.js';
-import {associationsE1} from '../dist/story/association-e1-review.js';
+import {associationsE1} from '../dist/story/association-e1.js';
 
 const MODE=process.env.MODE??'check',SET=process.env.SET??'C',OUT=process.env.HISTORY40_D5_OUT??'artifacts/history40-d5-reference';
 if(!['record','check'].includes(MODE))throw Error('MODE must be record or check');

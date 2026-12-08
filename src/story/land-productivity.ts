@@ -1,6 +1,6 @@
 /**
  * Issue #40 D4b-2: review-only land productivity of the districts (ruleId land-productivity-d4b2-review). Never used by
- * a production entry; a trial names a population setting with `land` or `sensitivity` (story/population-d4b-review).
+ * a production entry; a trial names a population setting with `land` or `sensitivity` (story/district-population).
  * Design: docs/issue40-d4b2-design.md §4 and the Human review §9.
  *
  * Everything here is a pure function of the world's initial terrain record and its seed, computed when a review batch
@@ -75,7 +75,7 @@ const clamp01=(v:number)=>Math.max(0,Math.min(1,v));
  *    with s = s_T × s_M at a = 1 (1 at no deviation)
  *  - s2-mean (ANALYSIS ONLY, never a candidate: it reads the future): κ_i fixed at the mean of κ_i(y), a = 1, over the
  *    fixed window y = 1..5000 (the window never depends on how far a world runs)
- * The deviations (story/climate-deviation-s2-review) are #34's calm controls moved by 1 every second year toward the
+ * The deviations (story/climate-deviation) are #34's calm controls moved by 1 every second year toward the
  * century's control, rebuilt from the seed by the environment writer's rule; tests check them against the environment
  * the world records.
  */

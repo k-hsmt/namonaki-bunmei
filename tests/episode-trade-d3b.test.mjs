@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {TRADE_EPISODE_D3B,EPISODE_TRADE_D3B} from '../dist/story/episode-trade-d3b-review.js';
+import {TRADE_EPISODE_D3B,EPISODE_TRADE_D3B} from '../dist/story/episode-trade.js';
 import {links} from '../dist/story/regional-economy.js';
-import {checkEpisodeHistory,episodesAt} from '../dist/story/episode-d2c-review.js';
+import {checkEpisodeHistory,episodesAt} from '../dist/story/episodes.js';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld} from '../dist/story/review-save-d2b.js';
 import {recheckTradeEpisodes,TRADE_RECHECK} from '../scripts/lib/history40-trade.mjs';
 

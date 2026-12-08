@@ -8,7 +8,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld} from '../dist/story/review-save-d2b.js';
 import {populationTotalsBetween,observationAt} from '../dist/story/observations.js';
 import {siteAt} from '../dist/story/settlement-history.js';
-import {climateDeviation} from '../dist/story/climate-deviation-s2-review.js';
+import {climateDeviation} from '../dist/story/climate-deviation.js';
 const H=6000,P='hardship-linked+decisions-d2b+episodes-all-d3e+population-d4b-p134-L1-up-C2';
 // from artifacts/issue144-s2 (C2): the largest fall within 100 years not back by 5000 (series), and the 4700 excursions
 const CASES=[{id:'steppe-7',seed:161,fall:4901,why:'series'},{id:'boreal_forest-6',seed:114,fall:3942,why:'series'},

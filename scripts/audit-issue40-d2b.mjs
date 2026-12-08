@@ -18,7 +18,7 @@ import {execSync} from 'node:child_process';
 import os from 'node:os';
 import {BIOME_KINDS} from '../dist/climate/initial-climate-v1.js';
 import {lastObservedYear} from '../dist/story/engine.js';
-import {DECISION_CATALOG,DECISION_TIMING,ACTION_TENDENCY} from '../dist/story/decision-policy-d2b-review.js';
+import {DECISION_CATALOG,DECISION_TIMING,ACTION_TENDENCY} from '../dist/story/civilization-decisions.js';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,prepareReviewSave,restoreReviewSave} from '../dist/story/review-save-d2b.js';
 import {MEASURE_ID,allocateSeeds,economyMeasures,eventTiming,hardshipRuns,isCivilizationEvent,distribution} from './lib/history40-measures.mjs';
 import {measureCivilization,acrossWorlds,D1A_SCALARS} from './lib/history40-civilization.mjs';

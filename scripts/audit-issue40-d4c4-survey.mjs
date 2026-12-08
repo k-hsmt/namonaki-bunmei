@@ -18,9 +18,9 @@ import {execSync} from 'node:child_process';
 import {BIOME_KINDS} from '../dist/climate/initial-climate-v1.js';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld} from '../dist/story/review-save-d2b.js';
 import {createCivilization,step,chooseAutomatically} from '../dist/story/engine.js';
-import {episodesAt} from '../dist/story/episode-d2c-review.js';
-import {experiencesThrough,choiceExperiencesThrough,strength as expStrength} from '../dist/story/experience-weights-d3e-review.js';
-import {DECISION_CATALOG,ACTION_TENDENCY,weightedIndex} from '../dist/story/decision-policy-d2b-review.js';
+import {episodesAt} from '../dist/story/episodes.js';
+import {experiencesThrough,choiceExperiencesThrough,strength as expStrength} from '../dist/story/experience-weights.js';
+import {DECISION_CATALOG,ACTION_TENDENCY,weightedIndex} from '../dist/story/civilization-decisions.js';
 import {allocateSeeds,distribution} from './lib/history40-measures.mjs';
 
 const quick=process.env.HISTORY40_D4C4_QUICK==='1',HORIZON=quick?1500:5000,W0=quick?500:1001,PER_BIOME=quick?1:10,BIOMES=quick?['steppe','grassland']:BIOME_KINDS;

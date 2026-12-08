@@ -1,7 +1,7 @@
 /**
  * Issue #40 D3a: an independent re-check of the food episodes against what they cite (review audit and tests).
  *
- * Written apart from story/episode-food-d3a-review: it reads the chronicle, the decisions and the economy captured each
+ * Written apart from story/episode-food: it reads the chronicle, the decisions and the economy captured each
  * year (InteractionCaptureInternal.economy: that year's coverage and shortage years per district) and checks every
  * transition's claim. Returns the list of problems (empty when all hold).
  */

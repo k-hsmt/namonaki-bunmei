@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {FOOD_EPISODE_D3A} from '../dist/story/episode-food-d3a-review.js';
-import {checkEpisodeHistory,episodesAt} from '../dist/story/episode-d2c-review.js';
+import {FOOD_EPISODE_D3A} from '../dist/story/episode-food.js';
+import {checkEpisodeHistory,episodesAt} from '../dist/story/episodes.js';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld} from '../dist/story/review-save-d2b.js';
 import {recheckFoodEpisodes,FOOD_RECHECK} from '../scripts/lib/history40-food.mjs';
 

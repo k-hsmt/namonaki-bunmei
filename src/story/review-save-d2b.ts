@@ -15,22 +15,22 @@
  */
 import {createNewArchitectureWorld} from './new-world.js';
 import {advanceArchitectureWorld,chooseArchitectureWorld,type ArchitectureProductionWorld} from '../architecture/production-v1.js';
-import {createEventPolicyD2a,EVENT_POLICY_D2A_ID,type EventDrawReceipt,type ChoiceDrawReceipt,type EventPolicyInternal} from './event-policy-d2a-review.js';
+import {createEventPolicyD2a,EVENT_POLICY_D2A_ID,type EventDrawReceipt,type ChoiceDrawReceipt,type EventPolicyInternal} from './civilization-events.js';
 import type {InteractionCaptureInternal} from './economy-observer.js';
-import {checkEpisodeHistory} from './episode-d2c-review.js';
-import {EPISODE_FOOD_D3A} from './episode-food-d3a-review.js';
-import {EPISODE_TRADE_D3B} from './episode-trade-d3b-review.js';
-import {EPISODE_RECOVERY_D3C} from './episode-recovery-d3c-review.js';
-import {EPISODE_SOCIETY_D3D} from './episode-society-d3d-review.js';
-import {EPISODE_ALL_D3E} from './episode-all-d3e-review.js';
-import {EXPERIENCE_WEIGHTS_POLICY_D3E_A,EXPERIENCE_WEIGHTS_POLICY_D3E_B} from './experience-weights-d3e-review.js';
-import {INDICATOR_SETTINGS_D4A,type IndicatorReceipt,type IndicatorSettingName} from './indicator-support-d4a-review.js';
-import {POPULATION_SETTINGS_D4B,type PopulationSettingName} from './population-d4b-review.js';
-import {climateDeviation} from './climate-deviation-s2-review.js';
+import {checkEpisodeHistory} from './episodes.js';
+import {EPISODE_FOOD_D3A} from './episode-food.js';
+import {EPISODE_TRADE_D3B} from './episode-trade.js';
+import {EPISODE_RECOVERY_D3C} from './episode-recovery.js';
+import {EPISODE_SOCIETY_D3D} from './episode-society.js';
+import {EPISODE_ALL_D3E} from './episode-set.js';
+import {EXPERIENCE_WEIGHTS_POLICY_D3E_A,EXPERIENCE_WEIGHTS_POLICY_D3E_B} from './experience-weights.js';
+import {INDICATOR_SETTINGS_D4A,type IndicatorReceipt,type IndicatorSettingName} from './indicator-support.js';
+import {POPULATION_SETTINGS_D4B,type PopulationSettingName} from './district-population.js';
+import {climateDeviation} from './climate-deviation.js';
 import {HARDSHIP_SETTINGS_D4C1,type HardshipSettingName} from './hardship-d4c1-review.js';
-import {RECOVERY_SETTINGS_D4C2,checkGrowthSettingD4c2,type RecoverySettingName} from './recovery-d4c2-review.js';
-import {INSTITUTION_SETTINGS_D4C3,type InstitutionSettingName} from './institutions-d4c3-review.js';
-import {MEMORY_SETTINGS_D4C4} from './memory-d4c4-review.js';
+import {RECOVERY_SETTINGS_D4C2,checkGrowthSettingD4c2,type RecoverySettingName} from './settlement-recovery.js';
+import {INSTITUTION_SETTINGS_D4C3,type InstitutionSettingName} from './institution-rules.js';
+import {MEMORY_SETTINGS_D4C4} from './memory-rule.js';
 
 export const REVIEW_SAVE_FORMAT='namonaki-review-save' as const;
 export const REVIEW_POLICIES=['hardship-linked','hardship-linked+decisions-d2b','hardship-linked+decisions-d2b+episodes-food-d3a','hardship-linked+decisions-d2b+episodes-trade-d3b','hardship-linked+decisions-d2b+episodes-recovery-d3c','hardship-linked+decisions-d2b+episodes-society-d3d','hardship-linked+decisions-d2b+episodes-all-d3e','hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-a','hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-b','hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-ab',

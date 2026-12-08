@@ -24,7 +24,7 @@ import {execSync} from 'node:child_process';
 import os from 'node:os';
 import {BIOME_KINDS} from '../dist/climate/initial-climate-v1.js';
 import {lastObservedYear} from '../dist/story/engine.js';
-import {checkEpisodeHistory,episodesAt} from '../dist/story/episode-d2c-review.js';
+import {checkEpisodeHistory,episodesAt} from '../dist/story/episodes.js';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,prepareReviewSave,restoreReviewSave} from '../dist/story/review-save-d2b.js';
 import {MEASURE_ID,allocateSeeds,distribution} from './lib/history40-measures.mjs';
 import {recheckSocietyEpisodes,SOCIETY_RECHECK} from './lib/history40-society.mjs';

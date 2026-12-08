@@ -21,11 +21,11 @@ import {execSync} from 'node:child_process';
 import os from 'node:os';
 import {BIOME_KINDS} from '../dist/climate/initial-climate-v1.js';
 import {lastObservedYear} from '../dist/story/engine.js';
-import {checkEpisodeHistory,episodesAt} from '../dist/story/episode-d2c-review.js';
+import {checkEpisodeHistory,episodesAt} from '../dist/story/episodes.js';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,prepareReviewSave,restoreReviewSave} from '../dist/story/review-save-d2b.js';
 import {MEASURE_ID,allocateSeeds,distribution} from './lib/history40-measures.mjs';
 import {recheckFoodEpisodes} from './lib/history40-food.mjs';
-import {FOOD_EPISODE_D3A} from '../dist/story/episode-food-d3a-review.js';
+import {FOOD_EPISODE_D3A} from '../dist/story/episode-food.js';
 
 const out='artifacts/history40-d3a',quick=process.env.HISTORY40_D3A_QUICK==='1';
 const HORIZON=quick?1000:5000,PER_BIOME=quick?1:10,BIOMES=quick?['temperate_forest','tundra']:BIOME_KINDS,OBSERVE=quick?500:2500,SAVE_AFTER=quick?500:2500,SAVE_CONTINUE=quick?700:3000;

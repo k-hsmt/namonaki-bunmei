@@ -17,7 +17,7 @@ import {createHash} from 'node:crypto';
 import {BIOME_KINDS,generateClimateBaseline} from '../dist/climate/initial-climate-v1.js';
 import {calmClimateTarget} from '../dist/environment/progression-v1.js';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld} from '../dist/story/review-save-d2b.js';
-import {climateProductivity,nearWaterOf} from '../dist/story/land-productivity-d4b2-review.js';
+import {climateProductivity,nearWaterOf} from '../dist/story/land-productivity.js';
 import {allocateSeeds,distribution} from './lib/history40-measures.mjs';
 
 const out='artifacts/issue144-s2-climate',H=5000,CHECK=2000;

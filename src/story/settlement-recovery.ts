@@ -1,7 +1,7 @@
 /**
  * Issue #40 D4c-2 (review-only; docs/issue40-d4c2-design.md §10): the recovery of the housing blocks and the counting of
  * a settlement's growth. Never used by a production entry; a trial passes a setting through the review event policy
- * (story/event-policy-d2a-review), on a population setting.
+ * (story/civilization-events), on a population setting.
  *
  * Housing (no RNG; nothing stored beyond the confirmed housing history and the observation ledger):
  *  - reoccupied: an underused, sound block returns to occupied when e ≥ 8 (years since the block's last event),

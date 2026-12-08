@@ -39,7 +39,7 @@
  * Episodes are never merged, reopened or rewritten.
  */
 import type {CivilizationState,RecordEntry} from './engine.js';
-import {episodesAt,type EpisodeTransition,type EpisodeKind} from './episode-d2c-review.js';
+import {episodesAt,type EpisodeTransition,type EpisodeKind} from './episodes.js';
 import {siteNames} from './society.js';
 
 export const OSCILLATIONS:Readonly<Partial<Record<EpisodeKind,readonly string[]>>>=Object.freeze({

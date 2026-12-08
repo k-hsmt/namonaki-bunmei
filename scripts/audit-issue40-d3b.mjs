@@ -23,11 +23,11 @@ import {execSync} from 'node:child_process';
 import os from 'node:os';
 import {BIOME_KINDS} from '../dist/climate/initial-climate-v1.js';
 import {lastObservedYear} from '../dist/story/engine.js';
-import {checkEpisodeHistory,episodesAt} from '../dist/story/episode-d2c-review.js';
+import {checkEpisodeHistory,episodesAt} from '../dist/story/episodes.js';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,prepareReviewSave,restoreReviewSave} from '../dist/story/review-save-d2b.js';
 import {MEASURE_ID,allocateSeeds,distribution} from './lib/history40-measures.mjs';
 import {recheckTradeEpisodes} from './lib/history40-trade.mjs';
-import {TRADE_EPISODE_D3B} from '../dist/story/episode-trade-d3b-review.js';
+import {TRADE_EPISODE_D3B} from '../dist/story/episode-trade.js';
 import {links} from '../dist/story/regional-economy.js';
 
 const out='artifacts/history40-d3b',quick=process.env.HISTORY40_D3B_QUICK==='1';

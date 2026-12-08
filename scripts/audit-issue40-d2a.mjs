@@ -26,7 +26,7 @@ import {advanceArchitectureWorld} from '../dist/architecture/production-v1.js';
 import {architectureProductionSession} from '../dist/story/world-session.js';
 import {lastObservedYear} from '../dist/story/engine.js';
 import {confirmedMetricRange} from '../dist/story/civilization-metrics.js';
-import {EVENT_POLICY_SETTINGS,EVENT_REQUIREMENTS,SUSPENDED_EVENTS,REQUIREMENT_SOURCES,LEDGER_REQUIREMENTS,DRAW_PROBABILITY,createEventPolicyD2a,ledgerEventFactsAt,meetsRequirement} from '../dist/story/event-policy-d2a-review.js';
+import {EVENT_POLICY_SETTINGS,EVENT_REQUIREMENTS,SUSPENDED_EVENTS,REQUIREMENT_SOURCES,LEDGER_REQUIREMENTS,DRAW_PROBABILITY,createEventPolicyD2a,ledgerEventFactsAt,meetsRequirement} from '../dist/story/civilization-events.js';
 import {MEASURE_ID,ANALYSIS,allocateSeeds,economyMeasures,eventTiming,hardshipRuns,isCivilizationEvent,distribution} from './lib/history40-measures.mjs';
 import {measureCivilization,acrossWorlds,D1A_SCALARS} from './lib/history40-civilization.mjs';
 

@@ -6,7 +6,7 @@ import {siteAt} from '../dist/story/settlement-history.js';
 import {housingAt} from '../dist/story/housing-history.js';
 import {recordedEnvironmentStateInternal} from '../dist/irrigation/production-history-v1.js';
 import {links} from '../dist/story/regional-economy.js';
-import {checkEpisodeHistory,episodesAt} from '../dist/story/episode-d2c-review.js';
+import {checkEpisodeHistory,episodesAt} from '../dist/story/episodes.js';
 import {phasesAt,linksAt} from '../dist/story/episode-phases-d3e-review.js';
 import {checkObservation} from '../scripts/lib/history40-observation.mjs';
 import {recheckFoodEpisodes} from '../scripts/lib/history40-food.mjs';

@@ -1,7 +1,7 @@
 /**
  * Issue #40 D4a: review-only support of knowledge, culture and exchange by the actual state, and the support of four
  * institutions (ruleId indicator-support-d4a-review). Never used by a production entry; a trial passes a setting through
- * the review event policy (story/event-policy-d2a-review).
+ * the review event policy (story/civilization-events).
  *
  * D4a Human review (Q2): an indicator above its support falls each year by r × (value − support); below it nothing falls.
  * The gains (events, choices, the yearly chances) are production's. No random deduction and no extra RNG draw. The
@@ -109,9 +109,9 @@ export type IndicatorReceipt=
   readonly districts?:{readonly coverage:readonly (number|undefined)[];readonly growth:readonly number[];readonly before:readonly number[];readonly after:readonly number[];readonly floorAdded:number;
    readonly supply:{readonly target:number;readonly coverage:number;readonly reserveShare:number}|null};
   /** Issue #40 D4c-3: each existing institution's ageing of the year (support, carrier, chance, draw, loss) */
-  readonly ageing?:readonly import('./institutions-d4c3-review.js').AgeingDetail[];
+  readonly ageing?:readonly import('./institution-rules.js').AgeingDetail[];
   /** Issue #40 D4c-3: the carriers' and the D4c-3 supports' inputs (read from the confirmed state; observer only) */
-  readonly institutionInputs?:import('./institutions-d4c3-review.js').InstitutionInputsD4c3;
+  readonly institutionInputs?:import('./institution-rules.js').InstitutionInputsD4c3;
   /** Issue #40 D4c-3: the knowledge support's parts under an institution setting */
   readonly knowledgeParts?:{readonly archive:number;readonly trade:number;readonly base:number;readonly floor:number};
   /** Issue #40 D4c-3 stage C: each district's strain and recovery counters and split mark at the start of the year (society) */

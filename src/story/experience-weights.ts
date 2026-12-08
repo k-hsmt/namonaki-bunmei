@@ -28,7 +28,7 @@
  * institution the candidate establishes already stands (memory.legacies: dike → waterworks).
  */
 import type {CivilizationState} from './engine.js';
-import {episodesAt} from './episode-d2c-review.js';
+import {episodesAt} from './episodes.js';
 
 export const EXPERIENCE_WEIGHTS_D3E_A=Object.freeze({halfLife:50,horizon:200,plus:.5,minus:.3,min:.5,max:2});
 export type ExperienceType='flood-damage'|'storage-failed'|'choice-failed'|'food-shortage';

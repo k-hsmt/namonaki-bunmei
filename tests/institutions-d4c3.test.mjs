@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {INSTITUTION_SETTINGS_D4C3,DECAY,CARRIER_KINDS,ageingRuleD4c3,supportsD4c3,institutionLives,previousLossRecord} from '../dist/story/institutions-d4c3-review.js';
-import {supportsOf,INDICATOR_SETTINGS_D4A} from '../dist/story/indicator-support-d4a-review.js';
+import {INSTITUTION_SETTINGS_D4C3,DECAY,CARRIER_KINDS,ageingRuleD4c3,supportsD4c3,institutionLives,previousLossRecord} from '../dist/story/institution-rules.js';
+import {supportsOf,INDICATOR_SETTINGS_D4A} from '../dist/story/indicator-support.js';
 import {legacyNames} from '../dist/story/engine.js';
 import {siteAt} from '../dist/story/settlement-history.js';
 import {links} from '../dist/story/regional-economy.js';
@@ -221,11 +221,11 @@ test('a save is rejected when its policy names another setting', async () => {
 
 test('the readers (past institutions, records, save hash) never run the D4c-3 producer functions', () => {
  const code=String.raw`import{registerHooks}from'node:module';
- registerHooks({load(u,c,n){const r=n(u,c);if(!u.endsWith('/institutions-d4c3-review.js'))return r;const s=typeof r.source==='string'?r.source:Buffer.from(r.source).toString('utf8');
+ registerHooks({load(u,c,n){const r=n(u,c);if(!u.endsWith('/institution-rules.js'))return r;const s=typeof r.source==='string'?r.source:Buffer.from(r.source).toString('utf8');
   const m=s.replace(/export function (institutionInputsD4c3|supportsD4c3|ageingRuleD4c3|previousLossRecord)\(([^)]*)\)(:[^{]+)? ?\{/g,'$& if(globalThis.__blockD4c3)throw Error("blocked producer $1");');
   if((m.match(/blocked producer/g)??[]).length!==4)throw Error('missing reader guard '+(m.match(/blocked producer/g)??[]).length);return {...r,source:m};}});
  const R=await import(new URL('../dist/story/review-save-d2b.js',BASE).href),{historicalSourceOf}=await import(new URL('../dist/story/historical-records.js',BASE).href);
- const {institutionLives}=await import(new URL('../dist/story/institutions-d4c3-review.js',BASE).href),{legacyNames}=await import(new URL('../dist/story/engine.js',BASE).href);
+ const {institutionLives}=await import(new URL('../dist/story/institution-rules.js',BASE).href),{legacyNames}=await import(new URL('../dist/story/engine.js',BASE).href);
  const P='hardship-linked+decisions-d2b+episodes-all-d3e+population-d4b-p134-L1-up-C2+recovery-d4c2-rp-s1-hl1+institutions-d4c3-',out=[];
  for(const k of ['i2-slow','i3']){let w=await R.createReviewWorld(5,P+k);globalThis.__blockD4c3=false;
   while(w.terrain.review.state.year<1500||w.terrain.review.state.pending){const s=w.terrain.review.state;w=s.pending?await R.chooseReviewWorld(w,'random'):await R.advanceReviewWorld(w,1500-s.year,'automatic');}

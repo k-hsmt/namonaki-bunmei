@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {CLIMATE_S2,climateProductivity,reviewProductivity as rp,nearWaterOf} from '../dist/story/land-productivity-d4b2-review.js';
-import {climateDeviation} from '../dist/story/climate-deviation-s2-review.js';
+import {CLIMATE_S2,climateProductivity,reviewProductivity as rp,nearWaterOf} from '../dist/story/land-productivity.js';
+import {climateDeviation} from '../dist/story/climate-deviation.js';
 const reviewProductivity=(s,r)=>rp(s,r,climateDeviation);
 import {generateClimateBaseline} from '../dist/climate/initial-climate-v1.js';
 import {calmClimateTarget} from '../dist/environment/progression-v1.js';
-import {POPULATION_SETTINGS_D4B} from '../dist/story/population-d4b-review.js';
+import {POPULATION_SETTINGS_D4B} from '../dist/story/district-population.js';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,prepareReviewSave,restoreReviewSave} from '../dist/story/review-save-d2b.js';
 import {regionalHarvestFactors} from '../dist/story/regional-economy.js';
 import {observationAt} from '../dist/story/observations.js';

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {HARDSHIP_SETTINGS_D4C1,BURDEN,W1_KINDS,burdenOf,hardshipD4c1,cohesionChangeD4c1,w1Factor} from '../dist/story/hardship-d4c1-review.js';
-import {hardship} from '../dist/story/event-policy-d2a-review.js';
+import {hardship} from '../dist/story/civilization-events.js';
 import {observationAt} from '../dist/story/observations.js';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,prepareReviewSave,restoreReviewSave} from '../dist/story/review-save-d2b.js';
 

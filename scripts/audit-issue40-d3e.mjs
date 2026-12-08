@@ -31,7 +31,7 @@ import os from 'node:os';
 import {BIOME_KINDS} from '../dist/climate/initial-climate-v1.js';
 import {lastObservedYear} from '../dist/story/engine.js';
 import {links} from '../dist/story/regional-economy.js';
-import {checkEpisodeHistory,episodesAt,EPISODE_KINDS} from '../dist/story/episode-d2c-review.js';
+import {checkEpisodeHistory,episodesAt,EPISODE_KINDS} from '../dist/story/episodes.js';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,prepareReviewSave,restoreReviewSave} from '../dist/story/review-save-d2b.js';
 import {MEASURE_ID,allocateSeeds,distribution} from './lib/history40-measures.mjs';
 import {recheckFoodEpisodes} from './lib/history40-food.mjs';

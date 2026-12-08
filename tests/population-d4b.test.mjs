@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {districtGrowth,grown,applyFloor,supplyFoodTarget,knowledgeYield,districtMoves,POPULATION_SETTINGS_D4B,P4} from '../dist/story/population-d4b-review.js';
+import {districtGrowth,grown,applyFloor,supplyFoodTarget,knowledgeYield,districtMoves,POPULATION_SETTINGS_D4B,P4} from '../dist/story/district-population.js';
 import {updateRegionalEconomy,createRegionalEconomy} from '../dist/story/regional-economy.js';
-import {createEventPolicyD2a} from '../dist/story/event-policy-d2a-review.js';
-import {INDICATOR_SETTINGS_D4A} from '../dist/story/indicator-support-d4a-review.js';
-import {EPISODE_ALL_D3E} from '../dist/story/episode-all-d3e-review.js';
+import {createEventPolicyD2a} from '../dist/story/civilization-events.js';
+import {INDICATOR_SETTINGS_D4A} from '../dist/story/indicator-support.js';
+import {EPISODE_ALL_D3E} from '../dist/story/episode-set.js';
 import {step,clone,chooseAutomatically} from '../dist/story/engine.js';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,prepareReviewSave,restoreReviewSave} from '../dist/story/review-save-d2b.js';
 

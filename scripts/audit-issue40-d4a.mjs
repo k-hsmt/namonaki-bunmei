@@ -7,7 +7,7 @@
  *
  * The 70 worlds of D1b–D3e, to year 5000 with every branch left to the people. The base is the D3e world without the
  * experience weights (hardship-linked + decisions + all four episode systems); each setting changes one thing or a
- * combination (story/indicator-support-d4a-review). The production model's own measurement is apart
+ * combination (story/indicator-support). The production model's own measurement is apart
  * (scripts/audit-issue40-d4a0.mjs): this report never mixes them.
  *
  * Why not engine only: the base reads facts confirmed by the land side (standing buildings: market, granary, hall) for
@@ -41,11 +41,11 @@ import {BIOME_KINDS} from '../dist/climate/initial-climate-v1.js';
 import {lastObservedYear} from '../dist/story/engine.js';
 import {links} from '../dist/story/regional-economy.js';
 import {populationTotalsBetween} from '../dist/story/observations.js';
-import {checkEpisodeHistory,episodesAt} from '../dist/story/episode-d2c-review.js';
+import {checkEpisodeHistory,episodesAt} from '../dist/story/episodes.js';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,prepareReviewSave,restoreReviewSave} from '../dist/story/review-save-d2b.js';
 import {phasesAt,linksAt} from '../dist/story/episode-phases-d3e-review.js';
 import {siteAt} from '../dist/story/settlement-history.js';
-import {INDICATOR_SETTINGS_D4A,supportsOf} from '../dist/story/indicator-support-d4a-review.js';
+import {INDICATOR_SETTINGS_D4A,supportsOf} from '../dist/story/indicator-support.js';
 import {MEASURE_ID,allocateSeeds,distribution,economyMeasures} from './lib/history40-measures.mjs';
 import {measureCivilization} from './lib/history40-civilization.mjs';
 import {recheckFoodEpisodes} from './lib/history40-food.mjs';

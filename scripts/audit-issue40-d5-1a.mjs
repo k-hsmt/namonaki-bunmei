@@ -29,9 +29,9 @@ import {allocateSeeds} from './lib/history40-measures.mjs';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,reviewEventPolicyInternal} from '../dist/story/review-save-d2b.js';
 import {createCivilizationV2World,advanceCivilizationV2World,chooseCivilizationV2World,CIVILIZATION_RULE_V2_REVIEW_NAME,CIVILIZATION_RULE_V2_ID} from '../dist/story/civilization-rule-v2.js';
 import {advanceArchitectureWorld,chooseArchitectureWorld} from '../dist/architecture/production-v1.js';
-import {reviewOnlyWorldKeyInternal} from '../dist/story/event-policy-d2a-review.js';
+import {reviewOnlyWorldKeyInternal} from '../dist/story/civilization-events.js';
 import {architectureProductionSession,observeWorldSession} from '../dist/story/world-session.js';
-import {associationsE1} from '../dist/story/association-e1-review.js';
+import {associationsE1} from '../dist/story/association-e1.js';
 
 const SET=process.env.SET??'C',quick=process.env.HISTORY40_D5_QUICK==='1',OUT=process.env.HISTORY40_D5_OUT??'artifacts/history40-d5-1a';
 if(!['A','B','C'].includes(SET))throw Error('SET');

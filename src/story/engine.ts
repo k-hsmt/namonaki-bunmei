@@ -1,9 +1,9 @@
 import {decisionTemplatesV1 as decisionTemplates} from './decision-templates-v1.js';
-import {supportInputs,supportsOf} from './indicator-support-d4a-review.js';
-import {districtGrowth,grown,applyFloor,supplyFoodTarget,knowledgeYield} from './population-d4b-review.js';
+import {supportInputs,supportsOf} from './indicator-support.js';
+import {districtGrowth,grown,applyFloor,supplyFoodTarget,knowledgeYield} from './district-population.js';
 import {burdenOf,cohesionChangeD4c1,w1Factor,W1_KINDS} from './hardship-d4c1-review.js';
-import {stepGrowthD4c2,resetGrowthD4c2} from './recovery-d4c2-review.js';
-import {institutionInputsD4c3,supportsD4c3,ageingRuleD4c3,previousLossRecord,type AgeingDetail,type InstitutionSettingD4c3} from './institutions-d4c3-review.js';
+import {stepGrowthD4c2,resetGrowthD4c2} from './settlement-recovery.js';
+import {institutionInputsD4c3,supportsD4c3,ageingRuleD4c3,previousLossRecord,type AgeingDetail,type InstitutionSettingD4c3} from './institution-rules.js';
 import {beginEconomyCapture,frozenEconomyCapture,frozenCoupledReceiptCaptureInternal,frozenInteractionCaptureInternal,type CoupledReceiptObserverInternal,type EconomyObserver,type InteractionObserverInternal} from './economy-observer.js';
 import {publicSpacesAt,overlapsPublicSpace,appendConfirmedPublicSpace,appendConfirmedPublicSpaceUse} from './public-space-history.js';
 import {proposePublicSpaceProgression} from './public-space-progression.js';
@@ -17,10 +17,10 @@ import {facilityHousingConflicts,facilityCivicConflicts,existingGround} from '..
 import type {HousingHistory} from './housing-history.js';
 import { hash01, SeededRng } from '../engine/rng.js';
 import {checkCoupledModifier} from './coupled-economy-policy-internal.js';
-import {checkEventPolicyInternal} from './event-policy-d2a-review.js';
-import {commitEpisodeYear} from './episode-d2c-review.js';
-import type {CandidateWeight} from './experience-weights-d3e-review.js';
-import {DECISION_CATALOG,DECISION_POLICY_D2B_ID,proposeReviewDecision,autonomousWeights,weightedIndex} from './decision-policy-d2b-review.js';
+import {checkEventPolicyInternal} from './civilization-events.js';
+import {commitEpisodeYear} from './episodes.js';
+import type {CandidateWeight} from './experience-weights.js';
+import {DECISION_CATALOG,DECISION_POLICY_D2B_ID,proposeReviewDecision,autonomousWeights,weightedIndex} from './civilization-decisions.js';
 import { changePopulation, initialPopulation, populationTotal, regions } from './population.js';
 import { commitObservation, createMetricLedger, observationAt, type ConfirmedMetrics, type ObservationLedger } from './observations.js';
 import { createRegionalEconomy, regionalHarvestFactors, tradeYearsFor, updateRegionalEconomy, type RegionalEconomy } from './regional-economy.js';
@@ -31,13 +31,13 @@ export type Dimension = 'population'|'food'|'cohesion'|'knowledge'|'exchange'|'c
 export interface RecordEntry { id:string; year:number; tag:string; title:string; body:string; causes:string[]; kind?:string; buildingId?:string; publicSpaceId?:string; relatedIds?:string[]; important?:boolean; }
 export interface Choice { label:string; description:string; impacts:Partial<Record<Dimension,number>>; consequence:string; }
 export interface Decision { id:string; year:number; question:string; context:string; options:Choice[];
- /** Issue #40 D2b: review-only (story/decision-policy-d2b-review). Never present in production. */
- review?:import('./decision-policy-d2b-review.js').ReviewDecision; }
+ /** Issue #40 D2b: review-only (story/civilization-decisions). Never present in production. */
+ review?:import('./civilization-decisions.js').ReviewDecision; }
 export type LegacyKind = 'granary'|'waterworks'|'trade_network'|'archive'|'council'|'care'|'migration'|'fracture';
 export interface Legacy {kind:LegacyKind; established:number; strength:number; lastChanged:number; origin:string;}
 export type MemoryLog = {year:number;kind:LegacyKind;action:'formed'|'strengthened'|'weakened'|'lost';reason:string;strength:number;established:number};
 export interface CivilizationMemory {legacies:Partial<Record<LegacyKind,Legacy>>;log:MemoryLog[];}
-export interface CivilizationState { version:2|3|4; publicSpaces?:PublicSpaceHistory; housing?:HousingHistory & {readonly schemaVersion:1}; observation?:ObservationLedger; economy?:RegionalEconomy; society?:Society; memory?:CivilizationMemory; seed:number; rngState:number; year:number; name:string; homeland:string; trait:Trait; population:number; food:number; cohesion:number; knowledge:number; exchange:number; culture:number; drought:number; epidemic:number; lastKind:Record<string,number>; history:RecordEntry[]; pending:Decision|null; decisions:{year:number;label:string;templateId?:string;actionId?:string;chooser?:'people'|'observer'}[]; samples:{year:number;population:number}[]; lastDecisionId?:number; episodes?:import('./episode-d2c-review.js').EpisodeStore; }
+export interface CivilizationState { version:2|3|4; publicSpaces?:PublicSpaceHistory; housing?:HousingHistory & {readonly schemaVersion:1}; observation?:ObservationLedger; economy?:RegionalEconomy; society?:Society; memory?:CivilizationMemory; seed:number; rngState:number; year:number; name:string; homeland:string; trait:Trait; population:number; food:number; cohesion:number; knowledge:number; exchange:number; culture:number; drought:number; epidemic:number; lastKind:Record<string,number>; history:RecordEntry[]; pending:Decision|null; decisions:{year:number;label:string;templateId?:string;actionId?:string;chooser?:'people'|'observer'}[]; samples:{year:number;population:number}[]; lastDecisionId?:number; episodes?:import('./episodes.js').EpisodeStore; }
 /** Explicit land-only extension for independent generated-world trials.
  * Omitted by every existing game/legacy caller. Never inferred from a save version.
  */
@@ -46,10 +46,10 @@ export interface ReviewLandProgression {
  readonly captureCoupledReceiptInternal?:CoupledReceiptObserverInternal;
  /** Issue #35 D3-a: read-only interaction tap for the architecture layer (frozen copies, nothing persisted). */
  readonly observeInteractionInternal?:InteractionObserverInternal;
- /** Issue #40 D2a: review-only event policy (story/event-policy-d2a-review). Production never passes it. */
- readonly eventPolicyInternal?:import('./event-policy-d2a-review.js').EventPolicyInternal;
- /** Issue #40 D4b-2: review-only land of the districts (story/land-productivity-d4b2-review). Production never passes it. */
- readonly reviewProductivityInternal?:import('./land-productivity-d4b2-review.js').ReviewProductivity;
+ /** Issue #40 D2a: review-only event policy (story/civilization-events). Production never passes it. */
+ readonly eventPolicyInternal?:import('./civilization-events.js').EventPolicyInternal;
+ /** Issue #40 D4b-2: review-only land of the districts (story/land-productivity). Production never passes it. */
+ readonly reviewProductivityInternal?:import('./land-productivity.js').ReviewProductivity;
  readonly coupledEconomy?:()=>import('./coupled-economy-policy-internal.js').CoupledAnnualModifier;
  placeFacility:(state:CivilizationState,siteIndex:number,candidate:Readonly<import('./settlement-history.js').Building>)=>
   {status:'clear';x:number;y:number}|{status:'hold'};
@@ -194,7 +194,7 @@ function finishYear(s:CivilizationState,land?:ReviewLandProgression):void {
  }:canBuild;
  // Issue #40 D4c-2 (review-only): a growth rule of the review policy's recovery setting; production passes none.
  const growthForm=land?.eventPolicyInternal?.recovery?.growth;
- const growth=growthForm&&growthForm!=='s0'?{form:growthForm,step:(site:import('./recovery-d4c2-review.js').GrowthRuleState,structural:boolean,contraction:boolean,c:number)=>stepGrowthD4c2(site,growthForm,structural,contraction,c),reset:resetGrowthD4c2}:undefined;
+ const growth=growthForm&&growthForm!=='s0'?{form:growthForm,step:(site:import('./settlement-recovery.js').GrowthRuleState,structural:boolean,contraction:boolean,c:number)=>stepGrowthD4c2(site,growthForm,structural,contraction,c),reset:resetGrowthD4c2}:undefined;
  updateSettlements(ledger.sites,s.society,local,s.year,record,landGate,growth);
  land?.afterFacilities(s);
  // 施設建設が確定した同一年の台帳を先に観測し、その後住宅候補を検査する。
@@ -386,7 +386,7 @@ export function chooseAutomatically(s:CivilizationState,land?:ReviewLandProgress
 interface EventRule {kind:string; tag:string; weight:(s:CivilizationState)=>number; apply:(s:CivilizationState,r:SeededRng)=>[string,string,string[]]; important?:boolean; }
 // Issue #40 D4a: a review-only audit tap on the changes of the five indicators, set only while a review policy with an
 // indicator observer runs a year or a choice (reset at the start and the end of each; production never sets it).
-let indicatorTap:{source:string;changes:import('./indicator-support-d4a-review.js').IndicatorChange[]}|undefined;
+let indicatorTap:{source:string;changes:import('./indicator-support.js').IndicatorChange[]}|undefined;
 const tapChange=(source:string,k:Exclude<Dimension,'population'>,amount:number,before:number,after:number)=>{if(indicatorTap)indicatorTap.changes.push(Object.freeze({source,dimension:k,amount,before,after}));};
 const bump=(s:CivilizationState,k:Dimension,amount:number)=>{
  if(k==='population')setPopulation(s,Math.max(60,Math.round(s.population*(1+amount))));

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {CLIMATE_S1,climateProductivity,reviewProductivity,nearWaterOf,LAND_TABLE} from '../dist/story/land-productivity-d4b2-review.js';
+import {CLIMATE_S1,climateProductivity,reviewProductivity,nearWaterOf,LAND_TABLE} from '../dist/story/land-productivity.js';
 import {generateClimateBaseline} from '../dist/climate/initial-climate-v1.js';
-import {POPULATION_SETTINGS_D4B} from '../dist/story/population-d4b-review.js';
+import {POPULATION_SETTINGS_D4B} from '../dist/story/district-population.js';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,prepareReviewSave,restoreReviewSave} from '../dist/story/review-save-d2b.js';
 import {regionalHarvestFactors} from '../dist/story/regional-economy.js';
 

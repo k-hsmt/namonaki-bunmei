@@ -15,7 +15,7 @@ import {createReviewWorld,advanceReviewWorld,chooseReviewWorld} from '../dist/st
 import {populationTotalsBetween,observationAt} from '../dist/story/observations.js';
 import {siteAt} from '../dist/story/settlement-history.js';
 import {housingAt} from '../dist/story/housing-history.js';
-import {hardship} from '../dist/story/event-policy-d2a-review.js';
+import {hardship} from '../dist/story/civilization-events.js';
 import {allocateSeeds} from './lib/history40-measures.mjs';
 import {BIOME_KINDS} from '../dist/climate/initial-climate-v1.js';
 

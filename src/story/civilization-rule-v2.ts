@@ -14,16 +14,16 @@
  */
 import {createNewArchitectureWorld} from './new-world.js';
 import {advanceArchitectureWorld,chooseArchitectureWorld,type ArchitectureProductionWorld} from '../architecture/production-v1.js';
-import {createEventPolicyD2a,type EventDrawReceipt,type ChoiceDrawReceipt,type EventPolicyInternal} from './event-policy-d2a-review.js';
+import {createEventPolicyD2a,type EventDrawReceipt,type ChoiceDrawReceipt,type EventPolicyInternal} from './civilization-events.js';
 import type {InteractionCaptureInternal} from './economy-observer.js';
-import {EPISODE_ALL_D3E} from './episode-all-d3e-review.js';
-import {EXPERIENCE_WEIGHTS_POLICY_D3E_A} from './experience-weights-d3e-review.js';
-import {INDICATOR_SETTINGS_D4A,type IndicatorReceipt} from './indicator-support-d4a-review.js';
-import {POPULATION_SETTINGS_D4B} from './population-d4b-review.js';
-import {climateDeviation} from './climate-deviation-s2-review.js';
-import {RECOVERY_SETTINGS_D4C2} from './recovery-d4c2-review.js';
-import {INSTITUTION_SETTINGS_D4C3} from './institutions-d4c3-review.js';
-import {MEMORY_SETTINGS_D4C4} from './memory-d4c4-review.js';
+import {EPISODE_ALL_D3E} from './episode-set.js';
+import {EXPERIENCE_WEIGHTS_POLICY_D3E_A} from './experience-weights.js';
+import {INDICATOR_SETTINGS_D4A,type IndicatorReceipt} from './indicator-support.js';
+import {POPULATION_SETTINGS_D4B} from './district-population.js';
+import {climateDeviation} from './climate-deviation.js';
+import {RECOVERY_SETTINGS_D4C2} from './settlement-recovery.js';
+import {INSTITUTION_SETTINGS_D4C3} from './institution-rules.js';
+import {MEMORY_SETTINGS_D4C4} from './memory-rule.js';
 
 export const CIVILIZATION_RULE_V2_ID='civilization-rule-v2' as const;
 /** The review policy name of the same rule (the D4 audits and the gallery of D4d ran this name). */

@@ -1,4 +1,4 @@
-import {reviewProductivity} from './land-productivity-d4b2-review.js';
+import {reviewProductivity} from './land-productivity.js';
 import {bindTerrainReviewInternal,terrainForReviewAtInternal,type TerrainReviewProvider} from './terrain-review-binding-internal.js';
 import {runGeneratedLandBatch,type LandPhaseObserver} from './generated-land-batch-internal.js';
 import {assertProductionBoundary,coupledTrialBoundary,economicProductionBoundary,terrainChangeTrialBoundary,terrainProductionBoundary} from './trial-boundary.js';
@@ -38,7 +38,7 @@ export interface GeneratedFacilityReview {
 export interface GeneratedLandReviewExtension {
  additionalOccupancy:(review:GeneratedFacilityReview,state:CivilizationState,site:RecordSite)=>readonly TypedGroundOccupation[];
  /** Issue #40 D4c-2: the review event policy (a recovery setting) reaches the land stages; production passes none. */
- afterFacilities:(review:GeneratedFacilityReview,state:CivilizationState,eventPolicy?:import('./event-policy-d2a-review.js').EventPolicyInternal)=>void;
+ afterFacilities:(review:GeneratedFacilityReview,state:CivilizationState,eventPolicy?:import('./civilization-events.js').EventPolicyInternal)=>void;
 }
 /** A UI batch may stop after its first new record while validating only once. */
 export interface GeneratedAdvanceOptions {readonly stopAtNewRecord?:boolean;readonly observeEconomy?:EconomyObserver}
@@ -62,7 +62,7 @@ function mutableCopy(input:GeneratedFacilityReview,coupled:false|'trial'|'produc
  if(input.growthPattern!==undefined&&!['organic-v2','organic-v3'].includes(input.growthPattern))throw Error('Unknown growth pattern');
  const terrain=readOwnedTerrainRecord(input.terrain),next=structuredClone({...input,terrain:null});return {...next,terrain};
 }
-function policyFor(review:GeneratedFacilityReview,extension?:GeneratedLandReviewExtension,observeEconomy?:EconomyObserver,eventPolicy?:import('./event-policy-d2a-review.js').EventPolicyInternal):ReviewLandProgression {
+function policyFor(review:GeneratedFacilityReview,extension?:GeneratedLandReviewExtension,observeEconomy?:EconomyObserver,eventPolicy?:import('./civilization-events.js').EventPolicyInternal):ReviewLandProgression {
  if(observeEconomy!==undefined&&typeof observeEconomy!=='function')throw Error('Invalid economy observer');
  const placements=review.placements as ReviewFacilityPlacement[],holds=review.diagnostics.holds as Record<string,number>;
  const pending=new Map<string,{site:RecordSite;kind:GroundPurpose;plot:GroundPlot;entrance:RecordPoint}>();
@@ -153,7 +153,7 @@ export function chooseAutomaticallyGeneratedFacilityReview(input:GeneratedFacili
 }
 
 /** Production terrain owns a separate land boundary, sharing only the private batch mechanics. */
-export function createTerrainProductionFacilityBatch(input:GeneratedFacilityReview,extension:GeneratedLandReviewExtension,prepare:()=>CoupledAnnualModifier,captureCoupledReceiptInternal:CoupledReceiptObserverInternal,terrainAt:TerrainReviewProvider,observeInteraction?:InteractionObserverInternal,eventPolicy?:import('./event-policy-d2a-review.js').EventPolicyInternal){
+export function createTerrainProductionFacilityBatch(input:GeneratedFacilityReview,extension:GeneratedLandReviewExtension,prepare:()=>CoupledAnnualModifier,captureCoupledReceiptInternal:CoupledReceiptObserverInternal,terrainAt:TerrainReviewProvider,observeInteraction?:InteractionObserverInternal,eventPolicy?:import('./civilization-events.js').EventPolicyInternal){
  const review=mutableCopy(input,'terrain-production');bindTerrainReviewInternal(review,terrainAt);const base=policyFor(review,extension,undefined,eventPolicy);
  // Issue #40 D4b-2 (review-only): the land of the districts from this world's initial terrain and seed (never stored)
  const population=eventPolicy?.population,productivity=population&&(population.land==='terrain-l1'||population.sensitivity||population.climate)?reviewProductivity(population,review,eventPolicy?.climateDeviation):undefined;

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {RECOVERY_SETTINGS_D4C2,REOCCUPY,GROWTH,reoccupyDemand,stepGrowthD4c2,resetGrowthD4c2,checkGrowthSettingD4c2} from '../dist/story/recovery-d4c2-review.js';
+import {RECOVERY_SETTINGS_D4C2,REOCCUPY,GROWTH,reoccupyDemand,stepGrowthD4c2,resetGrowthD4c2,checkGrowthSettingD4c2} from '../dist/story/settlement-recovery.js';
 import {housingAt} from '../dist/story/housing-history.js';
 import {proposeHousingLifecycle,appendHousingLifecycle} from '../dist/story/housing-lifecycle.js';
 import {observationAt} from '../dist/story/observations.js';
@@ -137,7 +137,7 @@ test('the readers (past housing, records, settlement views, save hash) never run
  // (D4a, D4b, D4c-1 and this one), so the module is loaded. A reader must not run it: after the worlds are made, the
  // hook makes its functions throw, and the past observations are read again.
  const code=String.raw`import{registerHooks}from'node:module';
- registerHooks({load(u,c,n){const r=n(u,c);if(!u.endsWith('/recovery-d4c2-review.js'))return r;const s=typeof r.source==='string'?r.source:Buffer.from(r.source).toString('utf8');
+ registerHooks({load(u,c,n){const r=n(u,c);if(!u.endsWith('/settlement-recovery.js'))return r;const s=typeof r.source==='string'?r.source:Buffer.from(r.source).toString('utf8');
   const m=s.replace(/export function (stepGrowthD4c2|resetGrowthD4c2|reoccupyDemand|checkGrowthSettingD4c2)\(([^)]*)\)(:[a-z]+)? \{/g,'$& if(globalThis.__blockD4c2)throw Error("blocked producer $1");');
   if((m.match(/blocked producer/g)??[]).length!==4)throw Error('missing reader guard');return {...r,source:m};}});
  const R=await import(new URL('../dist/story/review-save-d2b.js',BASE).href),{historicalSourceOf,historicalSubjectAt,housingTargetOfRoofPart}=await import(new URL('../dist/story/historical-records.js',BASE).href);

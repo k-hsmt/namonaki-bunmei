@@ -30,7 +30,7 @@
  * One transition per year, in this order: closure, lapse, reopening, trade resumed, resolved, response, failure,
  * conversion, abandonment.
  */
-import {defineEpisodeSet,type EpisodeDefinition,type EpisodeYear,type EvidenceRef,type ActiveEpisode,type EpisodeProposal} from './episode-d2c-review.js';
+import {defineEpisodeSet,type EpisodeDefinition,type EpisodeYear,type EvidenceRef,type ActiveEpisode,type EpisodeProposal} from './episodes.js';
 import {links} from './regional-economy.js';
 import {siteAt} from './settlement-history.js';
 import {siteNames} from './society.js';

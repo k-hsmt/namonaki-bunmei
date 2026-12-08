@@ -1,6 +1,6 @@
 import {hash01} from '../engine/rng.js';
 import { regions, settlements } from './population.js';
-import {districtMoves,type DistrictMove} from './population-d4b-review.js';
+import {districtMoves,type DistrictMove} from './district-population.js';
 
 const places = [
   { name: '川辺', land: 55000, yield: 1.20 },

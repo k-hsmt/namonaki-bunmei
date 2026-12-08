@@ -39,7 +39,7 @@ interface SiteState {
   lastWork: number;
   reorganizeUntil?: number;
   repairYears?: number;
-  /** Issue #40 D4c-2 (review-only): a growth rule's own counter (story/recovery-d4c2-review). */
+  /** Issue #40 D4c-2 (review-only): a growth rule's own counter (story/settlement-recovery). */
   growthRule?: 's1' | 's2' | 's3';
   growthCount?: number;
   growthTrail?: number[];

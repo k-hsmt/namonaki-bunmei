@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {checkEventPolicyInternal} from '../dist/story/event-policy-d2a-review.js';
-import {weightedIndex} from '../dist/story/decision-policy-d2b-review.js';
+import {checkEventPolicyInternal} from '../dist/story/civilization-events.js';
+import {weightedIndex} from '../dist/story/civilization-decisions.js';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,prepareReviewSave,restoreReviewSave,REVIEW_POLICIES,
  reviewEventPolicyInternal,parsePopulationPolicyInternal} from '../dist/story/review-save-d2b.js';
 

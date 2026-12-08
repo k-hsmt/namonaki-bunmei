@@ -22,7 +22,7 @@ import {createHash} from 'node:crypto';
 import {execSync} from 'node:child_process';
 import {BIOME_KINDS} from '../dist/climate/initial-climate-v1.js';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld} from '../dist/story/review-save-d2b.js';
-import {experiencesThrough,choiceExperiencesThrough,strength as expStrength} from '../dist/story/experience-weights-d3e-review.js';
+import {experiencesThrough,choiceExperiencesThrough,strength as expStrength} from '../dist/story/experience-weights.js';
 import {allocateSeeds,distribution} from './lib/history40-measures.mjs';
 import {populationTotalsBetween} from '../dist/story/observations.js';
 

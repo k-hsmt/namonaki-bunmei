@@ -1,7 +1,7 @@
 /**
  * Issue #40 D3c: an independent re-check of the disaster-recovery episodes against the chronicle (review audit, tests).
  *
- * Written apart from story/episode-recovery-d3c-review: it reads only the chronicle. From each object's own records
+ * Written apart from story/episode-recovery: it reads only the chronicle. From each object's own records
  * (damage, repair, abandonment or ruin, reuse; `buildingId` names the object) it checks every transition's claim, and
  * that nothing is missed: every damage a disaster caused is cited by exactly one recovery episode, and every later
  * record of a damaged object concerned (its repair, or its abandonment and then its restoration) is cited before the

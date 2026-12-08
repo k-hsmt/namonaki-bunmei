@@ -29,7 +29,7 @@
  * only when it follows the object's state (abandoned or repaired when damaged, repaired or reused when ruined); others
  * (a restored object's later abandonment, say) are no part of the damage and are dropped.
  */
-import {defineEpisodeSet,type EpisodeDefinition,type EpisodeYear,type EvidenceRef,type ActiveEpisode,type EpisodeProposal} from './episode-d2c-review.js';
+import {defineEpisodeSet,type EpisodeDefinition,type EpisodeYear,type EvidenceRef,type ActiveEpisode,type EpisodeProposal} from './episodes.js';
 import type {RecordEntry} from './engine.js';
 
 export const RECOVERY_DISASTERS=Object.freeze(['flood','earthquake','fire','storm'] as const);

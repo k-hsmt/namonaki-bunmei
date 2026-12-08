@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {supportInputs,supportsOf,INDICATOR_SETTINGS_D4A} from '../dist/story/indicator-support-d4a-review.js';
-import {createEventPolicyD2a} from '../dist/story/event-policy-d2a-review.js';
-import {EPISODE_ALL_D3E} from '../dist/story/episode-all-d3e-review.js';
+import {supportInputs,supportsOf,INDICATOR_SETTINGS_D4A} from '../dist/story/indicator-support.js';
+import {createEventPolicyD2a} from '../dist/story/civilization-events.js';
+import {EPISODE_ALL_D3E} from '../dist/story/episode-set.js';
 import {step,clone} from '../dist/story/engine.js';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,prepareReviewSave,restoreReviewSave} from '../dist/story/review-save-d2b.js';
 

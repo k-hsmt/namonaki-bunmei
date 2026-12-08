@@ -1,7 +1,7 @@
 /**
  * Issue #40 D3d: an independent re-check of the social-change episodes (review audit, tests).
  *
- * Written apart from story/episode-society-d3d-review: it reads the chronicle (the Society's records by their fixed
+ * Written apart from story/episode-society: it reads the chronicle (the Society's records by their fixed
  * titles), the economy captured each year (InteractionCaptureInternal: each district's supply that year), the confirmed
  * cohesion (state.observation.metrics) and the settlement ledger (whether a site is inhabited). From the supply and the
  * cohesion it re-derives the Society's burden of every site and year (supply under 0.85 and cohesion under 52), and it

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {weightCandidates,strength,experiencesThrough,EXPERIENCE_WEIGHTS_D3E_A,EXPERIENCE_MAP_D3E_A} from '../dist/story/experience-weights-d3e-review.js';
+import {weightCandidates,strength,experiencesThrough,EXPERIENCE_WEIGHTS_D3E_A,EXPERIENCE_MAP_D3E_A} from '../dist/story/experience-weights.js';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,prepareReviewSave,restoreReviewSave} from '../dist/story/review-save-d2b.js';
 
 // Issue #40 D3e stage 3A: experience weights on the eligible event candidates (review-only).

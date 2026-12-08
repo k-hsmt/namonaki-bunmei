@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {associationsE1,E1_GROUPING_YEARS} from '../dist/story/association-e1-review.js';
+import {associationsE1,E1_GROUPING_YEARS} from '../dist/story/association-e1.js';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld} from '../dist/story/review-save-d2b.js';
 
 // Issue #40 D4d E1 (docs/issue40-d4d-design.md §4, §9.6): observational associations of recurring shortages (review-only).

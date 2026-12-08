@@ -14,15 +14,15 @@
  * draw probability change. The RNG is used exactly as production: one draw per year against the probability, then one
  * draw to select when there is at least one candidate.
  */
-import {checkEpisodeSet,type EpisodeDefinitionSet} from './episode-d2c-review.js';
-import {EXPERIENCE_WEIGHTS_POLICY_D3E_A,EXPERIENCE_WEIGHTS_POLICY_D3E_B,type EventWeightPolicy,type ChoiceWeightPolicy,type CandidateWeight} from './experience-weights-d3e-review.js';
+import {checkEpisodeSet,type EpisodeDefinitionSet} from './episodes.js';
+import {EXPERIENCE_WEIGHTS_POLICY_D3E_A,EXPERIENCE_WEIGHTS_POLICY_D3E_B,type EventWeightPolicy,type ChoiceWeightPolicy,type CandidateWeight} from './experience-weights.js';
 import {siteAt,type SettlementHistory} from './settlement-history.js';
-import {isIndicatorSetting,INDICATOR_SETTINGS_D4A,type IndicatorSupportSetting,type IndicatorReceipt} from './indicator-support-d4a-review.js';
-import {isPopulationSetting,type PopulationSettingD4b} from './population-d4b-review.js';
+import {isIndicatorSetting,INDICATOR_SETTINGS_D4A,type IndicatorSupportSetting,type IndicatorReceipt} from './indicator-support.js';
+import {isPopulationSetting,type PopulationSettingD4b} from './district-population.js';
 import {isHardshipSetting,hardshipD4c1} from './hardship-d4c1-review.js';
-import {isRecoverySetting} from './recovery-d4c2-review.js';
-import {isInstitutionSetting} from './institutions-d4c3-review.js';
-import {isMemorySetting} from './memory-d4c4-review.js';
+import {isRecoverySetting} from './settlement-recovery.js';
+import {isInstitutionSetting} from './institution-rules.js';
+import {isMemorySetting} from './memory-rule.js';
 import type {CivilizationState} from './engine.js';
 
 export const EVENT_POLICY_D2A_ID='civilization-events-d2a-review' as const;
@@ -160,11 +160,11 @@ export interface EventPolicyInternal {
  readonly drawProbability:(s:CivilizationState)=>number;
  /** Review-only audit tap: one frozen receipt per drawn-or-not year. */
  readonly observeDraw?:(receipt:EventDrawReceipt)=>void;
- /** Issue #40 D2b: issue-based branches and the people's own choice (story/decision-policy-d2b-review). */
+ /** Issue #40 D2b: issue-based branches and the people's own choice (story/civilization-decisions). */
  readonly decisions?:boolean;
- /** Issue #40 D2c: the episode definitions committed at the end of each year (story/episode-d2c-review). */
+ /** Issue #40 D2c: the episode definitions committed at the end of each year (story/episodes). */
  readonly episodes?:EpisodeDefinitionSet;
- /** Issue #40 D3e stage 3A: experience weights on the eligible candidates (story/experience-weights-d3e-review). */
+ /** Issue #40 D3e stage 3A: experience weights on the eligible candidates (story/experience-weights). */
  readonly weights?:EventWeightPolicy;
  /** Issue #40 D3e stage 3B: experience weights on the people's own choice of a branch. */
  readonly choiceWeights?:ChoiceWeightPolicy;
@@ -172,25 +172,25 @@ export interface EventPolicyInternal {
  readonly observeChoice?:(receipt:ChoiceDrawReceipt)=>void;
  /** Issue #40 D4c-5: with the choice observed and B off, B is computed for the receipt only (never used for the choice). */
  readonly shadowChoiceWeights?:ChoiceWeightPolicy;
- /** Issue #40 D4a: the support of knowledge, culture, exchange and four institutions (story/indicator-support-d4a-review). */
+ /** Issue #40 D4a: the support of knowledge, culture, exchange and four institutions (story/indicator-support). */
  readonly indicators?:IndicatorSupportSetting;
  /** Review-only audit tap: one frozen receipt per year (support and changes) and per choice (changes). */
  readonly observeIndicators?:(receipt:IndicatorReceipt)=>void;
- /** Issue #144 stage 2: #34's climate deviations for a time-varying land (story/climate-deviation-s2-review), from the review entry */
- readonly climateDeviation?:import('./land-productivity-d4b2-review.js').ClimateDeviationSource;
+ /** Issue #144 stage 2: #34's climate deviations for a time-varying land (story/climate-deviation), from the review entry */
+ readonly climateDeviation?:import('./land-productivity.js').ClimateDeviationSource;
  /** Issue #40 D4c-1: the hardship, cohesion and crisis weights (story/hardship-d4c1-review); needs a population setting. */
  readonly hardship?:import('./hardship-d4c1-review.js').HardshipSettingD4c1;
- /** Issue #40 D4c-2: the housing blocks' reoccupation, the builds and the scale's growth counting (story/recovery-d4c2-review); needs a population setting. */
- readonly recovery?:import('./recovery-d4c2-review.js').RecoverySettingD4c2;
- /** Issue #40 D4c-3: the institutions' ageing, the supports of exchange and knowledge, P2 and I3 (story/institutions-d4c3-review); needs a population setting. */
- readonly institutions?:import('./institutions-d4c3-review.js').InstitutionSettingD4c3;
- /** Issue #40 D4c-4: R0, the memory left as it was when a choice's growth changes nothing (story/memory-d4c4-review); needs a population setting. */
- readonly memory?:import('./memory-d4c4-review.js').MemorySettingD4c4;
- /** Issue #40 D4b: the districts' population from their own supply (story/population-d4b-review); needs its indicators. */
+ /** Issue #40 D4c-2: the housing blocks' reoccupation, the builds and the scale's growth counting (story/settlement-recovery); needs a population setting. */
+ readonly recovery?:import('./settlement-recovery.js').RecoverySettingD4c2;
+ /** Issue #40 D4c-3: the institutions' ageing, the supports of exchange and knowledge, P2 and I3 (story/institution-rules); needs a population setting. */
+ readonly institutions?:import('./institution-rules.js').InstitutionSettingD4c3;
+ /** Issue #40 D4c-4: R0, the memory left as it was when a choice's growth changes nothing (story/memory-rule); needs a population setting. */
+ readonly memory?:import('./memory-rule.js').MemorySettingD4c4;
+ /** Issue #40 D4b: the districts' population from their own supply (story/district-population); needs its indicators. */
  readonly population?:PopulationSettingD4b;
 }
 const policies=new WeakSet<object>();
-export function createEventPolicyD2a(setting:EventPolicySetting,options:{readonly observeDraw?:(receipt:EventDrawReceipt)=>void;readonly decisions?:boolean;readonly episodes?:EpisodeDefinitionSet;readonly weights?:EventWeightPolicy;readonly choiceWeights?:ChoiceWeightPolicy;readonly observeChoice?:(receipt:ChoiceDrawReceipt)=>void;readonly indicators?:IndicatorSupportSetting;readonly observeIndicators?:(receipt:IndicatorReceipt)=>void;readonly population?:PopulationSettingD4b;readonly climateDeviation?:import('./land-productivity-d4b2-review.js').ClimateDeviationSource;readonly hardship?:import('./hardship-d4c1-review.js').HardshipSettingD4c1;readonly recovery?:import('./recovery-d4c2-review.js').RecoverySettingD4c2;readonly institutions?:import('./institutions-d4c3-review.js').InstitutionSettingD4c3;readonly memory?:import('./memory-d4c4-review.js').MemorySettingD4c4}={}):EventPolicyInternal {
+export function createEventPolicyD2a(setting:EventPolicySetting,options:{readonly observeDraw?:(receipt:EventDrawReceipt)=>void;readonly decisions?:boolean;readonly episodes?:EpisodeDefinitionSet;readonly weights?:EventWeightPolicy;readonly choiceWeights?:ChoiceWeightPolicy;readonly observeChoice?:(receipt:ChoiceDrawReceipt)=>void;readonly indicators?:IndicatorSupportSetting;readonly observeIndicators?:(receipt:IndicatorReceipt)=>void;readonly population?:PopulationSettingD4b;readonly climateDeviation?:import('./land-productivity.js').ClimateDeviationSource;readonly hardship?:import('./hardship-d4c1-review.js').HardshipSettingD4c1;readonly recovery?:import('./settlement-recovery.js').RecoverySettingD4c2;readonly institutions?:import('./institution-rules.js').InstitutionSettingD4c3;readonly memory?:import('./memory-rule.js').MemorySettingD4c4}={}):EventPolicyInternal {
  if(options.population!==undefined&&(!isPopulationSetting(options.population)||options.indicators!==INDICATOR_SETTINGS_D4A[options.population.indicators]||!options.episodes||!options.decisions))throw Error('event policy: unknown population setting, or not on its indicator setting');
  if(options.indicators!==undefined&&!isIndicatorSetting(options.indicators))throw Error('event policy: unknown indicator setting');
  if(options.observeIndicators!==undefined&&(typeof options.observeIndicators!=='function'))throw Error('event policy: invalid indicator observer');

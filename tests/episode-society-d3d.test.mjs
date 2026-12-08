@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {checkEpisodeHistory,episodesAt} from '../dist/story/episode-d2c-review.js';
+import {checkEpisodeHistory,episodesAt} from '../dist/story/episodes.js';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld} from '../dist/story/review-save-d2b.js';
 import {recheckSocietyEpisodes} from '../scripts/lib/history40-society.mjs';
-import {EPISODE_SOCIETY_D3D} from '../dist/story/episode-society-d3d-review.js';
+import {EPISODE_SOCIETY_D3D} from '../dist/story/episode-society.js';
 
 // Issue #40 D3d: the social-change system on the episode frame (review-only), checked against the Society's records,
 // the captured supply, the confirmed cohesion and the settlement ledger.

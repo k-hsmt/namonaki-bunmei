@@ -12,11 +12,11 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,parsePopulationPolicyInternal} from '../dist/story/review-save-d2b.js';
 import {createNewArchitectureWorld} from '../dist/story/new-world.js';
 import {advanceArchitectureWorld,chooseArchitectureWorld} from '../dist/architecture/production-v1.js';
-import {createEventPolicyD2a} from '../dist/story/event-policy-d2a-review.js';
-import {EPISODE_ALL_D3E} from '../dist/story/episode-all-d3e-review.js';
-import {EXPERIENCE_WEIGHTS_POLICY_D3E_B,choiceExperiencesThrough,strength} from '../dist/story/experience-weights-d3e-review.js';
-import {INDICATOR_SETTINGS_D4A} from '../dist/story/indicator-support-d4a-review.js';
-import {climateDeviation} from '../dist/story/climate-deviation-s2-review.js';
+import {createEventPolicyD2a} from '../dist/story/civilization-events.js';
+import {EPISODE_ALL_D3E} from '../dist/story/episode-set.js';
+import {EXPERIENCE_WEIGHTS_POLICY_D3E_B,choiceExperiencesThrough,strength} from '../dist/story/experience-weights.js';
+import {INDICATOR_SETTINGS_D4A} from '../dist/story/indicator-support.js';
+import {climateDeviation} from '../dist/story/climate-deviation.js';
 import {populationTotalsBetween} from '../dist/story/observations.js';
 import {allocateSeeds,isCivilizationEvent} from './lib/history40-measures.mjs';
 

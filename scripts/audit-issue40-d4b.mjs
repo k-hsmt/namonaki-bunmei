@@ -6,7 +6,7 @@
  *   Env: HISTORY40_D4B_QUICK=1 (2 worlds to year 1500). HISTORY40_D4B_SHARD=i/n and HISTORY40_D4B_MERGE=n as D4a.
  *
  * The 70 worlds to year 5000 with every branch left to the people, on the full path. Runs: xkc (the D4a plan, the base
- * of D4b), base (the D3e world, for reference) and each population setting (story/population-d4b-review). Per run: the
+ * of D4b), base (the D3e world, for reference) and each population setting (story/district-population). Per run: the
  * four systems re-checked, the stage-2 observation checked, the episodes of 2500 read again in 5000, the districts summed
  * against the civilization every year, every district's growth derived again from its coverage of the year before.
  * A run that cannot finish (e.g. Issue #164, the architecture's fail-closed hold) is a failure of that run, recorded with
@@ -22,10 +22,10 @@ import {lastObservedYear} from '../dist/story/engine.js';
 import {links} from '../dist/story/regional-economy.js';
 import {populationTotalsBetween,observationAt} from '../dist/story/observations.js';
 import {siteAt} from '../dist/story/settlement-history.js';
-import {checkEpisodeHistory,episodesAt} from '../dist/story/episode-d2c-review.js';
+import {checkEpisodeHistory,episodesAt} from '../dist/story/episodes.js';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,prepareReviewSave,restoreReviewSave} from '../dist/story/review-save-d2b.js';
 import {phasesAt,linksAt} from '../dist/story/episode-phases-d3e-review.js';
-import {POPULATION_SETTINGS_D4B,districtGrowth} from '../dist/story/population-d4b-review.js';
+import {POPULATION_SETTINGS_D4B,districtGrowth} from '../dist/story/district-population.js';
 import {MEASURE_ID,allocateSeeds,distribution,economyMeasures,chronicleMeasures,recordClass} from './lib/history40-measures.mjs';
 import {recheckFoodEpisodes} from './lib/history40-food.mjs';
 import {recheckTradeEpisodes} from './lib/history40-trade.mjs';

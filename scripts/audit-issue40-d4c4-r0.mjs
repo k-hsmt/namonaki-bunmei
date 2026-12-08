@@ -18,9 +18,9 @@ import {execSync} from 'node:child_process';
 import {BIOME_KINDS} from '../dist/climate/initial-climate-v1.js';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,prepareReviewSave,restoreReviewSave} from '../dist/story/review-save-d2b.js';
 import {legacyNames} from '../dist/story/engine.js';
-import {episodesAt} from '../dist/story/episode-d2c-review.js';
-import {experiencesThrough,choiceExperiencesThrough} from '../dist/story/experience-weights-d3e-review.js';
-import {institutionLives} from '../dist/story/institutions-d4c3-review.js';
+import {episodesAt} from '../dist/story/episodes.js';
+import {experiencesThrough,choiceExperiencesThrough} from '../dist/story/experience-weights.js';
+import {institutionLives} from '../dist/story/institution-rules.js';
 import {allocateSeeds} from './lib/history40-measures.mjs';
 
 const GROUP=process.env.GROUP??'tuning';if(!['tuning','acceptance'].includes(GROUP))throw Error('GROUP');

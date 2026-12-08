@@ -10,7 +10,7 @@ import {terrainCutVegetationEventsInternal} from './terrain-evolution-events-int
 import type {TerrainEvolutionWorld,TerrainEvolutionLedger} from './terrain-evolution-types-internal.js';
 import type {TerrainEvolutionProfile} from './terrain-profile-internal.js';
 type KernelRun=Parameters<typeof runAnnualTerrainKernelInternal>[1];type Batch=Parameters<KernelRun>[0];type Commit=Parameters<KernelRun>[1];
-export async function progressTerrainEvolutionInternal(input:TerrainEvolutionWorld,ledger:TerrainEvolutionLedger,profile:TerrainEvolutionProfile,run:(batch:Batch,commit:Commit,boundary:()=>Promise<void>)=>Promise<void>,observeInteraction?:import('../story/economy-observer.js').InteractionObserverInternal,eventPolicy?:import('../story/event-policy-d2a-review.js').EventPolicyInternal){
+export async function progressTerrainEvolutionInternal(input:TerrainEvolutionWorld,ledger:TerrainEvolutionLedger,profile:TerrainEvolutionProfile,run:(batch:Batch,commit:Commit,boundary:()=>Promise<void>)=>Promise<void>,observeInteraction?:import('../story/economy-observer.js').InteractionObserverInternal,eventPolicy?:import('../story/civilization-events.js').EventPolicyInternal){
  const before=input.economicCoupling,receipts=[...before.receipts],checkpoints=[...before.checkpoints],decisions=[...ledger.decisions];let applied=before.confirmedThrough,history=input.terrainHistory,projection=terrainHistoryThrough(history,Math.max(history.confirmedThrough,input.review.state.year)),yielded=performance.now();
  const boundary=async(review:Batch['review'])=>{
   history=terrainHistoryThrough(history,applied);const year=applied,t=ledger;

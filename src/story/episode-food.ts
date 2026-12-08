@@ -23,7 +23,7 @@
  *  - no response at all is allowed: an episode can continue or resolve without one.
  * One transition per year, in this order: spread, relapse, recovering, resolved, response, failure, abandonment.
  */
-import {defineEpisodeSet,type EpisodeDefinition,type EpisodeYear,type EvidenceRef,type ActiveEpisode,type EpisodeProposal} from './episode-d2c-review.js';
+import {defineEpisodeSet,type EpisodeDefinition,type EpisodeYear,type EvidenceRef,type ActiveEpisode,type EpisodeProposal} from './episodes.js';
 import {links} from './regional-economy.js';
 import {siteAt} from './settlement-history.js';
 

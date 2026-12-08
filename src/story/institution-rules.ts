@@ -2,7 +2,7 @@
  * Issue #40 D4c-3 (review-only; docs/issue40-d4c3-design.md §9): the institutions' ageing by their carriers, the supports
  * of exchange and knowledge read from lasting relations and from the state, P2 for analysis, and the link of an
  * institution's re-formation to its previous loss. Never used by a production entry; a trial passes a setting through the
- * review event policy (story/event-policy-d2a-review), on a population setting.
+ * review event policy (story/civilization-events), on a population setting.
  *
  * Inputs (no RNG; read from the state confirmed at the end of the previous year, before anything of the year changes it):
  *  - the settlement ledger of year − 1: a district counts only while inhabited; a practice only while active; a market or
@@ -35,7 +35,7 @@
 import type {CivilizationState,LegacyKind} from './engine.js';
 import {siteAt} from './settlement-history.js';
 import {links} from './regional-economy.js';
-import type {SupportInputs,IndicatorSupportSetting} from './indicator-support-d4a-review.js';
+import type {SupportInputs,IndicatorSupportSetting} from './indicator-support.js';
 
 export const INSTITUTIONS_D4C3_ID='institutions-d4c3-review' as const;
 export type DecayForm='d0'|'i1'|'i2-zero'|'i2-slow';

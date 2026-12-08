@@ -1,7 +1,7 @@
 /**
  * Issue #40 D3b: an independent re-check of the trade episodes against what they cite (review audit and tests).
  *
- * Written apart from story/episode-trade-d3b-review: it reads the chronicle and the economy captured each year
+ * Written apart from story/episode-trade: it reads the chronicle and the economy captured each year
  * (InteractionCaptureInternal: each route's trade and blockage, each district's coverage and shortage years) and checks
  * every transition's claim. Returns the list of problems (empty when all hold).
  */

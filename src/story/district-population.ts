@@ -20,7 +20,7 @@
  * Trial values (D4b Human review Q7); final values in D4c.
  */
 export const POPULATION_D4B_ID='population-d4b-review' as const;
-import type {LandSettingD4b2} from './land-productivity-d4b2-review.js';
+import type {LandSettingD4b2} from './land-productivity.js';
 export interface PopulationSettingD4b extends LandSettingD4b2 {
  readonly id:string;
  /** P1: the districts' growth from their coverage (replaces the civilization-wide capacity, pressure and food rate) */

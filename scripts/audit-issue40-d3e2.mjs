@@ -22,7 +22,7 @@ import {createHash} from 'node:crypto';
 import {execSync} from 'node:child_process';
 import os from 'node:os';
 import {BIOME_KINDS} from '../dist/climate/initial-climate-v1.js';
-import {checkEpisodeHistory,episodesAt,EPISODE_KINDS} from '../dist/story/episode-d2c-review.js';
+import {checkEpisodeHistory,episodesAt,EPISODE_KINDS} from '../dist/story/episodes.js';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,prepareReviewSave} from '../dist/story/review-save-d2b.js';
 import {phasesAt,linksAt} from '../dist/story/episode-phases-d3e-review.js';
 import {MEASURE_ID,allocateSeeds,distribution} from './lib/history40-measures.mjs';

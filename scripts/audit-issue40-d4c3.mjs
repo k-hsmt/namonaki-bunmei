@@ -15,8 +15,8 @@ import {metricsAt} from '../dist/story/observations.js';
 import {legacyNames} from '../dist/story/engine.js';
 import {siteAt} from '../dist/story/settlement-history.js';
 import {links} from '../dist/story/regional-economy.js';
-import {institutionLives,CARRIER_KINDS} from '../dist/story/institutions-d4c3-review.js';
-import {DECISION_CATALOG,ACTION_TENDENCY} from '../dist/story/decision-policy-d2b-review.js';
+import {institutionLives,CARRIER_KINDS} from '../dist/story/institution-rules.js';
+import {DECISION_CATALOG,ACTION_TENDENCY} from '../dist/story/civilization-decisions.js';
 import {allocateSeeds,distribution} from './lib/history40-measures.mjs';
 
 const quick=process.env.HISTORY40_D4C3A_QUICK==='1',HORIZON=quick?1500:5000,W0=quick?500:1001,PER_BIOME=quick?1:10,BIOMES=quick?['steppe','grassland']:BIOME_KINDS;

@@ -12,7 +12,7 @@ import {ownTerrainProductionWorldInternal as own,knownTerrainProductionWorldInte
 import {terrainProductionRuntimeRules,terrainProductionEconomicRule} from './terrain-production-contract-v1.js';
 import type {TerrainProductionWorld,TerrainProductionLedger} from './terrain-production-types-v1.js';
 import type {InteractionObserverInternal} from '../story/economy-observer.js';
-import {continueReviewOnlyWorldInternal,markReviewOnlyWorldInternal,reviewOnlyWorldKeyInternal,type EventPolicyInternal} from '../story/event-policy-d2a-review.js';
+import {continueReviewOnlyWorldInternal,markReviewOnlyWorldInternal,reviewOnlyWorldKeyInternal,type EventPolicyInternal} from '../story/civilization-events.js';
 import {terrainProductionProfile} from './terrain-profile-internal.js';
 import {progressTerrainEvolutionInternal,terrainAdvanceRunInternal,terrainChoiceRunInternal} from './terrain-evolution-progression-internal.js';
 export async function introduceTerrainProduction(input:EconomicProductionWorld|TerrainProductionWorld):Promise<TerrainProductionWorld>{

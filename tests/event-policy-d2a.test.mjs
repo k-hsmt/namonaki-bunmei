@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {createNewArchitectureWorld} from '../dist/story/new-world.js';
 import {advanceArchitectureWorld,prepareArchitectureSave} from '../dist/architecture/production-v1.js';
 import {civilizationEventKindsInternal} from '../dist/story/engine.js';
-import {EVENT_REQUIREMENTS,SUSPENDED_EVENTS,REQUIREMENT_SOURCES,LEDGER_REQUIREMENTS,DRAW_PROBABILITY,hardship,createEventPolicyD2a,ledgerEventFactsAt,meetsRequirement,confirmedEventFacts} from '../dist/story/event-policy-d2a-review.js';
+import {EVENT_REQUIREMENTS,SUSPENDED_EVENTS,REQUIREMENT_SOURCES,LEDGER_REQUIREMENTS,DRAW_PROBABILITY,hardship,createEventPolicyD2a,ledgerEventFactsAt,meetsRequirement,confirmedEventFacts} from '../dist/story/civilization-events.js';
 
-// Issue #40 D2a: the review-only event policy (story/event-policy-d2a-review), as revised by the D2a Human review.
+// Issue #40 D2a: the review-only event policy (story/civilization-events), as revised by the D2a Human review.
 const HARDSHIP='hardship-linked';
 const worldAt=async(seed,years,options)=>{const w=await advanceArchitectureWorld((await createNewArchitectureWorld(seed)).architecture,years,'automatic',{},undefined,createEventPolicyD2a(HARDSHIP,options));return w.terrain.review.state;};
 

@@ -35,7 +35,7 @@ export interface CoupledKernelHooks {
  /** Issue #35 D3-a: production terrain only. Read-only interaction tap; nothing is recorded by v8. */
  readonly observeInteraction?:import('../story/economy-observer.js').InteractionObserverInternal;
  /** Issue #40 D2a: production terrain only. Review-only event policy (never passed by a production entry). */
- readonly eventPolicy?:import('../story/event-policy-d2a-review.js').EventPolicyInternal;
+ readonly eventPolicy?:import('../story/civilization-events.js').EventPolicyInternal;
 }
 
 function annualKernelSessionInternal(input:GeneratedBridgeReview,options:GeneratedAdvanceOptions={},trial?:CoupledKernelHooks){

@@ -13,7 +13,7 @@
  */
 import {mkdir,writeFile} from 'node:fs/promises';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld} from '../dist/story/review-save-d2b.js';
-import {episodesAt} from '../dist/story/episode-d2c-review.js';
+import {episodesAt} from '../dist/story/episodes.js';
 
 const BASE='hardship-linked+decisions-d2b+episodes-all-d3e+population-d4b-p134-L1-up-C2';
 const SETTINGS={base:BASE,H1:BASE+'+hardship-d4c1-h1',W1:BASE+'+hardship-d4c1-w1',H1W:BASE+'+hardship-d4c1-h1w'};

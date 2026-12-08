@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {MEMORY_SETTINGS_D4C4,isMemorySetting} from '../dist/story/memory-d4c4-review.js';
-import {createEventPolicyD2a,checkEventPolicyInternal} from '../dist/story/event-policy-d2a-review.js';
-import {INDICATOR_SETTINGS_D4A} from '../dist/story/indicator-support-d4a-review.js';
-import {POPULATION_SETTINGS_D4B} from '../dist/story/population-d4b-review.js';
-import {EPISODE_ALL_D3E} from '../dist/story/episode-all-d3e-review.js';
+import {MEMORY_SETTINGS_D4C4,isMemorySetting} from '../dist/story/memory-rule.js';
+import {createEventPolicyD2a,checkEventPolicyInternal} from '../dist/story/civilization-events.js';
+import {INDICATOR_SETTINGS_D4A} from '../dist/story/indicator-support.js';
+import {POPULATION_SETTINGS_D4B} from '../dist/story/district-population.js';
+import {EPISODE_ALL_D3E} from '../dist/story/episode-set.js';
 import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,prepareReviewSave,restoreReviewSave,REVIEW_POLICIES} from '../dist/story/review-save-d2b.js';
 
 // Issue #40 D4c-4 (review-only R0; docs/issue40-d4c4-design.md §8.1, §12): a choice's growth that changes nothing
