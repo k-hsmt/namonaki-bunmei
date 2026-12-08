@@ -1,4 +1,5 @@
 import {bindTerrainReviewInternal,type TerrainReviewProvider} from '../story/terrain-review-binding-internal.js';
+import {civilizationRuleInternal} from '../story/civilization-rule.js';
 import type {VegetationEvent} from '../vegetation/history-v1.js';
 /** Neutral annual ecology foundation. Still B, not an economic C2 trial/save. */
 import type {GeneratedBridgeReview} from '../story/generated-bridge-review.js';
@@ -48,7 +49,10 @@ function annualKernelSessionInternal(input:GeneratedBridgeReview,options:Generat
  const capture=(c:CoupledReceiptCaptureInternal)=>{if(!trial||!prepared)throw Error('Missing prepared economy effect');trial.capture(c,prepared);};
  if(trial?.observeInteraction!==undefined&&(trial.mode!=='terrain-production'||typeof trial.observeInteraction!=='function'))throw Error('Interaction observation is production-terrain only');
  if(trial?.eventPolicy!==undefined&&trial.mode!=='terrain-production')throw Error('Event policy is production-terrain only');
- const batch=terrainMode?(trial!.mode==='terrain-production'?createTerrainProductionFacilityBatch(input.review,generatedPublicSpaceExtension,()=>prepare(),capture,terrainHooks!.at,trial!.observeInteraction,trial!.eventPolicy):createTerrainChangeFacilityBatch(input.review,generatedPublicSpaceExtension,()=>prepare(),capture,terrainHooks!.at)):trial?(trial.mode==='production'?createEconomicProductionFacilityBatch:createCoupledFacilityBatch)(input.review,generatedPublicSpaceExtension,()=>prepare(),capture):createGeneratedFacilityBatch(input.review,generatedPublicSpaceExtension,options.observeEconomy);
+ // Issue #40 D5-1b: a production terrain world runs civilization-rule-v2 (story/civilization-rule) unless a review policy is
+ // given (removed in D5-1b stage 3). Every later step reads this one rule.
+ const eventPolicy=trial?.mode==='terrain-production'?(trial.eventPolicy??civilizationRuleInternal()):undefined;
+ const batch=terrainMode?(trial!.mode==='terrain-production'?createTerrainProductionFacilityBatch(input.review,generatedPublicSpaceExtension,()=>prepare(),capture,terrainHooks!.at,trial!.observeInteraction,eventPolicy):createTerrainChangeFacilityBatch(input.review,generatedPublicSpaceExtension,()=>prepare(),capture,terrainHooks!.at)):trial?(trial.mode==='production'?createEconomicProductionFacilityBatch:createCoupledFacilityBatch)(input.review,generatedPublicSpaceExtension,()=>prepare(),capture):createGeneratedFacilityBatch(input.review,generatedPublicSpaceExtension,options.observeEconomy);
  const world={...input,review:{...batch.review,plans:input.review.plans,bridgeReview:{...batch.review.bridgeReview!,hydrology:input.review.bridgeReview!.hydrology}}};
  if(terrainHooks)bindTerrainReviewInternal(world.review,terrainHooks.at);
  const e=input.environment!,i=input.irrigation!,v=input.vegetation as CoupledVegetation;
@@ -67,9 +71,9 @@ function annualKernelSessionInternal(input:GeneratedBridgeReview,options:Generat
  }
  const commit=(phase:import('../story/generated-land-batch-internal.js').LandPhaseReceipt)=>{
   const draws=boundedRngDraws(phase.rngBefore,phase.rngAfter,phase.phase==='step'?64:phase.phase==='manual-choice'?0:1);
-  // Issue #40 D2b: under the review decision policy the people's choice was drawn when the branch was presented, so an
-  // automatic choice draws nothing (like a manual one). Production (no policy) keeps exactly one draw.
-  const automaticDraws=trial?.eventPolicy?.decisions?0:1;
+  // Issue #40 D2b: with the issue-based decisions (civilization-rule-v2) the people's choice was drawn when the branch was
+  // presented, so an automatic choice draws nothing (like a manual one). Without them (other land modes) exactly one draw.
+  const automaticDraws=eventPolicy?.decisions?0:1;
   if(phase.phase==='step'?draws<6:phase.phase==='automatic-choice'?draws!==automaticDraws:draws!==0)throw Error('Unexpected annual RNG consumption');
   totalDraws+=draws;if(totalDraws>1000000)throw Error('Annual RNG batch exceeds bound');
   const ecologyBefore=through,record=()=>phases.push(freezeReviewWriterDataInternal({...phase,draws,ecologyBefore,ecologyAfter:through}));
