@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {experiencesThrough,choiceExperiencesThrough,weightCandidates,strength,EXPERIENCE_WEIGHTS_POLICY_D3E_B} from '../dist/story/experience-weights.js';
+import {experiencesThrough,weightCandidates,strength} from '../dist/story/experience-weights.js';
 
 // Issue #40 D4c-4 (§12 audit 1): the same source cited by several episodes or transitions makes one experience; its year
 // (the first citing transition) and the factor it gives stay the same. A controlled state: no natural run had such a case.
+// D5-1b: the choice experiences (D3e stage 3B, not adopted) were removed with B; their checks went with them.
 const rec=(id,year,title,tag,kind)=>({id,year,title,tag,...(kind?{kind}:{}),detail:'',causes:[]});
 const resp={response:{kind:'decision:share-stores',since:1005,record:'c1'}};
 const tr=(id,episodeId,episodeKind,year,kind,ids,state=null)=>({id,episodeId,episodeKind,year,seq:0,kind,evidence:ids.map(id=>({type:'record',id})),state});
@@ -23,20 +24,14 @@ test('one experience per source, at the first citing year, however many episodes
  const one=world(false),two=world(true);
  for(const s of [one,two]){
   assert.deepEqual(experiencesThrough(s,1060).map(e=>[e.type,e.root,e.year,e.transition]),[['flood-damage','f1',1000,'r1']]);
-  assert.deepEqual(choiceExperiencesThrough(s,1060).map(e=>[e.type,e.root,e.year,e.transition,e.actionId??null]),
-   [['food-shortage','s1',1000,'f1',null],['choice-failed','c1',1020,'f1-rf','share-stores']]);
+  // the food episodes (a shortage, a failed choice) make no A experience
  }
- // before the first failure there is no choice experience; the second failure never renews the year
- assert.deepEqual(choiceExperiencesThrough(two,1019).map(e=>e.type),['food-shortage']);
 });
 
 test('the factors are the same with the second citing episode (no double weight, no renewed term)', () => {
  const one=world(false),two=world(true),pool=[{kind:'dike',weight:6},{kind:'harvest',weight:5}];
  const a=weightCandidates(experiencesThrough(one,1060),1061,new Set(),pool,()=>true),b=weightCandidates(experiencesThrough(two,1060),1061,new Set(),pool,()=>true);
  assert.deepEqual(a.factors,b.factors);assert.equal(a.factors[0],1+.5*strength(61));
- const fa=EXPERIENCE_WEIGHTS_POLICY_D3E_B.factors(one,'scarce-stores',['share-stores','local-judgement','seek-new-land'],[1,1,1]);
- const fb=EXPERIENCE_WEIGHTS_POLICY_D3E_B.factors(two,'scarce-stores',['share-stores','local-judgement','seek-new-land'],[1,1,1]);
- assert.deepEqual(fa.factors,fb.factors);assert.equal(fa.factors[0],1-.3*strength(41));assert.deepEqual(fa.factors.slice(1),[1,1]);
  // the experience in force ends 200 years after its first year, not after the later citations
  const late=world(true,1221),gone=weightCandidates(experiencesThrough(late,1220),1221,new Set(),pool,()=>true);
  assert.deepEqual(gone.factors,[1,1]);

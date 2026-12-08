@@ -1,7 +1,6 @@
 /**
- * Issue #40 D4a: review-only support of knowledge, culture and exchange by the actual state, and the support of four
- * institutions (ruleId indicator-support-d4a-review). Never used by a production entry; a trial passes a setting through
- * the review event policy (story/civilization-events).
+ * Issue #40 D4a: the support of knowledge, culture and exchange by the actual state (ruleId indicator-support-d4a-review,
+ * kept as recorded), applied by civilization-rule-v2 through its event policy (story/civilization-events).
  *
  * D4a Human review (Q2): an indicator above its support falls each year by r × (value − support); below it nothing falls.
  * The gains (events, choices, the yearly chances) are production's. No random deduction and no extra RNG draw. The
@@ -28,36 +27,23 @@
  *  - knowledge = max(floor, 30 × archive + 30 × min(1, tradeShare / 0.5) + 40)  (the 40 of the formula is the floor)
  *  - culture   = max(floor, 60 × min(1, practicesActive / 6) + 40)
  *  With the floor removed (floor 0), the constant 40 is removed too: the support is only what the state shows.
- * Institutions (ageLegacies reads a support 0..100; the four others keep production's indicators, Human review Q6):
- *  - trade_network = min(100, 200 × tradeShare); archive = 100 × practiceSites.archive;
- *  - council = min(100 × practiceSites.council, cohesion); granary = min(100 × practiceSites.granary, 100 × coverage).
+ * D5-1b: only xkc (exchange, knowledge and culture supported, the archive's gain removed, the floors kept) remains, the
+ * setting of civilization-rule-v2. The other comparison settings of D4a (each change alone, without the floors, and the
+ * institutions' supports L) were not adopted and were removed.
  */
 import type {CivilizationState} from './engine.js';
 
 export const INDICATOR_SUPPORT_D4A_ID='indicator-support-d4a-review' as const;
 export interface IndicatorSupportSetting {
  readonly id:string;
- readonly exchange:boolean;readonly knowledge:boolean;readonly culture:boolean;readonly legacies:boolean;
+ readonly exchange:boolean;readonly knowledge:boolean;readonly culture:boolean;
  /** production's yearly knowledge chance raised by the archive (+strength/5000); removed when false (Human review Q4) */
  readonly archiveBonus:boolean;
  readonly floorKnowledge:40|0;readonly floorCulture:40|0;readonly rate:number;
 }
-const S=(id:string,o:Partial<Omit<IndicatorSupportSetting,'id'|'rate'>>):IndicatorSupportSetting=>Object.freeze({id,exchange:false,knowledge:false,culture:false,legacies:false,archiveBonus:true,floorKnowledge:40,floorCulture:40,rate:.02,...o});
-/** The comparison settings (D4a Human review): each change alone, the combinations, and with and without the floors. */
+/** The setting of civilization-rule-v2 (D4a Human review; the only one kept by D5-1b). */
 export const INDICATOR_SETTINGS_D4A=Object.freeze({
- 'k1':S('k1',{knowledge:true}),// the archive's gain kept, the fall added
- 'k2':S('k2',{archiveBonus:false}),// the archive's gain removed, no fall
- 'k':S('k',{knowledge:true,archiveBonus:false}),
- 'k-nofloor':S('k-nofloor',{knowledge:true,archiveBonus:false,floorKnowledge:0}),
- 'c':S('c',{culture:true}),
- 'c-nofloor':S('c-nofloor',{culture:true,floorCulture:0}),
- 'x':S('x',{exchange:true}),
- 'l':S('l',{legacies:true}),
- 'xkc':S('xkc',{exchange:true,knowledge:true,culture:true,archiveBonus:false}),
- 'xkc-nofloor-k':S('xkc-nofloor-k',{exchange:true,knowledge:true,culture:true,archiveBonus:false,floorKnowledge:0}),
- 'xkc-nofloor-c':S('xkc-nofloor-c',{exchange:true,knowledge:true,culture:true,archiveBonus:false,floorCulture:0}),
- 'xkc-nofloor':S('xkc-nofloor',{exchange:true,knowledge:true,culture:true,archiveBonus:false,floorKnowledge:0,floorCulture:0}),
- 'all':S('all',{exchange:true,knowledge:true,culture:true,legacies:true,archiveBonus:false}),
+ 'xkc':Object.freeze({id:'xkc',exchange:true,knowledge:true,culture:true,archiveBonus:false,floorKnowledge:40,floorCulture:40,rate:.02}) as IndicatorSupportSetting,
 });
 export type IndicatorSettingName=keyof typeof INDICATOR_SETTINGS_D4A;
 export const isIndicatorSetting=(x:unknown):x is IndicatorSupportSetting=>Object.values(INDICATOR_SETTINGS_D4A).includes(x as IndicatorSupportSetting);
@@ -68,7 +54,6 @@ export interface SupportInputs {
 }
 export interface IndicatorSupports {
  readonly exchange?:number;readonly knowledge?:number;readonly culture?:number;
- readonly legacy?:{readonly trade_network:number;readonly archive:number;readonly council:number;readonly granary:number};
 }
 const clamp=(v:number,a:number,b:number)=>Math.min(b,Math.max(a,v));
 
@@ -90,8 +75,6 @@ export function supportsOf(i:SupportInputs,setting:IndicatorSupportSetting):Indi
   ...(setting.exchange?{exchange:clamp(20+160*i.tradeShare+20*i.tradeNetwork,0,100)}:{}),
   ...(setting.knowledge?{knowledge:Math.max(setting.floorKnowledge,30*i.archive+30*Math.min(1,i.tradeShare/.5)+base(setting.floorKnowledge))}:{}),
   ...(setting.culture?{culture:Math.max(setting.floorCulture,60*Math.min(1,i.practicesActive/6)+base(setting.floorCulture))}:{}),
-  ...(setting.legacies?{legacy:{trade_network:Math.min(100,200*i.tradeShare),archive:100*i.practiceSites.archive,
-   council:Math.min(100*i.practiceSites.council,i.cohesion),granary:Math.min(100*i.practiceSites.granary,100*i.coverage)}}:{}),
  };
 }
 

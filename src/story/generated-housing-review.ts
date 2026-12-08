@@ -98,10 +98,9 @@ function lifecycleInput(state:CivilizationState,i:number,recovery:RecoverySettin
  let hazard:RecordEntry|undefined;
  for(let n=state.history.length-1;n>=0&&state.history[n]!.year===state.year;n--){const r=state.history[n]!;
   if(r.kind==='earthquake'||site==='river-bank'&&(r.kind==='fire'||r.kind==='flood')||site==='coast-inlet'&&r.kind==='storm'){hazard=r;break;}}
- const form=recovery?.reoccupy??'r0';
- const reoccupy=form==='r0'?undefined:(block:ResidentialBlock)=>{
+ const reoccupy=recovery?.reoccupy!=='rp'?undefined:(block:ResidentialBlock)=>{
   const {Pe,Oe}=entryOf(state,i,block.blockId),O=readHousing(state.housing!,state.year,site).blocks.filter(b=>b.condition==='sound'&&b.use==='occupied').length;
-  return reoccupyDemand(form,population,O,Pe,Oe);};
+  return reoccupyDemand(population,O,Pe,Oe);};
  return {readHousing,lastEventYear:latestYears(state),history:state.housing!,year:state.year,siteId:site,population,
   coverage:district?.coverage.at(-1)??0,shortageYears:district?.shortageYears??0,hazard:hazard?.kind?{id:hazard.id,kind:hazard.kind}:undefined,...(reoccupy?{reoccupy}:{})};
 }
@@ -112,10 +111,6 @@ export function createGeneratedHousingExtension(extra?:GeneratedLandReviewExtens
  for(let i=0;i<sites.length;i++){
   const site=sites[i]!,population=state.observation!.people[i]??0;tracked(state,site);
   if(state.year===0||state.year%60!==0||population<900)continue;
-  // D4c-2 B1: no new block while the district has a sound underused or vacant block. B2: none in a year when the
-  // existing lifecycle rules, read on the confirmed state before the build, would take a reoccupation or a reuse.
-  if(recovery?.build==='b1'&&readHousing(state.housing!,state.year,site).blocks.some(b=>b.condition==='sound'&&b.use!=='occupied')){const key=site+':housing:spare-stock';holds[key]=(holds[key]??0)+1;continue;}
-  if(recovery?.build==='b2'){const kind=proposeHousingLifecycle(lifecycleInput(state,i,recovery))?.kind;if(kind==='reoccupied'||kind==='reused'){const key=site+':housing:reoccupation-first';holds[key]=(holds[key]??0)+1;continue;}}
   const {id,ordinal}=nextId(state,site),plan=review.plans[site];
   const occupied:TypedGroundOccupation[]=[...review.placements.filter(p=>p.site===site&&p.builtYear<=state.year).map(p=>({id:p.objectId,kind:p.kind,plot:p.plot,entrance:p.entrance})),...additionalOccupancy(review,state,site),...(extra?.(review,state,site)??[])];
   const reservations=selectReviewReservations(plan,review.reservationMode,new Set(occupied.map(p=>p.id))),neighborEntrances=reviewNeighborEntrances('housing',occupied);

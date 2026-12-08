@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {INSTITUTION_SETTINGS_D4C3,DECAY,CARRIER_KINDS,ageingRuleD4c3,supportsD4c3,institutionLives,previousLossRecord} from '../dist/story/institution-rules.js';
+import {INSTITUTION_SETTINGS_D4C3,supportsD4c3,institutionLives,previousLossRecord} from '../dist/story/institution-rules.js';
 import {supportsOf,INDICATOR_SETTINGS_D4A} from '../dist/story/indicator-support.js';
 import {legacyNames} from '../dist/story/engine.js';
 import {siteAt} from '../dist/story/settlement-history.js';
@@ -19,66 +19,20 @@ const observed=async(H,seed=5)=>{const receipts=[],caps=new Map();const w=await 
 // the institutions existing at the end of `year` (the same reconstruction as the past view of main.ts)
 const legaciesAt=(log,year)=>{const m=new Map();for(const e of log.filter(e=>e.year<=year)){if(e.action==='lost')m.delete(e.kind);else m.set(e.kind,e.strength);}return m;};
 
-test('the settings and the trial values', () => {
- assert.deepEqual(Object.keys(INSTITUTION_SETTINGS_D4C3),['i1','t0x-x','kt','t0x','k1','p2','i2-zero','i2-slow','t1-x','k2','i3','c-ix','c-k','c-ik','c-all','c-all-ka0','c-all-xa0','c-ix-i3','i2-slow-i3','ctl-granary','ctl-council','ctl-archive','ctl-trade']);
- assert.deepEqual(INSTITUTION_SETTINGS_D4C3['i2-slow'],{id:'i2-slow',decay:'i2-slow',exchange:'x0',knowledgeTrade:true,knowledgeBase:'c40',knowledgeYield:false,links:'l0',archiveTerm:true,tradeNetworkTerm:true});
- // stage C: each combination is exactly its parts; Ka0 / Xa0 differ from C-all in one field only
- const S=INSTITUTION_SETTINGS_D4C3,diff=(a,b)=>Object.keys(a).filter(k=>k!=='id'&&JSON.stringify(a[k])!==JSON.stringify(b[k])).sort();
- assert.deepEqual(diff(S['c-ix'],S['i2-slow']),['exchange']);assert.deepEqual(diff(S['c-ix'],S['t1-x']),['decay']);
- assert.deepEqual(diff(S['c-k'],S.kt),['knowledgeBase']);assert.deepEqual(diff(S['c-k'],S.k2),['knowledgeTrade']);
- assert.deepEqual(diff(S['c-ik'],S['c-k']),['decay']);assert.deepEqual(diff(S['c-all'],S['c-ik']),['exchange']);assert.deepEqual(diff(S['c-all'],S['c-ix']),['knowledgeBase','knowledgeTrade']);
- assert.deepEqual(diff(S['c-all-ka0'],S['c-all']),['archiveTerm']);assert.deepEqual(diff(S['c-all-xa0'],S['c-all']),['tradeNetworkTerm']);
- for(const k of ['granary','council','archive'])assert.deepEqual(diff(S['ctl-'+k],S['i2-slow']),['control']);
- assert.deepEqual(diff(S['c-ix-i3'],S['c-ix']),['links']);assert.deepEqual(diff(S['i2-slow-i3'],S['i2-slow']),['links']);assert.equal(S['i2-slow-i3'].links,'i3');
- assert.deepEqual([DECAY.slow,DECAY.none,DECAY.noneLoss],[.0144,.224,2]);
- // the rate without a carrier is production's rate below 36
- assert.ok(Math.abs(DECAY.none-(.08+1.6*.09))<1e-15);
- assert.deepEqual([...CARRIER_KINDS],['granary','council','archive','trade_network']);
+// D5-1b: only I3 remains. The tests of the unadopted ageing by carriers (I1, I2-zero, I2-slow, the controlled carriers),
+// the other supports (T0x, T1, Kt, K1, K2, Ka0, Xa0) and the stage C combinations went with them.
+test('the setting: I3 alone', () => {
+ assert.deepEqual(Object.keys(INSTITUTION_SETTINGS_D4C3),['i3']);
+ assert.deepEqual(INSTITUTION_SETTINGS_D4C3.i3,{id:'i3',links:'i3'});
 });
 
-test('ageing rules: I1 only at support ≥ 55; I2 by carrier for four kinds; the others keep production', () => {
- const S=INSTITUTION_SETTINGS_D4C3,all={granary:true,council:true,archive:true,trade_network:true},none={granary:false,council:false,archive:false,trade_network:false};
- assert.deepEqual(ageingRuleD4c3(S.i1,'granary',55,all),{chance:0,loss:1,carrier:null});
- assert.equal(ageingRuleD4c3(S.i1,'granary',54.99,all),undefined);
- assert.equal(ageingRuleD4c3(S.i1,'care',20,all),undefined);
- for(const k of CARRIER_KINDS){
-  assert.deepEqual(ageingRuleD4c3(S['i2-zero'],k,10,all),{chance:0,loss:1,carrier:true});
-  assert.deepEqual(ageingRuleD4c3(S['i2-slow'],k,10,all),{chance:.0144,loss:1,carrier:true});
-  // the support does not matter: no carrier is 22.4 %, −2 even at a high support
-  assert.deepEqual(ageingRuleD4c3(S['i2-slow'],k,99,none),{chance:.224,loss:2,carrier:false});
-  assert.deepEqual(ageingRuleD4c3(S['i2-zero'],k,99,null),{chance:.224,loss:2,carrier:false});
-  // one carrier does not carry another kind
-  assert.equal(ageingRuleD4c3(S['i2-slow'],k,99,{...none,[k]:true}).carrier,true);
-  for(const other of CARRIER_KINDS.filter(o=>o!==k))assert.equal(ageingRuleD4c3(S['i2-slow'],other,99,{...none,[k]:true}).carrier,false);
- }
- for(const k of ['waterworks','care','migration','fracture'])for(const s of [S['i2-zero'],S['i2-slow']])assert.equal(ageingRuleD4c3(s,k,10,all),undefined);
- for(const s of [S.k2,S['t1-x'],S.i3,S.p2])assert.equal(ageingRuleD4c3(s,'granary',10,all),undefined);
-});
-
-test('supports: x0 / c40 are xkc; T0x, T1, Kt, K1 and K2 by their formulas', () => {
- const S=INSTITUTION_SETTINGS_D4C3;
+test('supports: I3 reads the same exchange and knowledge as xkc; it needs xkc', () => {
  const i={tradeShare:.3,tradeNetwork:.4,archive:.5,practicesActive:3,practiceSites:{granary:0,council:0,archive:1/3},coverage:1,cohesion:70};
- const q=(o={})=>({inhabited:[true,true,true],practice:{granary:false,council:false,archive:true},agreements:1,marketRoutes:1,marketDistricts:2,workshops:3,carriers:{granary:false,council:false,archive:true,trade_network:true},...o});
- const xkc=supportsOf(i,XKC);
- for(const k of ['i1','i2-slow','i3','p2']){const d=supportsD4c3(i,q(),XKC,S[k]);assert.equal(d.exchange,xkc.exchange);assert.equal(d.knowledge,xkc.knowledge);}
- assert.equal(supportsD4c3(i,q(),XKC,S['t0x-x']).exchange,20+20*.4);
- assert.equal(supportsD4c3(i,q(),XKC,S['t0x-x']).knowledge,xkc.knowledge);
- assert.equal(supportsD4c3(i,q(),XKC,S['t1-x']).exchange,20+40*1/2+20*2/3+20*.4);
- assert.equal(supportsD4c3(i,q({agreements:2,marketDistricts:3}),XKC,S['t1-x']).exchange,88);
- assert.equal(supportsD4c3({...i,tradeNetwork:1},q({agreements:2,marketDistricts:3}),XKC,S['t1-x']).exchange,100);
- assert.equal(supportsD4c3(i,q({agreements:0,marketDistricts:0}),XKC,S['t1-x']).exchange,20+20*.4);
- assert.equal(supportsD4c3(i,q(),XKC,S.kt).knowledge,30*.5+40);
- assert.equal(supportsD4c3(i,q(),XKC,S.kt).exchange,xkc.exchange);
- assert.deepEqual([supportsD4c3(i,q(),XKC,S.t0x).exchange,supportsD4c3(i,q(),XKC,S.t0x).knowledge],[20+20*.4,30*.5+40]);
- // K1: the constant and the floor that would replace it are both gone
- assert.equal(supportsD4c3(i,q(),XKC,S.k1).knowledge,30*.5+30*.6);
- assert.equal(supportsD4c3({...i,archive:0,tradeShare:0},q(),XKC,S.k1).knowledge,0);
- // K2: 20 + 20 × record practice + 10 × min(1, workshops / 2); the archive and trade terms stay; no floor
- assert.equal(supportsD4c3(i,q(),XKC,S.k2).knowledge,30*.5+30*.6+20+20+10);
- assert.equal(supportsD4c3({...i,archive:0,tradeShare:0},q({practice:{granary:false,council:false,archive:false},workshops:1}),XKC,S.k2).knowledge,20+5);
+ for(const a of [0,.2,.5,1])for(const t of [0,.1,.3,.6])for(const n of [0,.4,1]){const x={...i,archive:a,tradeShare:t,tradeNetwork:n},d=supportsD4c3(x,XKC),xkc=supportsOf(x,XKC);
+  assert.equal(d.exchange,xkc.exchange);assert.equal(d.knowledge,xkc.knowledge);assert.deepEqual(d.knowledgeParts,{archive:30*a,trade:30*Math.min(1,t/.5),base:40,floor:40});}
  // the floor of xkc never binds: the constant 40 is inside the formula (max(40, x + 40) = x + 40 for x ≥ 0)
  for(const a of [0,.2,1])for(const t of [0,.1,.6])assert.equal(supportsOf({...i,archive:a,tradeShare:t},XKC).knowledge,30*a+30*Math.min(1,t/.5)+40);
- assert.throws(()=>supportsD4c3(i,q(),INDICATOR_SETTINGS_D4A['xkc-nofloor-k'],S.k2),/xkc/);
+ assert.throws(()=>supportsD4c3(i,{...XKC,floorKnowledge:0}),/xkc/);
 });
 
 test('in a world: carriers and inputs recomputed from the ledger and the economy; one draw per institution a year; outcomes match the log', async () => {
@@ -168,8 +122,8 @@ test('determinism: the same seed twice gives the same world', async () => {
 test('the readers (past institutions, records) never run the D4c-3 producer functions', () => {
  const code=String.raw`import{registerHooks}from'node:module';
  registerHooks({load(u,c,n){const r=n(u,c);if(!u.endsWith('/institution-rules.js'))return r;const s=typeof r.source==='string'?r.source:Buffer.from(r.source).toString('utf8');
-  const m=s.replace(/export function (institutionInputsD4c3|supportsD4c3|ageingRuleD4c3|previousLossRecord)\(([^)]*)\)(:[^{]+)? ?\{/g,'$& if(globalThis.__blockD4c3)throw Error("blocked producer $1");');
-  if((m.match(/blocked producer/g)??[]).length!==4)throw Error('missing reader guard '+(m.match(/blocked producer/g)??[]).length);return {...r,source:m};}});
+  const m=s.replace(/export function (institutionInputsD4c3|supportsD4c3|previousLossRecord)\(([^)]*)\)(:[^{]+)? ?\{/g,'$& if(globalThis.__blockD4c3)throw Error("blocked producer $1");');
+  if((m.match(/blocked producer/g)??[]).length!==3)throw Error('missing reader guard '+(m.match(/blocked producer/g)??[]).length);return {...r,source:m};}});
  const R=await import(new URL('../tests/helpers/rule-world.mjs',BASE).href),{historicalSourceOf}=await import(new URL('../dist/story/historical-records.js',BASE).href);
  const {institutionLives}=await import(new URL('../dist/story/institution-rules.js',BASE).href),{legacyNames}=await import(new URL('../dist/story/engine.js',BASE).href);
  const out=[];
@@ -180,21 +134,4 @@ test('the readers (past institutions, records) never run the D4c-3 producer func
   try{await R.advanceRuleWorld(w,1,'automatic');out.push('ran');}catch(x){out.push(/blocked producer/.test(String(x))?'blocked':'other '+x);}}
  console.log(out.filter(Boolean).join(' '));`.replaceAll('BASE',JSON.stringify(import.meta.url));
  assert.equal(execFileSync(process.execPath,['--input-type=module','-e',code],{encoding:'utf8'}).trim(),'blocked blocked');
-});
-
-test('stage C supports: Ka0 removes only 30 × archive, Xa0 only 20 × tradeNetwork; C-all is T1-X + Kt + K2', () => {
- const S=INSTITUTION_SETTINGS_D4C3;
- const i={tradeShare:.3,tradeNetwork:.4,archive:.5,practicesActive:3,practiceSites:{granary:0,council:0,archive:1/3},coverage:1,cohesion:70};
- const q={inhabited:[true,true,true],practice:{granary:false,council:false,archive:true},agreements:1,marketRoutes:1,marketDistricts:2,workshops:3,carriers:{granary:false,council:false,archive:true,trade_network:true}};
- const all=supportsD4c3(i,q,XKC,S['c-all']);
- assert.equal(all.exchange,20+40*1/2+20*2/3+20*.4);assert.equal(all.knowledge,30*.5+0+20+20+10);
- assert.equal(supportsD4c3(i,q,XKC,S['c-all-ka0']).knowledge,0+20+20+10);assert.equal(supportsD4c3(i,q,XKC,S['c-all-ka0']).exchange,all.exchange);
- assert.equal(supportsD4c3(i,q,XKC,S['c-all-xa0']).exchange,20+40*1/2+20*2/3);assert.equal(supportsD4c3(i,q,XKC,S['c-all-xa0']).knowledge,all.knowledge);
- assert.deepEqual(supportsD4c3(i,q,XKC,S['c-k']),{...supportsD4c3(i,q,XKC,S['c-k']),exchange:supportsD4c3(i,q,XKC,S.k2).exchange,knowledge:30*.5+50});
- assert.deepEqual(supportsD4c3(i,q,XKC,S['c-ix']).exchange,supportsD4c3(i,q,XKC,S['t1-x']).exchange);
- // the controlled carrier: only its kind, only in its years
- const c={granary:true,council:true,archive:true,trade_network:true};
- assert.equal(ageingRuleD4c3(S['ctl-granary'],'granary',90,c,1499).carrier,true);assert.equal(ageingRuleD4c3(S['ctl-granary'],'granary',90,c,1500).carrier,false);
- assert.equal(ageingRuleD4c3(S['ctl-granary'],'granary',90,c,2499).carrier,false);assert.equal(ageingRuleD4c3(S['ctl-granary'],'granary',90,c,2500).carrier,true);
- assert.equal(ageingRuleD4c3(S['ctl-granary'],'council',90,c,2000).carrier,true);
 });

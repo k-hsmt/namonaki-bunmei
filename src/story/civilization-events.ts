@@ -14,11 +14,10 @@
  * draw to select when there is at least one candidate.
  */
 import {checkEpisodeSet,type EpisodeDefinitionSet} from './episodes.js';
-import {EXPERIENCE_WEIGHTS_POLICY_D3E_A,EXPERIENCE_WEIGHTS_POLICY_D3E_B,type EventWeightPolicy,type ChoiceWeightPolicy,type CandidateWeight} from './experience-weights.js';
+import {EXPERIENCE_WEIGHTS_POLICY_D3E_A,type EventWeightPolicy,type CandidateWeight} from './experience-weights.js';
 import {siteAt,type SettlementHistory} from './settlement-history.js';
 import {isIndicatorSetting,INDICATOR_SETTINGS_D4A,type IndicatorSupportSetting,type IndicatorReceipt} from './indicator-support.js';
 import {isPopulationSetting,type PopulationSettingD4b} from './district-population.js';
-import {isHardshipSetting,hardshipD4c1} from './hardship-d4c1-review.js';
 import {isRecoverySetting} from './settlement-recovery.js';
 import {isInstitutionSetting} from './institution-rules.js';
 import {isMemorySetting} from './memory-rule.js';
@@ -135,22 +134,17 @@ export interface EventDrawReceipt {
  readonly weights?:readonly CandidateWeight[]|undefined;readonly weightMs?:number|undefined;
  /** With a weight policy: the candidate the same draw selects from the same pool, in the same order, without weights. */
  readonly selectedWithout?:string|null|undefined;
- /** Issue #40 D4c-1: the districts' burden B of the year (with a hardship setting; D4c-5 stage 3: with any population
-  *  setting, so that H1's hardship can be read on the same state without H1), and W1's weights and its counterfactual */
- readonly burden?:number|undefined;readonly w1?:{readonly burden:number;readonly shareBefore:number;readonly shareAfter:number;readonly selectedWithout:string|null}|undefined;
 }
-/** Issue #40 D3e stage 3B: one presented branch, as the people's choice saw it (review-only audit; never persisted). */
+/** Issue #40 D4c-5: one presented branch, as the people's choice saw it (audit tap; never persisted). D3e stage 3B's
+ *  experience factors were not adopted: the factors are 1 and the index without them is the index drawn. */
 export interface ChoiceDrawReceipt {
  readonly year:number;readonly templateId:string;readonly actionIds:readonly string[];
- /** The existing weights (institutions), the factors (1 without B), the weights used, the one draw, and the index with and without. */
+ /** The existing weights (institutions), the factors (1), the weights used, the one draw, and the index with and without. */
  readonly base:readonly number[];readonly factors:readonly number[];readonly weights:readonly number[];readonly draw:number;
  readonly autonomousIndex:number;readonly indexWithout:number;
- /** Issue #40 D4c-5: the same draw with the institutions' weights removed (the factors alone; 1 without B). */
+ /** Issue #40 D4c-5: the same draw with the institutions' weights removed. */
  readonly indexWithoutInstitutions:number;
  readonly report:readonly CandidateWeight[];readonly ms:number;
- /** Issue #40 D4c-5 (observer only, B off): what B would have done at this choice, from the same confirmed state and the
-  *  same draw — the factors, their report and the index. No rng, no state change; absent when B is on or with no episodes. */
- readonly shadowB?:{readonly factors:readonly number[];readonly report:readonly CandidateWeight[];readonly index:number};
 }
 export interface EventPolicyInternal {
  readonly ruleId:typeof EVENT_POLICY_D2A_ID;readonly setting:EventPolicySetting;
@@ -165,20 +159,14 @@ export interface EventPolicyInternal {
  readonly episodes?:EpisodeDefinitionSet;
  /** Issue #40 D3e stage 3A: experience weights on the eligible candidates (story/experience-weights). */
  readonly weights?:EventWeightPolicy;
- /** Issue #40 D3e stage 3B: experience weights on the people's own choice of a branch. */
- readonly choiceWeights?:ChoiceWeightPolicy;
  /** Review-only audit tap: one frozen receipt per branch presented. */
  readonly observeChoice?:(receipt:ChoiceDrawReceipt)=>void;
- /** Issue #40 D4c-5: with the choice observed and B off, B is computed for the receipt only (never used for the choice). */
- readonly shadowChoiceWeights?:ChoiceWeightPolicy;
  /** Issue #40 D4a: the support of knowledge, culture, exchange and four institutions (story/indicator-support). */
  readonly indicators?:IndicatorSupportSetting;
  /** Review-only audit tap: one frozen receipt per year (support and changes) and per choice (changes). */
  readonly observeIndicators?:(receipt:IndicatorReceipt)=>void;
  /** Issue #144 stage 2: #34's climate deviations for a time-varying land (story/climate-deviation), from the review entry */
  readonly climateDeviation?:import('./land-productivity.js').ClimateDeviationSource;
- /** Issue #40 D4c-1: the hardship, cohesion and crisis weights (story/hardship-d4c1-review); needs a population setting. */
- readonly hardship?:import('./hardship-d4c1-review.js').HardshipSettingD4c1;
  /** Issue #40 D4c-2: the housing blocks' reoccupation, the builds and the scale's growth counting (story/settlement-recovery); needs a population setting. */
  readonly recovery?:import('./settlement-recovery.js').RecoverySettingD4c2;
  /** Issue #40 D4c-3: the institutions' ageing, the supports of exchange and knowledge, P2 and I3 (story/institution-rules); needs a population setting. */
@@ -189,12 +177,10 @@ export interface EventPolicyInternal {
  readonly population?:PopulationSettingD4b;
 }
 const policies=new WeakSet<object>();
-export function createEventPolicyD2a(setting:EventPolicySetting,options:{readonly observeDraw?:(receipt:EventDrawReceipt)=>void;readonly decisions?:boolean;readonly episodes?:EpisodeDefinitionSet;readonly weights?:EventWeightPolicy;readonly choiceWeights?:ChoiceWeightPolicy;readonly observeChoice?:(receipt:ChoiceDrawReceipt)=>void;readonly indicators?:IndicatorSupportSetting;readonly observeIndicators?:(receipt:IndicatorReceipt)=>void;readonly population?:PopulationSettingD4b;readonly climateDeviation?:import('./land-productivity.js').ClimateDeviationSource;readonly hardship?:import('./hardship-d4c1-review.js').HardshipSettingD4c1;readonly recovery?:import('./settlement-recovery.js').RecoverySettingD4c2;readonly institutions?:import('./institution-rules.js').InstitutionSettingD4c3;readonly memory?:import('./memory-rule.js').MemorySettingD4c4}={}):EventPolicyInternal {
+export function createEventPolicyD2a(setting:EventPolicySetting,options:{readonly observeDraw?:(receipt:EventDrawReceipt)=>void;readonly decisions?:boolean;readonly episodes?:EpisodeDefinitionSet;readonly weights?:EventWeightPolicy;readonly observeChoice?:(receipt:ChoiceDrawReceipt)=>void;readonly indicators?:IndicatorSupportSetting;readonly observeIndicators?:(receipt:IndicatorReceipt)=>void;readonly population?:PopulationSettingD4b;readonly climateDeviation?:import('./land-productivity.js').ClimateDeviationSource;readonly recovery?:import('./settlement-recovery.js').RecoverySettingD4c2;readonly institutions?:import('./institution-rules.js').InstitutionSettingD4c3;readonly memory?:import('./memory-rule.js').MemorySettingD4c4}={}):EventPolicyInternal {
  if(options.population!==undefined&&(!isPopulationSetting(options.population)||options.indicators!==INDICATOR_SETTINGS_D4A[options.population.indicators]||!options.episodes||!options.decisions))throw Error('event policy: unknown population setting, or not on its indicator setting');
  if(options.indicators!==undefined&&!isIndicatorSetting(options.indicators))throw Error('event policy: unknown indicator setting');
  if(options.observeIndicators!==undefined&&(typeof options.observeIndicators!=='function'))throw Error('event policy: invalid indicator observer');
- if(options.choiceWeights!==undefined&&options.choiceWeights!==EXPERIENCE_WEIGHTS_POLICY_D3E_B)throw Error('event policy: unknown choice weight policy');
- if(options.choiceWeights!==undefined&&(options.episodes===undefined||!options.decisions))throw Error('event policy: choice weights need the episodes and the decisions');
  if(options.observeChoice!==undefined&&(typeof options.observeChoice!=='function'||!options.decisions))throw Error('event policy: invalid choice observer');
  if(options.weights!==undefined&&options.weights!==EXPERIENCE_WEIGHTS_POLICY_D3E_A)throw Error('event policy: unknown weight policy');
  if(options.weights!==undefined&&options.episodes===undefined)throw Error('event policy: weights need the episodes');
@@ -203,19 +189,18 @@ export function createEventPolicyD2a(setting:EventPolicySetting,options:{readonl
  if(!EVENT_POLICY_SETTINGS.includes(setting))throw Error('event policy: unknown setting');
  if(options.observeDraw!==undefined&&typeof options.observeDraw!=='function')throw Error('event policy: invalid draw observer');
  if(options.climateDeviation!==undefined&&(typeof options.climateDeviation!=='function'||!options.population))throw Error('event policy: climate deviations need a population setting');
- if(options.hardship!==undefined&&(!isHardshipSetting(options.hardship)||!options.population))throw Error('event policy: a hardship setting needs a population setting');
  if(options.recovery!==undefined&&(!isRecoverySetting(options.recovery)||!options.population))throw Error('event policy: a recovery setting needs a population setting');
- if(options.institutions!==undefined&&(!isInstitutionSetting(options.institutions)||!options.population||options.population.knowledgeYield))throw Error('event policy: an institution setting needs a population setting without P2');
+ if(options.institutions!==undefined&&(!isInstitutionSetting(options.institutions)||!options.population))throw Error('event policy: an institution setting needs a population setting');
  if(options.memory!==undefined&&(!isMemorySetting(options.memory)||!options.population))throw Error('event policy: a memory setting needs a population setting');
- const policy=Object.freeze({ruleId:EVENT_POLICY_D2A_ID,setting,facts:confirmedEventFacts,...(options.climateDeviation?{climateDeviation:options.climateDeviation}:{}),...(options.observeDraw?{observeDraw:options.observeDraw}:{}),...(options.decisions?{decisions:true}:{}),...(options.episodes?{episodes:options.episodes}:{}),...(options.weights?{weights:options.weights}:{}),...(options.choiceWeights?{choiceWeights:options.choiceWeights}:{}),...(options.observeChoice?{observeChoice:options.observeChoice}:{}),...(options.observeChoice&&!options.choiceWeights&&options.episodes?{shadowChoiceWeights:EXPERIENCE_WEIGHTS_POLICY_D3E_B}:{}),...(options.indicators?{indicators:options.indicators}:{}),...(options.observeIndicators?{observeIndicators:options.observeIndicators}:{}),...(options.population?{population:options.population}:{}),
+ const policy=Object.freeze({ruleId:EVENT_POLICY_D2A_ID,setting,facts:confirmedEventFacts,...(options.climateDeviation?{climateDeviation:options.climateDeviation}:{}),...(options.observeDraw?{observeDraw:options.observeDraw}:{}),...(options.decisions?{decisions:true}:{}),...(options.episodes?{episodes:options.episodes}:{}),...(options.weights?{weights:options.weights}:{}),...(options.observeChoice?{observeChoice:options.observeChoice}:{}),...(options.indicators?{indicators:options.indicators}:{}),...(options.observeIndicators?{observeIndicators:options.observeIndicators}:{}),...(options.population?{population:options.population}:{}),
   eligible:(kind:string,facts:ConfirmedEventFacts)=>{const r=EVENT_REQUIREMENTS[kind];if(r===undefined)throw Error('event policy: no requirement for '+kind);return meetsRequirement(r,facts);},
-  ...(options.hardship?{hardship:options.hardship}:{}),...(options.recovery?{recovery:options.recovery}:{}),...(options.institutions?{institutions:options.institutions}:{}),...(options.memory?{memory:options.memory}:{}),
-  drawProbability:options.hardship?((h:import('./hardship-d4c1-review.js').HardshipSettingD4c1)=>(s:CivilizationState)=>.07+.40*hardshipD4c1(s,h))(options.hardship):DRAW_PROBABILITY[setting]});
+  ...(options.recovery?{recovery:options.recovery}:{}),...(options.institutions?{institutions:options.institutions}:{}),...(options.memory?{memory:options.memory}:{}),
+  drawProbability:DRAW_PROBABILITY[setting]});
  policies.add(policy);return policy;
 }
 /** Only policies made here are accepted (a look-alike object is rejected). Returns its key. */
 export function checkEventPolicyInternal(policy:unknown):string {
  if(!policy||typeof policy!=='object'||!policies.has(policy))throw Error('event policy: use createEventPolicyD2a');
- const p=policy as EventPolicyInternal;return p.ruleId+':'+p.setting+(p.decisions?'+decisions-d2b':'')+(p.episodes?'+episodes:'+p.episodes.id:'')+(p.weights?'+weights:'+p.weights.id:'')+(p.choiceWeights?'+choice-weights:'+p.choiceWeights.id:'')+(p.indicators?'+indicators-d4a:'+p.indicators.id:'')+(p.population?'+population-d4b:'+p.population.id:'')+(p.hardship?'+hardship-d4c1:'+p.hardship.id:'')+(p.recovery?'+recovery-d4c2:'+p.recovery.id:'')+(p.institutions?'+institutions-d4c3:'+p.institutions.id:'')+(p.memory?'+'+p.memory.id:'');
+ const p=policy as EventPolicyInternal;return p.ruleId+':'+p.setting+(p.decisions?'+decisions-d2b':'')+(p.episodes?'+episodes:'+p.episodes.id:'')+(p.weights?'+weights:'+p.weights.id:'')+(p.indicators?'+indicators-d4a:'+p.indicators.id:'')+(p.population?'+population-d4b:'+p.population.id:'')+(p.recovery?'+recovery-d4c2:'+p.recovery.id:'')+(p.institutions?'+institutions-d4c3:'+p.institutions.id:'')+(p.memory?'+'+p.memory.id:'');
 }
 

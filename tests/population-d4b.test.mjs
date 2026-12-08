@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {districtGrowth,grown,applyFloor,supplyFoodTarget,knowledgeYield,districtMoves,POPULATION_SETTINGS_D4B,P4} from '../dist/story/district-population.js';
+import {districtGrowth,grown,applyFloor,supplyFoodTarget,districtMoves,POPULATION_SETTINGS_D4B,P4} from '../dist/story/district-population.js';
 import {updateRegionalEconomy,createRegionalEconomy} from '../dist/story/regional-economy.js';
 import {createEventPolicyD2a} from '../dist/story/civilization-events.js';
 import {INDICATOR_SETTINGS_D4A} from '../dist/story/indicator-support.js';
@@ -10,19 +10,20 @@ import {CIVILIZATION_RULE_V2,civilizationRuleInternal} from '../dist/story/civil
 import {createRuleWorld,advanceRuleWorld} from './helpers/rule-world.mjs';
 
 // Issue #40 D4b: the districts' population from their own supply. D5-1b: p134-L1-up-C2 is part of civilization-rule-v2; the
-// worlds are its production worlds (the review worlds of the other settings were removed).
+// worlds are its production worlds (the review worlds of the other settings were removed). D5-1b stage 3b removed the other
+// settings from the source (P2, the other c0, the pressure and famine switches, the rounded loss); their checks went too.
 const T=POPULATION_SETTINGS_D4B,V2=CIVILIZATION_RULE_V2.population;
 // river (0) neighbours hills (1) and coast (2); hills and coast neighbour the river only
 const N=[[1,2],[0],[0]];
 
 test('P1: growth from the coverage of the year before; the epidemic before the bounds; nobody grows from nobody', () => {
- assert.equal(districtGrowth(undefined,T.p1,false),0);// no confirmed year yet
- assert.ok(Math.abs(districtGrowth(1,T.p1,false)-.012)<1e-12);assert.equal(districtGrowth(.95,T.p1,false),0);
- assert.ok(Math.abs(districtGrowth(.85,T.p1,false)+.024)<1e-12);assert.equal(districtGrowth(.5,T.p1,false),-.025);
+ assert.deepEqual(Object.keys(T),['p134-L1-up-C2']);assert.equal(T['p134-L1-up-C2'],V2);
+ assert.deepEqual([V2.c0,V2.a,V2.foodFromSupply,V2.districts,V2.land,V2.climate,V2.indicators],[.95,.24,true,true,'terrain-l1','s2','xkc']);
+ assert.equal(districtGrowth(undefined,V2,false),0);// no confirmed year yet
+ assert.ok(Math.abs(districtGrowth(1,V2,false)-.012)<1e-12);assert.equal(districtGrowth(.95,V2,false),0);
+ assert.ok(Math.abs(districtGrowth(.85,V2,false)+.024)<1e-12);assert.equal(districtGrowth(.5,V2,false),-.025);
  // the epidemic's term is added before the bounds (as production's rate)
- assert.ok(Math.abs(districtGrowth(1,T.p1,true)-(.012-.0012))<1e-12);assert.equal(districtGrowth(.84,T.p1,true),-.025);
- // c0 = 1.00: the coverage (at most 1) never makes people grow
- assert.equal(districtGrowth(1,T['p1-c100'],false),0);assert.ok(districtGrowth(.99,T['p1-c100'],false)<0);
+ assert.ok(Math.abs(districtGrowth(1,V2,true)-(.012-.0012))<1e-12);assert.equal(districtGrowth(.84,V2,true),-.025);
  assert.equal(grown(0,.012),0);assert.equal(grown(1000,.012),1012);
  // a small district stands still by rounding (measured in the trial)
  assert.equal(grown(40,.012),40);
@@ -33,8 +34,7 @@ test('P1: the floor 60 goes to the most populated inhabited district only, never
  const b=[5000,0,0,0];assert.equal(applyFloor(b,3),0);assert.deepEqual(b,[5000,0,0,0]);
 });
 
-test('P2 and P3: the knowledge factor of the harvest, and the food target from the supply', () => {
- assert.equal(knowledgeYield(0),.85);assert.ok(Math.abs(knowledgeYield(100)-1.15)<1e-12);assert.ok(Math.abs(knowledgeYield(50)-1)<1e-12);
+test('P3: the food target from the supply', () => {
  // coverage: each district's 5-year mean, weighted by its people; stores over the people
  const t=supplyFoodTarget([[1,1],[.5,.7],[1]],[100,100,0],[10,5,0]);
  assert.ok(Math.abs(t.coverage-.8)<1e-12);assert.ok(Math.abs(t.reserveShare-.075)<1e-12);assert.ok(Math.abs(t.target-(80-20+3))<1e-9);
@@ -104,9 +104,10 @@ test('P4 in the regional economy: the moves keep the total, every one is recorde
 });
 
 test('a population setting needs its own indicator setting', () => {
- assert.throws(()=>createEventPolicyD2a('hardship-linked',{decisions:true,episodes:EPISODE_ALL_D3E,indicators:INDICATOR_SETTINGS_D4A.xkc,population:{...T.p1}}),/population/);
- assert.throws(()=>createEventPolicyD2a('hardship-linked',{decisions:true,episodes:EPISODE_ALL_D3E,indicators:INDICATOR_SETTINGS_D4A.xkc,population:T['p1-nofloor']}),/population/);
- createEventPolicyD2a('hardship-linked',{decisions:true,episodes:EPISODE_ALL_D3E,indicators:INDICATOR_SETTINGS_D4A['xkc-nofloor-k'],population:T['p1-nofloor']});
+ // a look-alike of the setting, and the setting without its indicator setting, are refused
+ assert.throws(()=>createEventPolicyD2a('hardship-linked',{decisions:true,episodes:EPISODE_ALL_D3E,indicators:INDICATOR_SETTINGS_D4A.xkc,population:{...V2}}),/population/);
+ assert.throws(()=>createEventPolicyD2a('hardship-linked',{decisions:true,episodes:EPISODE_ALL_D3E,population:V2}),/population/);
+ createEventPolicyD2a('hardship-linked',{decisions:true,episodes:EPISODE_ALL_D3E,indicators:INDICATOR_SETTINGS_D4A.xkc,population:V2});
 });
 
 const memo=new Map();
@@ -141,14 +142,14 @@ test('no extra RNG: from the same state, a year draws the same with every popula
 // save of a P1–P4 world (v11, D5-3a: nothing of the population is stored but the districts)
 
 test('boundaries (D4b-2 final review Q2): the last person, the floor 60 after the growth, and no one put into an empty district', async () => {
- // the loss rounded up takes the last person; the reviewed rounding keeps them; a gain never rounds up (1 stays 1)
- assert.equal(grown(1,-.001,'up'),0);assert.equal(grown(1,-.001,'round'),1);assert.equal(grown(1,.012,'up'),1);
- assert.equal(grown(20,-.025,'up'),19);assert.equal(grown(20,-.025,'round'),20);assert.equal(grown(0,.012,'up'),0);
+ // the loss rounded up takes the last person; a gain never rounds up (1 stays 1)
+ assert.equal(grown(1,-.001),0);assert.equal(grown(1,.012),1);
+ assert.equal(grown(20,-.025),19);assert.equal(grown(0,.012),0);
  // the floor goes to the most populated inhabited district, after the growth; never to an empty one
  const a=[0,1,0];assert.equal(applyFloor(a,3),59);assert.deepEqual(a,[0,60,0]);
  // nobody anywhere: unreachable (at least 60 at the start of a year; a year's growth leaves some district at 19 or more), refused
  assert.throws(()=>applyFloor([0,0,0],3),/unreachable/);
- for(let n=20;n<=60;n++)assert.ok(grown(n,-.025,'up')>=19&&grown(n,-.025,'round')>=19);
+ for(let n=20;n<=60;n++)assert.ok(grown(n,-.025)>=19);
  // in a world: two empty districts and 30 people in the hills; the year's growth, then the floor in the hills only
  const land=p=>({mode:'generated-review-only',eventPolicyInternal:p,placeFacility:()=>({status:'hold'}),afterFacilities:()=>{}});
  // D5-1b: the production world's state and its rule (was p134-L1-up's review world)

@@ -17,20 +17,15 @@
  *    is an approximation of the trade's carriers, not their measure);
  *  - waterworks, care, migration, fracture: no carrier in the model (the review world has no channel or dike history;
  *    D4c-3 §9.3): production's rule.
- * Ageing (one rng.next() per existing institution a year in every setting, even when the chance is 0):
- *  - I1 (analysis): a support ≥ 55 never weakens (chance 0); below 55 production's rule.
- *  - I2-zero: a carrier → chance 0; I2-slow: a carrier → 1.44 % a year, −1. No carrier → 22.4 % a year, −2 (production's
- *    rate below 36). The other four kinds: production's rule.
- * Supports (exchange, knowledge; culture is production's xkc):
- *  - exchange  T0  = clamp(20 + 160 × tradeShare + 20 × tradeNetwork, 0, 100) (xkc)
- *              T0x = clamp(20 + 20 × tradeNetwork, 0, 100) (analysis: the trade term removed)
- *              T1  = clamp(20 + 40 × agreements / 2 + 20 × inhabited districts with an intact market / 3 + 20 × tradeNetwork, 0, 100)
- *  - knowledge = [max(40, …) only with the constant 40] archive term 30 × archive + trade term 30 × min(1, tradeShare / 0.5)
- *    (removed by Kt) + base: the constant 40 (xkc), none (K1: the constant and the floor that would replace it), or
- *    K2: 20 + 20 × (an inhabited district with an active record practice) + 10 × min(1, intact workshops of the inhabited
- *    districts / 2) with no floor. The workshops are an indirect proxy of craft, not a level of technology.
- * P2 (analysis only, not adopted): the harvest × (0.85 + 0.30 × knowledge / 100) of the year before (population-d4b-review).
+ * Supports (exchange, knowledge; culture is production's xkc), the same values as xkc's:
+ *  - exchange  = clamp(20 + 160 × tradeShare + 20 × tradeNetwork, 0, 100)
+ *  - knowledge = max(40, 30 × archive + 30 × min(1, tradeShare / 0.5) + 40)
  * I3: a re-formation record cites the record of the same kind's previous loss (relatedIds only; nothing else changes).
+ * The ageing is production's (one rng.next() per existing institution a year).
+ *
+ * D5-1b: only I3 (civilization-rule-v2's setting) remains. The ageing by carriers (I1, I2-zero, I2-slow), the other
+ * supports (T0x, T1, Kt, K1, K2, Ka0, Xa0), P2, their combinations (stage C) and the controlled cases (ctl-*) were not
+ * adopted and were removed. The carriers are still read for the indicator observer (story/indicator-support).
  */
 import type {CivilizationState,LegacyKind} from './engine.js';
 import {siteAt} from './settlement-history.js';
@@ -38,60 +33,13 @@ import {links} from './regional-economy.js';
 import type {SupportInputs,IndicatorSupportSetting} from './indicator-support.js';
 
 export const INSTITUTIONS_D4C3_ID='institutions-d4c3-review' as const;
-export type DecayForm='d0'|'i1'|'i2-zero'|'i2-slow';
-export type ExchangeForm='x0'|'t0x'|'t1';
-export type KnowledgeBase='c40'|'none'|'k2';
-export interface InstitutionSettingD4c3 {
- readonly id:string;readonly decay:DecayForm;readonly exchange:ExchangeForm;
- /** false removes the trade term of the knowledge support (Kt) */
- readonly knowledgeTrade:boolean;readonly knowledgeBase:KnowledgeBase;
- /** P2 (analysis only) */
- readonly knowledgeYield:boolean;
- readonly links:'l0'|'i3';
- /** false removes 30 × archive from the knowledge support (Ka0, analysis only; stage C review) */
- readonly archiveTerm:boolean;
- /** false removes 20 × tradeNetwork from the exchange support (Xa0, analysis only; stage C review) */
- readonly tradeNetworkTerm:boolean;
- /** a controlled case (never a natural run): the carrier of `kind` reads as absent for from ≤ year < to; the ledger is untouched */
- readonly control?:{readonly kind:'granary'|'council'|'archive'|'trade_network';readonly from:number;readonly to:number};
-}
-const S=(id:string,o:Partial<Omit<InstitutionSettingD4c3,'id'>>):InstitutionSettingD4c3=>Object.freeze({id,decay:'d0',exchange:'x0',knowledgeTrade:true,knowledgeBase:'c40',knowledgeYield:false,links:'l0',archiveTerm:true,tradeNetworkTerm:true,...o});
-const SLOW={decay:'i2-slow'} as const,X1={exchange:'t1'} as const,KTK2={knowledgeTrade:false,knowledgeBase:'k2'} as const;
-const CTL=(kind:'granary'|'council'|'archive'|'trade_network')=>Object.freeze({kind,from:1500,to:2500});
-/** D4c-3 Human review (CONDITIONAL GO) Q8: stage A (analysis) and stage B (candidates); I3 alone for its identity check. */
+/** The institutions' setting of civilization-rule-v2: I3 (D4c-3 Human review; the only one kept by D5-1b). */
+export interface InstitutionSettingD4c3 {readonly id:string;readonly links:'i3'}
 export const INSTITUTION_SETTINGS_D4C3=Object.freeze({
- 'i1':S('i1',{decay:'i1'}),
- 't0x-x':S('t0x-x',{exchange:'t0x'}),
- 'kt':S('kt',{knowledgeTrade:false}),
- 't0x':S('t0x',{exchange:'t0x',knowledgeTrade:false}),
- 'k1':S('k1',{knowledgeBase:'none'}),
- 'p2':S('p2',{knowledgeYield:true}),
- 'i2-zero':S('i2-zero',{decay:'i2-zero'}),
- 'i2-slow':S('i2-slow',{decay:'i2-slow'}),
- 't1-x':S('t1-x',{exchange:'t1'}),
- 'k2':S('k2',{knowledgeBase:'k2'}),
- 'i3':S('i3',{links:'i3'}),
- // stage C (Human review of stage A and B, Q5): the combinations, and Ka0 / Xa0 on C-all (analysis only)
- 'c-ix':S('c-ix',{...SLOW,...X1}),
- 'c-k':S('c-k',{...KTK2}),
- 'c-ik':S('c-ik',{...SLOW,...KTK2}),
- 'c-all':S('c-all',{...SLOW,...X1,...KTK2}),
- 'c-all-ka0':S('c-all-ka0',{...SLOW,...X1,...KTK2,archiveTerm:false}),
- 'c-all-xa0':S('c-all-xa0',{...SLOW,...X1,...KTK2,tradeNetworkTerm:false}),
- // final verification (§13): I3 on C-Ix, for its identity on the other seed group
- 'c-ix-i3':S('c-ix-i3',{...SLOW,...X1,links:'i3'}),
- // D4c-4 final review (Q2): I2-slow with I3, for D4c-5 (the existing i2-slow keeps its meaning)
- 'i2-slow-i3':S('i2-slow-i3',{...SLOW,links:'i3'}),
- // controlled cases (stage C review: the path of one institution from its carrier's loss; never counted with natural runs)
- 'ctl-granary':S('ctl-granary',{...SLOW,control:CTL('granary')}),
- 'ctl-council':S('ctl-council',{...SLOW,control:CTL('council')}),
- 'ctl-archive':S('ctl-archive',{...SLOW,control:CTL('archive')}),
- 'ctl-trade':S('ctl-trade',{...SLOW,control:CTL('trade_network')}),
+ 'i3':Object.freeze({id:'i3',links:'i3'}) as InstitutionSettingD4c3,
 });
 export type InstitutionSettingName=keyof typeof INSTITUTION_SETTINGS_D4C3;
 export const isInstitutionSetting=(x:unknown):x is InstitutionSettingD4c3=>Object.values(INSTITUTION_SETTINGS_D4C3).includes(x as InstitutionSettingD4c3);
-export const DECAY=Object.freeze({slow:.0144,none:.224,noneLoss:2});
-export const CARRIER_KINDS:readonly LegacyKind[]=Object.freeze(['granary','council','archive','trade_network']);
 
 /** What the carriers and the D4c-3 supports read, from the state confirmed at the end of the previous year. */
 export interface InstitutionInputsD4c3 {
@@ -124,34 +72,16 @@ export function institutionInputsD4c3(s:CivilizationState):InstitutionInputsD4c3
 }
 
 const clamp=(v:number,a:number,b:number)=>Math.min(b,Math.max(a,v));
-/** The D4c-3 supports of exchange and knowledge (culture stays xkc's). Pure. */
-export function supportsD4c3(i:SupportInputs,q:InstitutionInputsD4c3,indicators:IndicatorSupportSetting,setting:InstitutionSettingD4c3):{exchange:number;knowledge:number;knowledgeParts:{archive:number;trade:number;base:number;floor:number}} {
+/** The supports of exchange and knowledge under I3 (culture stays xkc's). Pure. */
+export function supportsD4c3(i:SupportInputs,indicators:IndicatorSupportSetting):{exchange:number;knowledge:number;knowledgeParts:{archive:number;trade:number;base:number;floor:number}} {
  if(!indicators.exchange||!indicators.knowledge||indicators.floorKnowledge!==40)throw Error('institutions: needs the xkc indicator setting');
- const tn=setting.tradeNetworkTerm?20*i.tradeNetwork:0;
- const exchange=setting.exchange==='t0x'?clamp(20+tn,0,100)
-  :setting.exchange==='t1'?clamp(20+40*q.agreements/2+20*q.marketDistricts/3+tn,0,100)
-  :clamp(20+160*i.tradeShare+tn,0,100);
- const archive=setting.archiveTerm?30*i.archive:0,trade=setting.knowledgeTrade?30*Math.min(1,i.tradeShare/.5):0;
- const base=setting.knowledgeBase==='c40'?40:setting.knowledgeBase==='k2'?20+20*(q.practice.archive?1:0)+10*Math.min(1,q.workshops/2):0;
- const floor=setting.knowledgeBase==='c40'?40:0;
+ const tn=20*i.tradeNetwork,exchange=clamp(20+160*i.tradeShare+tn,0,100);
+ const archive=30*i.archive,trade=30*Math.min(1,i.tradeShare/.5),base=40,floor=40;
  return {exchange,knowledge:Math.max(floor,archive+trade+base),knowledgeParts:{archive,trade,base,floor}};
 }
 
-/** One institution's ageing chance and loss under a setting; undefined keeps production's rule. Pure. */
-export function ageingRuleD4c3(setting:InstitutionSettingD4c3,kind:LegacyKind,support:number,carriers:InstitutionInputsD4c3['carriers']|null,year?:number):{chance:number;loss:number;carrier:boolean|null}|undefined {
- if(setting.decay==='i1')return support>=55?{chance:0,loss:1,carrier:null}:undefined;
- if(setting.decay==='i2-zero'||setting.decay==='i2-slow'){
-  if(!CARRIER_KINDS.includes(kind))return undefined;
-  // before the first confirmed year there is no ledger: no carrier can be read (the institutions of year 0 are none)
-  const c=setting.control,controlled=!!c&&c.kind===kind&&year!==undefined&&year>=c.from&&year<c.to;
-  const carrier=!controlled&&!!carriers?.[kind as 'granary'];
-  return carrier?{chance:setting.decay==='i2-zero'?0:DECAY.slow,loss:1,carrier}:{chance:DECAY.none,loss:DECAY.noneLoss,carrier};
- }
- return undefined;
-}
-
-/** One institution's ageing of a year (review-only audit; never persisted). */
-export interface AgeingDetail {readonly kind:LegacyKind;readonly before:number;readonly support:number;readonly carrier:boolean|null;readonly chance:number;readonly draw:number;readonly loss:number;readonly after:number;readonly rule:'production'|'review'}
+/** One institution's ageing of a year (audit tap; never persisted). The rule is production's: no carrier is read. */
+export interface AgeingDetail {readonly kind:LegacyKind;readonly before:number;readonly support:number;readonly carrier:null;readonly chance:number;readonly draw:number;readonly loss:number;readonly after:number;readonly rule:'production'}
 
 // ---- institution lives (I3; IDs derived from the chronicle, no stored field) ----
 export const LOSS_TITLE_SUFFIX='が失われる';

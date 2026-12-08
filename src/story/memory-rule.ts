@@ -1,9 +1,9 @@
 /**
- * Issue #40 D4c-4 (review-only; docs/issue40-d4c4-design.md §8.1, Human review §12): R0. When a choice asks an
+ * Issue #40 D4c-4 (docs/issue40-d4c4-design.md §8.1, Human review §12): R0. When a choice asks an
  * institution to grow and its strength does not change (it is at 100), the memory is left as it was: no log entry, no
  * new `lastChanged`. The choice itself (the decision, its chronicle record, the receipts) is kept as before.
- * Never used by a production entry; a trial passes the setting through the review event policy
- * (story/civilization-events), and the engine hands it to remember() as an argument (no shared flag).
+ * Applied by civilization-rule-v2 through its event policy (story/civilization-events); the engine hands it to
+ * remember() as an argument (no shared flag).
  */
 export interface MemorySettingD4c4 {readonly id:'memory-d4c4-r0';readonly unchanged:'skip'}
 export const MEMORY_SETTINGS_D4C4:Readonly<Record<'r0',MemorySettingD4c4>>=Object.freeze({

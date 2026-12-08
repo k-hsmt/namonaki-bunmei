@@ -24,21 +24,17 @@ test('support inputs: the three districts and settlements, the routes over 20 ye
  assert.throws(()=>supportInputs(state({society:{sites:[site(),site(),site(),site()],sourceIds:{}}})),/unexpected/);
 });
 
-test('supports: the formulas, a floor of the support (never of the indicator), and the institutions', () => {
+// D5-1b: only xkc remains; the checks of the unadopted settings (without the floors, each support alone, the
+// institutions' supports L) went with them.
+test('supports: the formulas of xkc, and a floor of the support (never of the indicator)', () => {
  const i=supportInputs(state());
- const all=supportsOf(i,T.all);
- assert.equal(all.exchange,20+160*.375+20*.4);
- assert.equal(all.knowledge,40+30*.5+30*.75);assert.equal(all.culture,40+60*.5);
- assert.deepEqual(all.legacy,{trade_network:75,archive:100*(1/3),council:100*(1/3),granary:100*(1/3)});
- // without the floor the constant 40 goes too: only what the state shows
- const none=supportsOf(i,T['xkc-nofloor']);assert.equal(none.knowledge,30*.5+30*.75);assert.equal(none.culture,60*.5);
+ const xkc=supportsOf(i,T.xkc);
+ assert.deepEqual(Object.keys(xkc),['exchange','knowledge','culture']);
+ assert.equal(xkc.exchange,20+160*.375+20*.4);
+ assert.equal(xkc.knowledge,40+30*.5+30*.75);assert.equal(xkc.culture,40+60*.5);
  const empty={...i,archive:0,tradeShare:0,practicesActive:0};
  assert.equal(supportsOf(empty,T.xkc).knowledge,40);assert.equal(supportsOf(empty,T.xkc).culture,40);
- assert.equal(supportsOf(empty,T['xkc-nofloor-k']).knowledge,0);assert.equal(supportsOf(empty,T['xkc-nofloor-k']).culture,40);
- // only the enabled supports
- assert.deepEqual(Object.keys(supportsOf(i,T.k2)),[]);assert.deepEqual(Object.keys(supportsOf(i,T.x)),['exchange']);
- // the council's support is capped by cohesion
- assert.equal(supportsOf({...i,cohesion:20},T.l).legacy.council,20);
+ assert.deepEqual(Object.keys(T),['xkc']);
 });
 
 test('an unknown setting or observer is refused; the rule\'s indicator tap must be a function', async () => {

@@ -39,14 +39,13 @@ interface SiteState {
   lastWork: number;
   reorganizeUntil?: number;
   repairYears?: number;
-  /** Issue #40 D4c-2 (review-only): a growth rule's own counter (story/settlement-recovery). */
-  growthRule?: 's1' | 's2' | 's3';
+  /** Issue #40 D4c-2: the growth rule S1's own counter (story/settlement-recovery). */
+  growthRule?: 's1';
   growthCount?: number;
-  growthTrail?: number[];
 }
-/** Issue #40 D4c-2 (review-only): a growth rule passed by the review engine; production passes none. */
+/** Issue #40 D4c-2: the growth rule S1, passed by the engine with civilization-rule-v2's recovery setting. */
 export interface SettlementGrowthRule {
-  readonly form: 's1' | 's2' | 's3';
+  readonly form: 's1';
   step(site: SiteState, structural: boolean, contraction: boolean, coverage: number): boolean;
   reset(site: SiteState): void;
 }
