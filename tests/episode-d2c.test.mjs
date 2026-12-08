@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {defineEpisodeSet,commitEpisodeYear,checkEpisodeHistory,episodesAt,EPISODE_KINDS} from '../dist/story/episodes.js';
-import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,prepareReviewSave,restoreReviewSave} from '../dist/story/review-save-d2b.js';
+import {createRuleWorld,advanceRuleWorld,chooseRuleWorld} from './helpers/rule-world.mjs';
 
 // Issue #40 D2c: the common episode frame (review-only). Fixture definitions follow a script of proposals per year.
 const minimal=()=>({year:0,history:[],observation:{lastYear:0},pending:null});
@@ -94,21 +94,19 @@ test('episodes: the whole typed history is rebuilt and tampering is rejected', (
  assert.deepEqual(after,before);
 });
 
-test('episodes on a real world: the world is unchanged, the past stays as observed, a pending save with an active episode round-trips', async () => {
- const POLICY='hardship-linked+decisions-d2b+episodes-food-d3a';
- const a=await advanceReviewWorld(await createReviewWorld(6,POLICY),1200),b=await advanceReviewWorld(await createReviewWorld(6,'hardship-linked+decisions-d2b'),1200);
- const {episodes,...rest}=a.terrain.review.state;
- assert.equal(JSON.stringify(rest),JSON.stringify(b.terrain.review.state));assert.equal(JSON.stringify(a.architecture),JSON.stringify(b.architecture));
+// D5-1b: the world is a production world of civilization-rule-v2. Removed: the comparison with a world without episodes (no
+// rule without them exists, and under v2 the episodes' experiences weigh the candidates, so they are not write-free) and the
+// review save round-trip (v11, D5-3a).
+test('episodes on a real world: the past stays as observed; a pending year with an active episode is not committed', async () => {
+ const a=await advanceRuleWorld(await createRuleWorld(6),1200);
  const summary=checkEpisodeHistory(a.terrain.review.state);assert.ok(summary.episodes>=2,JSON.stringify(summary));
  const past=JSON.stringify(episodesAt(a.terrain.review.state,900));
  // stop at a branch while an episode is active
- let w=await advanceReviewWorld(a,1,'stop');
- while(!(w.terrain.review.state.pending&&w.terrain.review.state.episodes.active.food))w=w.terrain.review.state.pending?await chooseReviewWorld(w,'random'):await advanceReviewWorld(w,3000-w.terrain.review.state.year,'stop');
+ let w=await advanceRuleWorld(a,1,'stop');
+ while(!(w.terrain.review.state.pending&&w.terrain.review.state.episodes.active.food))w=w.terrain.review.state.pending?await chooseRuleWorld(w,'random'):await advanceRuleWorld(w,3000-w.terrain.review.state.year,'stop');
  const s=w.terrain.review.state;assert.equal(s.episodes.committedThrough,s.year-1,'the pending year is not committed');
  assert.equal(JSON.stringify(episodesAt(s,900)),past,'later years do not change the past');
- const save=await prepareReviewSave(w),restored=await restoreReviewSave(JSON.parse(JSON.stringify(save)));
- assert.equal(JSON.stringify(restored.terrain.review.state),JSON.stringify(s));
- const x=await advanceReviewWorld(await chooseReviewWorld(restored,0),120),y=await advanceReviewWorld(await chooseReviewWorld(w,0),120);
+ const x=await advanceRuleWorld(await chooseRuleWorld(w,0),120),y=await advanceRuleWorld(await chooseRuleWorld(w,0),120);
  assert.equal(JSON.stringify(x.terrain.review.state),JSON.stringify(y.terrain.review.state));
  assert.equal(x.terrain.review.state.episodes.committedThrough,x.terrain.review.state.year);checkEpisodeHistory(x.terrain.review.state);
 });

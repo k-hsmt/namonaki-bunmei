@@ -2,17 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {FOOD_EPISODE_D3A} from '../dist/story/episode-food.js';
 import {checkEpisodeHistory,episodesAt} from '../dist/story/episodes.js';
-import {createReviewWorld,advanceReviewWorld,chooseReviewWorld} from '../dist/story/review-save-d2b.js';
+import {createRuleWorld,advanceRuleWorld,chooseRuleWorld} from './helpers/rule-world.mjs';
 import {recheckFoodEpisodes,FOOD_RECHECK} from '../scripts/lib/history40-food.mjs';
 
-// Issue #40 D3a: the food system on the episode frame (review-only), checked against what it cites.
-const POLICY='hardship-linked+decisions-d2b+episodes-food-d3a';
-async function to(seed,years,policy=POLICY){
- const captures=[],o={economy:c=>captures.push(c)};let w=await createReviewWorld(seed,policy);
- while(w.terrain.review.state.year<years||w.terrain.review.state.pending){const s=w.terrain.review.state;w=s.pending?await chooseReviewWorld(w,'random',o):await advanceReviewWorld(w,years-s.year,'stop',o);}
+// Issue #40 D3a: the food system on the episode frame, checked against what it cites. D5-1b: production worlds of civilization-rule-v2.
+async function to(seed,years){
+ const captures=[],o={economy:c=>captures.push(c)};let w=await createRuleWorld(seed);
+ while(w.terrain.review.state.year<years||w.terrain.review.state.pending){const s=w.terrain.review.state;w=s.pending?await chooseRuleWorld(w,'random',o):await advanceRuleWorld(w,years-s.year,'stop',o);}
  return {w,s:w.terrain.review.state,captures};
 }
-let world;const once=async()=>world??=await to(23,1700);
+// D5-1b: seed 23 / 1700 years has no failed, abandoned or response-free resolved food episode under v2; seed 4 / 2500 has all
+let world;const once=async()=>world??=await to(4,2500);
 
 test('food episodes: the re-check uses the same thresholds as the definition', () => {
  assert.deepEqual({coverage:FOOD_RECHECK.coverage,recovery:FOOD_RECHECK.recovery,stable:FOOD_RECHECK.stable,failure:FOOD_RECHECK.failure,abandon:FOOD_RECHECK.abandon},
@@ -26,7 +26,7 @@ test('food episodes: start from records, respond, fail, are abandoned or resolve
  const kinds=new Set(s.episodes.transitions.map(t=>t.kind+(t.reason?':'+t.reason:'')));
  for(const k of ['started','reassessed:supply-recovering','reassessed:supply-relapsed','response-failed:shortage-persisted','abandoned:no-response-after-failure','resolved:supply-stable'])assert.ok(kinds.has(k),k);
  assert.ok([...kinds].some(k=>k.startsWith('response-started:')));
- const episodes=episodesAt(s,1700);
+ const episodes=episodesAt(s,2500);
  assert.ok(episodes.some(e=>e.status==='resolved'&&!e.transitions.some(t=>t.kind.startsWith('response'))),'an episode resolves without a response');
  assert.ok(episodes.some(e=>e.status==='abandoned'),'an episode is abandoned');
  // an abandoned episode does not claim the shortage ended: a new one needs a new origin record
@@ -44,10 +44,5 @@ test('food episodes: the re-check rejects a claim its sources do not support', a
  const response=s.episodes.transitions.find(t=>t.kind==='response-started'&&t.reason.startsWith('decision:'));
  if(response){const other={...s,decisions:s.decisions.filter(d=>d.templateId!=='scarce-stores')};assert.ok(recheckFoodEpisodes(other,captures).some(p=>p.includes('scarce-stores')));}
 });
-
-test('food episodes write nothing else: the world is the one without episodes', async () => {
- const {w}=await once(),{w:without}=await to(23,1700,'hardship-linked+decisions-d2b');
- const {episodes,...rest}=w.terrain.review.state;
- assert.equal(JSON.stringify(rest),JSON.stringify(without.terrain.review.state));
- assert.equal(JSON.stringify(w.architecture),JSON.stringify(without.architecture));
-});
+// D5-1b: removed 'food episodes write nothing else' (compared with a world without episodes; no such rule exists any more,
+// and under v2 the episodes' experiences weigh the candidates).

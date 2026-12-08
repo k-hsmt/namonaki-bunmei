@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,prepareReviewSave,restoreReviewSave} from '../dist/story/review-save-d2b.js';
+import {createRuleWorld,advanceRuleWorld,chooseRuleWorld} from './helpers/rule-world.mjs';
 import {populationTotalsBetween,observationAt} from '../dist/story/observations.js';
 import {siteAt} from '../dist/story/settlement-history.js';
 import {housingAt} from '../dist/story/housing-history.js';
@@ -17,35 +17,32 @@ import {recheckSocietyEpisodes} from '../scripts/lib/history40-society.mjs';
 // Issue #40 D4b (comparison review Q5): controlled cases on the full path (never natural runs, never counted with them).
 // One district's land yields nothing in the years 300..899: it shrinks, empties, stays empty while its land cannot
 // feed anyone, and is settled again once it can. Seed 11 (steppe-1).
-const P='hardship-linked+decisions-d2b+episodes-all-d3e+population-d4b-',NAMES=['川辺','丘陵','入り江'],SITES=['river-bank','hill-side','coast-inlet'];
+// D5-1b (Human decision): the cases run on civilization-rule-v2 with its test hook populationControl (its own population
+// setting, p134-L1-up-C2, plus the control; story/district-population POPULATION_CONTROLS_V2); they ran on p134 with the
+// table's land through the review policy. The reviewed rounding's case (p134-control-hills: a district of 20 never empties)
+// was removed: v2 rounds a loss up. The saves in the empty years were removed with the review save (v11, D5-3a); the
+// continuation of the same world is checked instead.
+const NAMES=['川辺','丘陵','入り江'],SITES=['river-bank','hill-side','coast-inlet'];
 
-async function run(policy,until,stopAt,SEED=11){
- const captures=[],o={economy:x=>captures.push(x)};let w=await createReviewWorld(SEED,policy),snapshot=null;
+async function run(control,until,stopAt,SEED=11){
+ const captures=[],o={economy:x=>captures.push(x),populationControl:control};let w=await createRuleWorld(SEED),snapshot=null;
  const go=async to=>{while(w.terrain.review.state.year<to||w.terrain.review.state.pending){const s=w.terrain.review.state;
-  w=s.pending?await chooseReviewWorld(w,'random',o):await advanceReviewWorld(w,to-s.year,'automatic',o);}};
+  w=s.pending?await chooseRuleWorld(w,'random',o):await advanceRuleWorld(w,to-s.year,'automatic',o);}};
  if(stopAt){await go(stopAt);const s=w.terrain.review.state;snapshot={year:s.year,observation:JSON.stringify(observationAt(s.observation,s.year)),episodes:JSON.stringify(episodesAt(s,s.year)),
   history:JSON.stringify(s.history.filter(h=>h.year<=s.year)),world:w};}
  await go(until);return {w,s:w.terrain.review.state,captures,snapshot};
 }
 const recordsOf=(s,re)=>s.history.filter(h=>re.test(h.title));
 
-test('controlled case (the reviewed rounding): a district losing its whole harvest stops at 20 people and never empties', async () => {
- const {s}=await run(P+'p134-control-hills',950);
- // round(20 × 0.975) = round(19.5) = 20: under 20 is never reached by P1 alone, so P4's emptying cannot follow
- const hills=Array.from({length:300},(_,k)=>observationAt(s.observation,600+k).residents[1].population);
- assert.ok(Math.min(...hills)===20&&Math.max(...hills)<=25,JSON.stringify([Math.min(...hills),Math.max(...hills)]));// events may add a person or two; nothing takes it under 20
- assert.equal(recordsOf(s,/に人が住まなくなる$/).length,0);
-});
-
-for(const [name,d,seed] of [['river-up',0,11],['hills-up',1,11],['coast-up',2,11],['river-up',0,23]])test(`controlled case ${name} (seed ${seed}): emptying, the long empty years and resettlement through every layer`, async () => {
+for(const [name,d,seed] of [['river',0,11],['hills',1,11],['coast',2,11],['river',0,23]])test(`controlled case ${name} (seed ${seed}): emptying, the long empty years and resettlement through every layer`, async () => {
  const H=1300;
- const probe=await run(P+`p134-control-${name}`,H,undefined,seed);
+ const probe=await run(name,H,undefined,seed);
  const emptied=recordsOf(probe.s,new RegExp(`^${NAMES[d]}に人が住まなくなる$`)),resettled=recordsOf(probe.s,new RegExp(`^${NAMES[d]}に再び人が住む$`));
  assert.equal(emptied.length,1);assert.equal(resettled.length,1);
  const E=emptied[0].year,R=resettled[0].year,M=Math.floor((E+R)/2);
  assert.ok(E>300&&E<900&&R>=900&&R-E>=300,`emptied ${E}, resettled ${R}`);
  // the same world again, stopping in the middle of the empty years (past observation and determinism)
- const r=await run(P+`p134-control-${name}`,H,M,seed),{s,w,captures}=r;
+ const r=await run(name,H,M,seed),{s,w,captures}=r;
  assert.equal(JSON.stringify(s),JSON.stringify(probe.s),'deterministic');
  const at=y=>observationAt(s.observation,y).residents.map(x=>x.population);
  const capture=y=>captures.find(c=>c.year===y);
@@ -114,17 +111,13 @@ for(const [name,d,seed] of [['river-up',0,11],['hills-up',1,11],['coast-up',2,11
  assert.equal(JSON.stringify(episodesAt(s,M)),snap.episodes);
  assert.equal(JSON.stringify(s.history.filter(h=>h.year<=M)),snap.history);
 
- // --- save and restore in the empty years, and after the resettlement: the same world, the same continuation ---
- for(const world of [snap.world,w]){
-  const restored=await restoreReviewSave(JSON.parse(JSON.stringify(await prepareReviewSave(world))));
-  assert.equal(JSON.stringify(restored.terrain.review.state),JSON.stringify(world.terrain.review.state));
-  const next=async x=>{if(x.terrain.review.state.pending)x=await chooseReviewWorld(x,'random');return JSON.stringify((await advanceReviewWorld(x,60,'automatic')).terrain.review.state);};
-  assert.equal(await next(restored),await next(world));
- }
+ // --- the world in the empty years continues as the world that ran through them (the saves: v11, D5-3a) ---
+ {const o={populationControl:name},next=async x=>{if(x.terrain.review.state.pending)x=await chooseRuleWorld(x,'random',o);return (await advanceRuleWorld(x,H-x.terrain.review.state.year,'automatic',o)).terrain.review.state;};
+  assert.equal(JSON.stringify((await next(snap.world)).history),JSON.stringify(s.history));}
 });
 
-test('controlled case hills-noroom-up (seed 11): the hills empty by their own decline, the river by a move; both paths recorded and resettled', async () => {
- const H=1300,r=await run(P+'p134-control-hills-noroom-up',H,700),{s,captures}=r;
+test('controlled case hills-noroom (seed 11): the hills empty by their own decline, the river by a move; both paths recorded and resettled', async () => {
+ const H=1300,r=await run('hills-noroom',H,700),{s,captures}=r;
  const capture=y=>captures.find(c=>c.year===y),at=y=>observationAt(s.observation,y).residents.map(x=>x.population);
  const rec=(d,t)=>s.history.filter(h=>h.title===`${NAMES[d]}に${t}`);
  const [river]=rec(0,'人が住まなくなる'),[hills]=rec(1,'人が住まなくなる'),[riverBack]=rec(0,'再び人が住む'),[hillsBack]=rec(1,'再び人が住む');
@@ -140,18 +133,17 @@ test('controlled case hills-noroom-up (seed 11): the hills empty by their own de
  for(let y=hills.year;y<hillsBack.year;y++)assert.equal(at(y)[1],0,`hills ${y}`);
  for(let y=river.year;y<riverBack.year;y++)assert.equal(at(y)[0],0,`river ${y}`);
  for(let y=1;y<=H;y++)assert.equal(at(y).slice(0,3).reduce((a,b)=>a+b,0),populationTotalsBetween(s.observation,y,y)[0].population);
- // the checks, the past and a save in the empty years
+ // the checks and the past (the save in the empty years: v11, D5-3a)
  checkEpisodeHistory(s);
  for(const [k,ps] of Object.entries({food:recheckFoodEpisodes(s,captures),trade:recheckTradeEpisodes(s,captures,links),recovery:recheckRecoveryEpisodes(s),society:recheckSocietyEpisodes(s,captures)}))assert.deepEqual(ps,[],k);
  assert.deepEqual(checkObservation(s,H,phasesAt(s,H),linksAt(s,H),captures),[]);
  assert.equal(JSON.stringify(observationAt(s.observation,700)),r.snapshot.observation);
  assert.equal(JSON.stringify(s.history.filter(h=>h.year<=700)),r.snapshot.history);
- const restored=await restoreReviewSave(JSON.parse(JSON.stringify(await prepareReviewSave(r.snapshot.world))));
- assert.equal(JSON.stringify(restored.terrain.review.state),JSON.stringify(r.snapshot.world.terrain.review.state));
+
 });
 
-test('controlled case C1 isolate-hills (tundra-7, seed 126): a small district with no trade for 3000 years keeps its people', async () => {
- const H=3400,r=await run(P+'p134-L1-up-C1-control-isolate-hills',H,1800,126),{s,captures}=r;
+test('controlled case isolate-hills (tundra-7, seed 126): a small district with no trade for 3000 years keeps its people', async () => {
+ const H=3400,r=await run('isolate-hills',H,1800,126),{s,captures}=r;
  const capture=y=>captures.find(c=>c.year===y),at=y=>observationAt(s.observation,y).residents.map(x=>x.population);
  const route=links.findIndex(l=>(l.from===0&&l.to===1)||(l.from===1&&l.to===0));
  for(let y=300;y<3300;y++){const c=capture(y);

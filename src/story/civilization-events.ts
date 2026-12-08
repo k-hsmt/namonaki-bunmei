@@ -1,9 +1,8 @@
 /**
- * Issue #40 D2a: review-only event eligibility and yearly draw probability (ruleId civilization-events-d2a-review).
+ * Issue #40 D2a: event eligibility and the yearly draw probability (ruleId civilization-events-d2a-review, kept as recorded).
  *
- * Never used by a production entry (new world, advance, choose, saves, UI). A trial passes a policy explicitly through
- * the production terrain advance; the world it produces is marked review-only, cannot be saved, and can only continue with
- * the same policy. At D5 the adopted parts become the default rule and this review structure is removed.
+ * Since D5-1b the event policy is built only by story/civilization-rule (civilization-rule-v2, the rule of every production
+ * terrain world); nothing passes a policy of its own. The engine reads it as `land.eventPolicyInternal`.
  *
  * Eligibility (Human decision Q2a on D2a): a candidate whose text states a fact the confirmed ledgers record is a
  * candidate only when that fact is confirmed. Ledger facts are read as confirmed at the end of the previous year (y-1,
@@ -220,19 +219,3 @@ export function checkEventPolicyInternal(policy:unknown):string {
  const p=policy as EventPolicyInternal;return p.ruleId+':'+p.setting+(p.decisions?'+decisions-d2b':'')+(p.episodes?'+episodes:'+p.episodes.id:'')+(p.weights?'+weights:'+p.weights.id:'')+(p.choiceWeights?'+choice-weights:'+p.choiceWeights.id:'')+(p.indicators?'+indicators-d4a:'+p.indicators.id:'')+(p.population?'+population-d4b:'+p.population.id:'')+(p.hardship?'+hardship-d4c1:'+p.hardship.id:'')+(p.recovery?'+recovery-d4c2:'+p.recovery.id:'')+(p.institutions?'+institutions-d4c3:'+p.institutions.id:'')+(p.memory?'+'+p.memory.id:'');
 }
 
-// ---- review-only worlds ----
-const reviewWorlds=new WeakMap<object,string>();
-export function markReviewOnlyWorldInternal(world:object,key:string):void {reviewWorlds.set(world,key);}
-export function reviewOnlyWorldKeyInternal(world:object):string|undefined {return reviewWorlds.get(world);}
-/**
- * A world advances with an event policy only from year 0 (a new world) or when it was already advanced with the same
- * policy; a review-only world never continues without it. Returns the key the result must carry (or undefined).
- */
-export function continueReviewOnlyWorldInternal(world:object,year:number,policy:unknown):string|undefined {
- const held=reviewWorlds.get(world),key=policy===undefined?undefined:checkEventPolicyInternal(policy);
- if(held!==key){
-  if(held!==undefined)throw Error('event policy: a review-only world continues only with its own policy');
-  if(year!==0)throw Error('event policy: a review-only rule starts from a new world (year 0)');
- }
- return key;
-}

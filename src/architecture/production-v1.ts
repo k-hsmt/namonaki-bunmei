@@ -289,20 +289,22 @@ function next(previous:ArchitectureProductionWorld,terrain:TerrainProductionWorl
 }
 /**
  * `observe` (Issue #40 D1b) is an optional read-only tap for audits: it receives each confirmed year's frozen
- * capture after the architecture layer has taken it. The world advanced is identical with or without it.
+ * capture after the architecture layer has taken it. The world advanced is identical with or without it. `ruleHooks`
+ * (Issue #40 D5-1b) are civilization-rule-v2's internal test hooks: read-only taps on its draws, branches and indicator
+ * changes, or a controlled case of the tests (populationControl, which changes the world; see story/civilization-rule).
  */
-export async function advanceArchitectureWorld(world:ArchitectureProductionWorld,years:number,choices:'stop'|'automatic'='stop',options:{readonly stopAtNewRecord?:boolean}={},observe?:(capture:InteractionCaptureInternal)=>void,eventPolicy?:import('../story/civilization-events.js').EventPolicyInternal):Promise<ArchitectureProductionWorld>{
+export async function advanceArchitectureWorld(world:ArchitectureProductionWorld,years:number,choices:'stop'|'automatic'='stop',options:{readonly stopAtNewRecord?:boolean}={},observe?:(capture:InteractionCaptureInternal)=>void,ruleHooks?:import('../story/civilization-rule.js').CivilizationRuleHooksInternal):Promise<ArchitectureProductionWorld>{
  knownArchitectureWorld(world);if(observe!==undefined&&typeof observe!=='function')fail('invalid observer');const captures:InteractionCaptureInternal[]=[];
  const {advanceTerrainProductionWorld}=await progression();
- const result=next(world,await advanceTerrainProductionWorld(world.terrain,years,choices,options,c=>{captures.push(c);},eventPolicy),captures);
+ const result=next(world,await advanceTerrainProductionWorld(world.terrain,years,choices,options,c=>{captures.push(c);},ruleHooks),captures);
  if(observe)for(const c of captures)observe(c);
  return result;
 }
-export async function chooseArchitectureWorld(world:ArchitectureProductionWorld,index:number|'random',eventPolicy?:import('../story/civilization-events.js').EventPolicyInternal,observe?:(capture:InteractionCaptureInternal)=>void):Promise<ArchitectureProductionWorld>{
+export async function chooseArchitectureWorld(world:ArchitectureProductionWorld,index:number|'random',observe?:(capture:InteractionCaptureInternal)=>void,ruleHooks?:import('../story/civilization-rule.js').CivilizationRuleHooksInternal):Promise<ArchitectureProductionWorld>{
  if(observe!==undefined&&typeof observe!=='function')fail('invalid observer');
  knownArchitectureWorld(world);const captures:InteractionCaptureInternal[]=[];
  const {chooseTerrainProductionWorld}=await progression();
- const result=next(world,await chooseTerrainProductionWorld(world.terrain,index,undefined,c=>{captures.push(c);},eventPolicy),captures);
+ const result=next(world,await chooseTerrainProductionWorld(world.terrain,index,undefined,c=>{captures.push(c);},ruleHooks),captures);
  if(observe)for(const c of captures)observe(c);
  return result;
 }

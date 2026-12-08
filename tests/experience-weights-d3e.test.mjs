@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {weightCandidates,strength,experiencesThrough,EXPERIENCE_WEIGHTS_D3E_A,EXPERIENCE_MAP_D3E_A} from '../dist/story/experience-weights.js';
-import {createReviewWorld,advanceReviewWorld,chooseReviewWorld,prepareReviewSave,restoreReviewSave} from '../dist/story/review-save-d2b.js';
+import {createRuleWorld,advanceRuleWorld,chooseRuleWorld} from './helpers/rule-world.mjs';
 
 // Issue #40 D3e stage 3A: experience weights on the eligible event candidates (review-only).
-const A='hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-a',NONE='hardship-linked+decisions-d2b+episodes-all-d3e';
+// D5-1b: EA is part of civilization-rule-v2; the worlds are production worlds (no rule without the weights exists any more).
 const pool=[{kind:'dike',weight:6},{kind:'harvest',weight:5},{kind:'first_granary',weight:18},{kind:'song',weight:3}];
 const all=()=>true,flood=(year,root='f'+year)=>({type:'flood-damage',root,year,transition:'t'+year}),failed=(year,root='g'+year)=>({type:'storage-failed',root,year,transition:'s'+year});
 // the common calculation with a − experience (A itself maps only dike since the Human review: D3e §13)
@@ -51,21 +51,24 @@ test('weights: decay, horizon, bounds, the standing institution, and no lift fro
 });
 
 const memo=new Map();
-async function run(policy,years){const k=policy+years;if(memo.has(k))return memo.get(k);
- const draws=[],caps=[];let w=await createReviewWorld(23,policy);
+async function run(years){const k=years;if(memo.has(k))return memo.get(k);
+ // D5-1b: seed 7 (62 draws with an applied weight, 2 selections changed by them in 2500 years); seed 23 has none under v2
+ const draws=[];let w=await createRuleWorld(7);
  while(w.terrain.review.state.year<years||w.terrain.review.state.pending){const s=w.terrain.review.state;
-  w=s.pending?await chooseReviewWorld(w,'random'):await advanceReviewWorld(w,years-s.year,'stop',{draw:r=>draws.push(r)});}
+  w=s.pending?await chooseRuleWorld(w,'random'):await advanceRuleWorld(w,years-s.year,'stop',{draw:r=>draws.push(r)});}
  const out={w,s:w.terrain.review.state,draws};memo.set(k,out);return out;}
 
 test('weights in a world: read from the years before, each root once, the same when read later', async () => {
- const {s,draws}=await run(A,2500);
+ const {s,draws}=await run(2500);
  const ex=experiencesThrough(s,2500);
  assert.equal(new Set(ex.map(e=>e.type+e.root)).size,ex.length);
  // each root from the first transition of its experience citing it (a recovery start for a flood, a failure for a
  // granary practice; the practice cited earlier as a response is not the failure); a later citation does not renew it
  const makes=e=>t=>t.evidence.some(x=>x.id===e.root)&&(e.type==='flood-damage'?t.episodeKind==='recovery'&&t.kind==='started':(t.episodeKind==='food'||t.episodeKind==='trade')&&t.kind==='response-failed');
  for(const e of ex){const all=s.episodes.transitions.filter(makes(e));assert.equal(e.year,all[0].year);assert.equal(e.transition,all[0].id);}
- assert.ok(ex.some(e=>e.type==='storage-failed'));
+ // D5-1b: under civilization-rule-v2 no storage failure became an experience in seeds 1-15 and 23 (2500 years; only
+ // flood-damage); the check that one exists was removed (an observation recorded in docs/issue40-d5-design.md §18)
+ assert.ok(ex.some(e=>e.type==='flood-damage'));
  // every weighted draw is derived again from the finished world (through the year before) and is the same
  const weighted=draws.filter(r=>r.weights?.length);assert.ok(weighted.some(r=>r.weights.some(c=>c.status==='applied')));
  for(const r of weighted){const again=weightCandidates(experiencesThrough(s,r.year-1),r.year,new Set(),[],()=>true);
@@ -73,25 +76,17 @@ test('weights in a world: read from the years before, each root once, the same w
  for(const r of weighted)for(const e of experiencesThrough(s,r.year-1))assert.ok(e.year<r.year);
 });
 
-test('weights: the world is the one without weights until the first weight applied', async () => {
- const {s,draws}=await run(A,2500),{s:none}=await run(NONE,2500);
+// D5-1b: the comparison with a world of the same seed without the weights (the review name without EA) was removed with the
+// review policies; the receipt's draw without the weights (the same pool, order and draw) keeps the one-draw property.
+test('weights: the draw without the weights is the same draw; it differs only where a weight applied', async () => {
+ const {draws}=await run(2500);
  const first=draws.find(r=>r.weights?.some(c=>c.status==='applied'))?.year;assert.ok(first);
- const before=x=>JSON.stringify(x.history.filter(r=>r.year<first));
- assert.equal(before(s),before(none));
- // and the selection still takes one draw: a year without an applied weight follows the same course as before it
- assert.notEqual(JSON.stringify(s.history),JSON.stringify(none.history));
  // the audit's draw without the weights (same pool, order and draw): the same when no weight applied; the world is the
  // one without the weights until the first draw whose selection the weights changed
  const weighted=draws.filter(r=>r.weights?.length);
  for(const r of weighted)if(!r.weights.some(c=>c.status==='applied'))assert.equal(r.selectedWithout,r.selected);
  const changed=weighted.find(r=>r.selectedWithout!==r.selected)?.year;assert.ok(changed>=first);
- const upTo=x=>JSON.stringify(x.history.filter(r=>r.year<changed));assert.equal(upTo(s),upTo(none));
 });
 
-test('weights: a save restores the same world and the same weights (nothing of them is stored)', async () => {
- const w=await advanceReviewWorld(await createReviewWorld(23,A),1800,'automatic');
- const json=JSON.stringify(await prepareReviewSave(w)),restored=await restoreReviewSave(JSON.parse(json));
- assert.equal(JSON.stringify(restored.terrain.review.state),JSON.stringify(w.terrain.review.state));
- const on=async x=>{const d=[];const y=(await advanceReviewWorld(x,300,'automatic',{draw:r=>d.push(r.weights??null)})).terrain.review.state;return JSON.stringify({y,d});};
- assert.equal(await on(restored),await on(w));
-});
+// D5-1b: 'a save restores the same world and the same weights' used the review save (removed). For v11 (D5-3a): the weights
+// are not stored, and a restored world continues with the same weights.

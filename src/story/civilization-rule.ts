@@ -9,11 +9,12 @@
  *
  * Nothing of the rule is chosen or read from a name.
  */
-import {createEventPolicyD2a,type EventPolicyInternal} from './civilization-events.js';
+import {createEventPolicyD2a,type EventPolicyInternal,type EventDrawReceipt,type ChoiceDrawReceipt} from './civilization-events.js';
+import type {IndicatorReceipt} from './indicator-support.js';
 import {EPISODE_ALL_D3E} from './episode-set.js';
 import {EXPERIENCE_WEIGHTS_POLICY_D3E_A} from './experience-weights.js';
 import {INDICATOR_SETTINGS_D4A} from './indicator-support.js';
-import {POPULATION_SETTINGS_D4B} from './district-population.js';
+import {POPULATION_SETTINGS_D4B,POPULATION_CONTROLS_V2,type PopulationControlName} from './district-population.js';
 import {climateDeviation} from './climate-deviation.js';
 import {RECOVERY_SETTINGS_D4C2} from './settlement-recovery.js';
 import {INSTITUTION_SETTINGS_D4C3} from './institution-rules.js';
@@ -30,10 +31,29 @@ export const CIVILIZATION_RULE_V2=Object.freeze({
 });
 if(CIVILIZATION_RULE_V2.indicators!==INDICATOR_SETTINGS_D4A.xkc)throw Error('civilization-rule-v2: the indicator setting is not xkc');
 
+/**
+ * Hooks on the rule for the tests (internal; no production entry passes any):
+ *  - draw, choice, indicators: read-only audit taps (D5-1b: kept so that the tests of the current rule can read each draw,
+ *    branch and indicator change). They see the year as the rule saw it and never change the world: the same rule runs
+ *    with or without them.
+ *  - populationControl (D5-1b, Human decision): a controlled case of the integration tests. It DOES change the world: the
+ *    rule's population setting is replaced by the same setting with one control (story/district-population
+ *    POPULATION_CONTROLS_V2: a district's harvest is 0, or its routes closed, in fixed years). Never a natural run.
+ */
+export interface CivilizationRuleHooksInternal {
+ readonly draw?:(receipt:EventDrawReceipt)=>void;readonly choice?:(receipt:ChoiceDrawReceipt)=>void;readonly indicators?:(receipt:IndicatorReceipt)=>void;
+ readonly populationControl?:PopulationControlName;
+}
+const build=(o:CivilizationRuleHooksInternal={})=>{const r=CIVILIZATION_RULE_V2,population=o.populationControl?POPULATION_CONTROLS_V2[o.populationControl]:r.population;
+ return createEventPolicyD2a(r.setting,{...(o.draw?{observeDraw:o.draw}:{}),decisions:r.decisions,episodes:r.episodes,weights:r.weights,...(o.choice?{observeChoice:o.choice}:{}),
+  indicators:r.indicators,population,climateDeviation:r.climateDeviation,...(o.indicators?{observeIndicators:o.indicators}:{}),
+  recovery:r.recovery,institutions:r.institutions,memory:r.memory});};
 let rule:EventPolicyInternal|undefined;
-/** The rule as the engine applies it (one frozen object; the same options, in the same order, as the D4 review policy). */
-export function civilizationRuleInternal():EventPolicyInternal {
- const r=CIVILIZATION_RULE_V2;
- return rule??=createEventPolicyD2a(r.setting,{decisions:r.decisions,episodes:r.episodes,weights:r.weights,indicators:r.indicators,population:r.population,
-  climateDeviation:r.climateDeviation,recovery:r.recovery,institutions:r.institutions,memory:r.memory});
+/** The rule as the engine applies it (one frozen object, or a new one carrying the given hooks). */
+export function civilizationRuleInternal(observe?:CivilizationRuleHooksInternal):EventPolicyInternal {
+ if(observe===undefined)return rule??=build();
+ if(!observe||typeof observe!=='object'||Object.keys(observe).some(k=>!['draw','choice','indicators','populationControl'].includes(k))
+  ||(['draw','choice','indicators'] as const).some(k=>observe[k]!==undefined&&typeof observe[k]!=='function'))throw Error('civilization rule: invalid observers');
+ if(observe.populationControl!==undefined&&!Object.hasOwn(POPULATION_CONTROLS_V2,observe.populationControl))throw Error('civilization rule: unknown population control');
+ return build(observe);
 }

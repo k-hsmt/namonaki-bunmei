@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {associationsE1,E1_GROUPING_YEARS} from '../dist/story/association-e1.js';
-import {createReviewWorld,advanceReviewWorld,chooseReviewWorld} from '../dist/story/review-save-d2b.js';
+import {createRuleWorld,advanceRuleWorld,chooseRuleWorld} from './helpers/rule-world.mjs';
 
 // Issue #40 D4d E1 (docs/issue40-d4d-design.md §4, §9.6): observational associations of recurring shortages (review-only).
 let n=0;
@@ -106,11 +106,11 @@ test('unclassified records are reported, not guessed; the input is never changed
  assert.deepEqual(associationsE1(s,200),v);
 });
 
-test('a real review world: E1 of a past year from the later state equals E1 of the world stopped there; nothing changes', async () => {
- const P='hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-a+population-d4b-p134-L1-up-C2+recovery-d4c2-rp-s1-hl1+institutions-d4c3-i3+memory-d4c4-r0';
- const go=async(w,to)=>{while(w.terrain.review.state.year<to||w.terrain.review.state.pending){const s=w.terrain.review.state;w=s.pending?await chooseReviewWorld(w,'random'):await advanceReviewWorld(w,to-s.year,'automatic');}return w;};
+// D5-1b: the world is the production world of civilization-rule-v2 (the review world ran the same rule by its policy name)
+test('a real world: E1 of a past year from the later state equals E1 of the world stopped there; nothing changes', async () => {
+ const go=async(w,to)=>{while(w.terrain.review.state.year<to||w.terrain.review.state.pending){const s=w.terrain.review.state;w=s.pending?await chooseRuleWorld(w,'random'):await advanceRuleWorld(w,to-s.year,'automatic');}return w;};
  const sha=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
- let w=await go(await createReviewWorld(3,P),700);
+ let w=await go(await createRuleWorld(3),700);
  const at700=associationsE1(w.terrain.review.state,700),h700=sha(w.terrain.review.state);
  assert.equal(sha(w.terrain.review.state),h700);
  w=await go(w,1200);
@@ -119,5 +119,5 @@ test('a real review world: E1 of a past year from the later state equals E1 of t
  assert.equal(sha(s),h);
  assert.ok(at700.series.length>0);
  // the same world advanced without E1 ends in the same state
- const u=await go(await createReviewWorld(3,P),1200);assert.equal(sha(u.terrain.review.state),h);
+ const u=await go(await createRuleWorld(3),1200);assert.equal(sha(u.terrain.review.state),h);
 });

@@ -98,7 +98,25 @@ export const POPULATION_SETTINGS_D4B=Object.freeze({
  'p1234-nofloor':S('p1234-nofloor',{knowledgeYield:true,foodFromSupply:true,districts:true,indicators:'xkc-nofloor-k'}),
 });
 export type PopulationSettingName=keyof typeof POPULATION_SETTINGS_D4B;
-export const isPopulationSetting=(x:unknown):x is PopulationSettingD4b=>Object.values(POPULATION_SETTINGS_D4B).includes(x as PopulationSettingD4b);
+/**
+ * Issue #40 D5-1b (docs/issue40-d5-design.md §18; Human decision): the controlled cases of the integration tests on
+ * civilization-rule-v2's own population setting (p134-L1-up-C2 plus one control each). Never a natural run, never passed by
+ * a production entry: only the rule's test hook (story/civilization-rule, `populationControl`) selects one.
+ */
+const V2_POPULATION={foodFromSupply:true,districts:true,land:'terrain-l1',lossRounding:'up',climate:'s2'} as const;
+const CONTROL=(districts:readonly number[],from:number,to:number)=>Object.freeze({districts:Object.freeze([...districts]),from,to});
+export const POPULATION_CONTROLS_V2=Object.freeze({
+ // one district yields nothing in the years 300..899
+ 'river':S('p134-L1-up-C2-control-river',{...V2_POPULATION,control:CONTROL([0],300,900)}),
+ 'hills':S('p134-L1-up-C2-control-hills',{...V2_POPULATION,control:CONTROL([1],300,900)}),
+ 'coast':S('p134-L1-up-C2-control-coast',{...V2_POPULATION,control:CONTROL([2],300,900)}),
+ // the river and the hills both fail: the hills (whose only neighbour is the river) find no room and empty by decline
+ 'hills-noroom':S('p134-L1-up-C2-control-hills-noroom',{...V2_POPULATION,control:CONTROL([0,1],300,900)}),
+ // the hills cut off from any trade for 3000 years
+ 'isolate-hills':S('p134-L1-up-C2-control-isolate-hills',{...V2_POPULATION,isolate:CONTROL([1],300,3300)}),
+});
+export type PopulationControlName=keyof typeof POPULATION_CONTROLS_V2;
+export const isPopulationSetting=(x:unknown):x is PopulationSettingD4b=>Object.values(POPULATION_SETTINGS_D4B).includes(x as PopulationSettingD4b)||Object.values(POPULATION_CONTROLS_V2).includes(x as PopulationSettingD4b);
 
 export const P4=Object.freeze({emptyBelow:20,settleBelow:.95,settleShare:.01,settleMin:20,settleMax:120,keep:20});
 export const EPIDEMIC=.0012,FLOOR=60;

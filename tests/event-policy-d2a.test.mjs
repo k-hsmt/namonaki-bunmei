@@ -3,20 +3,27 @@ import assert from 'node:assert/strict';
 import {createNewArchitectureWorld} from '../dist/story/new-world.js';
 import {advanceArchitectureWorld,prepareArchitectureSave} from '../dist/architecture/production-v1.js';
 import {civilizationEventKindsInternal} from '../dist/story/engine.js';
-import {EVENT_REQUIREMENTS,SUSPENDED_EVENTS,REQUIREMENT_SOURCES,LEDGER_REQUIREMENTS,DRAW_PROBABILITY,hardship,createEventPolicyD2a,ledgerEventFactsAt,meetsRequirement,confirmedEventFacts} from '../dist/story/civilization-events.js';
+import {EVENT_REQUIREMENTS,SUSPENDED_EVENTS,REQUIREMENT_SOURCES,LEDGER_REQUIREMENTS,DRAW_PROBABILITY,hardship,ledgerEventFactsAt,meetsRequirement,confirmedEventFacts} from '../dist/story/civilization-events.js';
+import {civilizationRuleInternal} from '../dist/story/civilization-rule.js';
+import {architectureDigest} from './helpers/save-unavailable.mjs';
 
-// Issue #40 D2a: the review-only event policy (story/civilization-events), as revised by the D2a Human review.
+// Issue #40 D2a: the event policy (story/civilization-events), as revised by the D2a Human review. D5-1b: it is part of
+// civilization-rule-v2, the production rule; the tests read the production world and the rule's read-only taps.
 const HARDSHIP='hardship-linked';
-const worldAt=async(seed,years,options)=>{const w=await advanceArchitectureWorld((await createNewArchitectureWorld(seed)).architecture,years,'automatic',{},undefined,createEventPolicyD2a(HARDSHIP,options));return w.terrain.review.state;};
+const worldAt=async(seed,years,observeRule)=>{const w=await advanceArchitectureWorld((await createNewArchitectureWorld(seed)).architecture,years,'automatic',{},undefined,observeRule);return w.terrain.review.state;};
 
 test('event policy: every kind of the yearly draw has exactly one requirement; every requirement has a source', () => {
  assert.deepEqual([...civilizationEventKindsInternal()].sort(),Object.keys(EVENT_REQUIREMENTS).sort());
  for(const r of new Set(Object.values(EVENT_REQUIREMENTS)))if(r!=='none'&&r!=='suspended')assert.ok(REQUIREMENT_SOURCES[r],r);
  assert.deepEqual(Object.keys(SUSPENDED_EVENTS).sort(),Object.entries(EVENT_REQUIREMENTS).filter(([,r])=>r==='suspended').map(([k])=>k).sort());
  assert.deepEqual(Object.keys(SUSPENDED_EVENTS).sort(),['abandon','cold','decline','rebirth','storm','well']);
- assert.throws(()=>createEventPolicyD2a(HARDSHIP).eligible('unknown-kind',{}),/no requirement/);
- for(const s of ['eligibility-only','momentum','combined'])assert.throws(()=>createEventPolicyD2a(s),/unknown setting/);
- assert.throws(()=>createEventPolicyD2a(HARDSHIP,{observeDraw:'x'}),/invalid draw observer/);
+ assert.throws(()=>civilizationRuleInternal().eligible('unknown-kind',{}),/no requirement/);
+ // D5-1b: no setting is chosen any more (the unadopted settings' rejection was tested here); only the taps are checked
+ assert.equal(civilizationRuleInternal().setting,HARDSHIP);
+ assert.throws(()=>civilizationRuleInternal({draw:'x'}),/invalid observers/);assert.throws(()=>civilizationRuleInternal({other:()=>{}}),/invalid observers/);
+ // the test hook of the controlled cases names one of the registered controls only
+ assert.throws(()=>civilizationRuleInternal({populationControl:'x'}),/unknown population control/);
+ assert.notEqual(civilizationRuleInternal({populationControl:'hills'}).population,civilizationRuleInternal().population);
 });
 
 test('event policy: the added and suspended requirements (D2a Human review Q2)', () => {
@@ -24,7 +31,7 @@ test('event policy: the added and suspended requirements (D2a Human review Q2)',
   archivePractice:false,splitCommunity:true,riverInhabited:true,coastInhabited:true,districtShortage:true,recentTrade:true,pastDisease:true,
   pastConflict:true,pastRecordEvent:false,drought:true,uninhabitedSite:true};
  // suspended kinds are never candidates, whatever the facts
- for(const k of Object.keys(SUSPENDED_EVENTS))assert.equal(createEventPolicyD2a(HARDSHIP).eligible(k,base),false,k);
+ for(const k of Object.keys(SUSPENDED_EVENTS))assert.equal(civilizationRuleInternal().eligible(k,base),false,k);
  // tax needs confirmed communal work or an institution for it; the record-keeping practice alone is not required
  assert.equal(meetsRequirement(EVENT_REQUIREMENTS.tax,base),false);
  assert.equal(meetsRequirement(EVENT_REQUIREMENTS.tax,{...base,communalWork:true}),true);
@@ -35,23 +42,20 @@ test('event policy: the added and suspended requirements (D2a Human review Q2)',
  assert.equal(EVENT_REQUIREMENTS.first_archive,'none');// the birth of record-keeping itself
 });
 
-test('event policy: a review-only world cannot be saved, cannot drop its policy, starts only at year 0', async () => {
- const created=(await createNewArchitectureWorld(6)).architecture,policy=createEventPolicyD2a(HARDSHIP);
- const trial=await advanceArchitectureWorld(created,60,'automatic',{},undefined,policy);
- await assert.rejects(prepareArchitectureSave(trial),/review-only event policy cannot be saved/);
- await assert.rejects(advanceArchitectureWorld(trial,10,'automatic'),/continues only with its own policy/);
- const more=await advanceArchitectureWorld(trial,10,'automatic',{},undefined,createEventPolicyD2a(HARDSHIP));// same rule, new object
- assert.equal(more.terrain.review.state.year,70);await assert.rejects(prepareArchitectureSave(more),/cannot be saved/);
- const production=await advanceArchitectureWorld(created,10,'automatic');
- await assert.rejects(advanceArchitectureWorld(production,10,'automatic',{},undefined,policy),/starts from a new world/);
- await assert.rejects(advanceArchitectureWorld(created,10,'automatic',{},undefined,{...policy}),/use createEventPolicyD2a/);
- // D5-1b: the production world is not refused as review-only; it is refused because saving waits for v11 (D5-3a)
- await assert.rejects(prepareArchitectureSave(production),e=>!/review-only/.test(e.message)&&/until save format v11/.test(e.message));
+// D5-1b: the review-only world (its mark, refusal and continuation rules) was removed with the variable policy; what stays is
+// that the rule's taps never change the world and that saving waits for v11.
+test('event policy: the rule\'s taps change nothing; the production world refuses saving until v11', async () => {
+ const created=(await createNewArchitectureWorld(6)).architecture,receipts=[];
+ const plain=await advanceArchitectureWorld(created,60,'automatic');
+ const tapped=await advanceArchitectureWorld(created,60,'automatic',{},undefined,{draw:r=>receipts.push(r)});
+ assert.equal(receipts.length,60);assert.equal(architectureDigest(tapped),architectureDigest(plain));
+ await assert.rejects(prepareArchitectureSave(plain),/until save format v11/);
 });
 
 test('event policy: one receipt per year; every event was eligible on the facts of its draw and on the ledger', async () => {
- const receipts=[],s=await worldAt(3,600,{observeDraw:r=>receipts.push(r)});
- assert.deepEqual(receipts.map(r=>r.year),Array.from({length:600},(_,i)=>i+1));
+ // D5-1b: civilization-rule-v2 selects 49 events in seed 3's first 600 years (the former 600 met the bound of 50); 1200 years select 112
+ const receipts=[],s=await worldAt(3,1200,{draw:r=>receipts.push(r)});
+ assert.deepEqual(receipts.map(r=>r.year),Array.from({length:1200},(_,i)=>i+1));
  const events=new Map(s.history.filter(r=>EVENT_REQUIREMENTS[r.kind]&&!r.buildingId).map(r=>[r.year,r.kind]));
  let checked=0;
  for(const r of receipts){

@@ -35,8 +35,8 @@ export interface CoupledKernelHooks {
  readonly checkpoint?:(year:number,review:GeneratedBridgeReview['review'],phaseCount:number)=>void;
  /** Issue #35 D3-a: production terrain only. Read-only interaction tap; nothing is recorded by v8. */
  readonly observeInteraction?:import('../story/economy-observer.js').InteractionObserverInternal;
- /** Issue #40 D2a: production terrain only. Review-only event policy (never passed by a production entry). */
- readonly eventPolicy?:import('../story/civilization-events.js').EventPolicyInternal;
+ /** Issue #40 D5-1b: production terrain only. Read-only taps on civilization-rule-v2 (the world is the same without them). */
+ readonly ruleHooks?:import('../story/civilization-rule.js').CivilizationRuleHooksInternal;
 }
 
 function annualKernelSessionInternal(input:GeneratedBridgeReview,options:GeneratedAdvanceOptions={},trial?:CoupledKernelHooks){
@@ -48,10 +48,10 @@ function annualKernelSessionInternal(input:GeneratedBridgeReview,options:Generat
  let prepare:()=>CoupledAnnualModifier=()=>{throw Error('Annual prefix not initialized');},prepared=trial?.prepared??null;
  const capture=(c:CoupledReceiptCaptureInternal)=>{if(!trial||!prepared)throw Error('Missing prepared economy effect');trial.capture(c,prepared);};
  if(trial?.observeInteraction!==undefined&&(trial.mode!=='terrain-production'||typeof trial.observeInteraction!=='function'))throw Error('Interaction observation is production-terrain only');
- if(trial?.eventPolicy!==undefined&&trial.mode!=='terrain-production')throw Error('Event policy is production-terrain only');
- // Issue #40 D5-1b: a production terrain world runs civilization-rule-v2 (story/civilization-rule) unless a review policy is
- // given (removed in D5-1b stage 3). Every later step reads this one rule.
- const eventPolicy=trial?.mode==='terrain-production'?(trial.eventPolicy??civilizationRuleInternal()):undefined;
+ if(trial?.ruleHooks!==undefined&&trial.mode!=='terrain-production')throw Error('Rule hooks are production-terrain only');
+ // Issue #40 D5-1b: a production terrain world runs civilization-rule-v2 (story/civilization-rule); every later step reads
+ // this one rule. The other land modes keep the former rule (no rule object) until old saves are handled again (D5-3a).
+ const eventPolicy=trial?.mode==='terrain-production'?civilizationRuleInternal(trial.ruleHooks):undefined;
  const batch=terrainMode?(trial!.mode==='terrain-production'?createTerrainProductionFacilityBatch(input.review,generatedPublicSpaceExtension,()=>prepare(),capture,terrainHooks!.at,trial!.observeInteraction,eventPolicy):createTerrainChangeFacilityBatch(input.review,generatedPublicSpaceExtension,()=>prepare(),capture,terrainHooks!.at)):trial?(trial.mode==='production'?createEconomicProductionFacilityBatch:createCoupledFacilityBatch)(input.review,generatedPublicSpaceExtension,()=>prepare(),capture):createGeneratedFacilityBatch(input.review,generatedPublicSpaceExtension,options.observeEconomy);
  const world={...input,review:{...batch.review,plans:input.review.plans,bridgeReview:{...batch.review.bridgeReview!,hydrology:input.review.bridgeReview!.hydrology}}};
  if(terrainHooks)bindTerrainReviewInternal(world.review,terrainHooks.at);

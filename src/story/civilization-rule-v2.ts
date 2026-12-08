@@ -10,10 +10,11 @@ import {createNewArchitectureWorld} from './new-world.js';
 import {advanceArchitectureWorld,chooseArchitectureWorld,type ArchitectureProductionWorld} from '../architecture/production-v1.js';
 import type {InteractionCaptureInternal} from './economy-observer.js';
 
+import type {CivilizationRuleHooksInternal} from './civilization-rule.js';
 export {CIVILIZATION_RULE_V2_ID,CIVILIZATION_RULE_V2_REVIEW_NAME,CIVILIZATION_RULE_V2,civilizationRuleInternal} from './civilization-rule.js';
 
-/** A read-only tap for audits (the world advanced is the same with or without it). */
-export interface CivilizationRuleV2ObserversInternal {readonly economy?:(c:InteractionCaptureInternal)=>void;}
+/** Read-only taps for audits (the world advanced is the same with or without them). */
+export interface CivilizationRuleV2HooksInternal extends CivilizationRuleHooksInternal {readonly economy?:(c:InteractionCaptureInternal)=>void;}
 
 /** A new world under civilization-rule-v2 (year 0; the production new world of the seed). */
 export async function createCivilizationV2World(seed:number):Promise<ArchitectureProductionWorld> {
@@ -21,10 +22,12 @@ export async function createCivilizationV2World(seed:number):Promise<Architectur
 }
 /** Advances under the rule. `choices` and `options` as the production world's advance (the UI uses 'stop' and stopAtNewRecord). */
 export async function advanceCivilizationV2World(world:ArchitectureProductionWorld,years:number,choices:'stop'|'automatic'='stop',
- options:{readonly stopAtNewRecord?:boolean}={},observe?:CivilizationRuleV2ObserversInternal):Promise<ArchitectureProductionWorld> {
- return advanceArchitectureWorld(world,years,choices,options,observe?.economy);
+ options:{readonly stopAtNewRecord?:boolean}={},observe?:CivilizationRuleV2HooksInternal):Promise<ArchitectureProductionWorld> {
+ const {economy,...rule}=observe??{};
+ return advanceArchitectureWorld(world,years,choices,options,economy,Object.keys(rule).length?rule:undefined);
 }
 /** Resolves the pending choice: an index is the observer's choice, 'random' the people's own (autonomous) choice. */
-export async function chooseCivilizationV2World(world:ArchitectureProductionWorld,index:number|'random',observe?:CivilizationRuleV2ObserversInternal):Promise<ArchitectureProductionWorld> {
- return chooseArchitectureWorld(world,index,undefined,observe?.economy);
+export async function chooseCivilizationV2World(world:ArchitectureProductionWorld,index:number|'random',observe?:CivilizationRuleV2HooksInternal):Promise<ArchitectureProductionWorld> {
+ const {economy,...rule}=observe??{};
+ return chooseArchitectureWorld(world,index,economy,Object.keys(rule).length?rule:undefined);
 }
