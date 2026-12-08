@@ -662,3 +662,139 @@ D1a と全テストの回帰を保つ。旧規則を本番から外す段階で�
 - 2026-12-08T08:01Z に `git ls-remote --tags origin` で確かめた：`refs/tags/issue40-d4-final` → `d9138f2a797bd30424120a4352fb39b70f79a6cb`（指定のコミットと一致）。
 - 作業環境の中の注釈付きのタグ（push できなかったもの）は消し、リモートの軽量タグを取り込んだ。タグのメッセージに入れていた環境・方針の ID・lock ファイルのハッシュは §14.1 に記録したものを正とする。
 - §17.4 の3条件（固定した参照の補足・整理の前の全テスト 827／827・リモートのタグ）が揃った。**D5-1b に着手する。**
+
+## 18. D5-1b の実施（採用した規則の本番化・不採用の規則の削除・試験と監査の整理）
+
+承認された4段（§17.3）を順に行い、各段の後に固定した参照 A・B・C の check、D1a-v2 の check、全テストを流した。どの段でも、固定した参照を不一致に合わせて更新していない。生成の規則・係数・乱数の消費・年次の確定の順序・選択の効果は変えていない（各段で参照と D1a-v2 が一致したことがその確かめ。§18.4）。
+
+### 18.1 段とコミット
+
+| 段 | コミット | 内容 |
+|---|---|---|
+| 1 | 9d51ead | 採用した部分を責務ごとの本番の名前のモジュールへ移す（中身は変えない） |
+| 2 | b56cf91・2df5044 | 可変な事象の方針を固定した規則 `civilization-rule-v2` に置き換え、本番相当の入口を切り替える。保存は v11 まで拒否。試験の移行 |
+| 3a | cc6bb92 | 検討用の保存（`review-save-d2b`）・検討用の印・`REVIEW_POLICIES`・方針の引数を消す。試験の監視口（rule hooks）。試験の移行 |
+| 3b | b8cba44 | 不採用の設定と分岐をソースから消す（D4c-1 の苦難・D3e の B・指標・人口・土地・回復・制度の不採用の設定）。純粋関数の試験の整理 |
+| 4 | ec901a3・この報告のコミット | 読み込めなくなった歴史的な監査スクリプトの削除、依存の調査、この報告 |
+
+### 18.2 整理した責務とモジュール
+
+規則は `src/story/civilization-rule.ts` が定数として持つ1つだけ（`CIVILIZATION_RULE_V2`。名前から何かを選ぶことはない）。本番の地形の世界（`architecture/production-v1` → `terrain/terrain-production-progression-v1` → `terrain-evolution-progression-internal` → `irrigation/annual-baseline-internal` の年次の核）は、方針の引数なしにこの規則を適用する。`src/story/civilization-rule-v2.ts` は固定した参照と D1a-v2 が記録した呼び出しの名前を保つ入口で、規則を選ばない。
+
+| 責務 | モジュール | 残した設定 |
+|---|---|---|
+| 年ごとの事象の抽選・候補の条件 | `civilization-events` | hardship-linked（0.07 + 0.40 × 苦難） |
+| 課題に基づく分岐・人々の選択 | `civilization-decisions`（engine） | D2b。選択は制度の重みだけで1回の rng.next() |
+| エピソード | `episodes`・`episode-*`・`episode-set` | all-d3e |
+| 経験の補正（事象の候補） | `experience-weights` | A（EA）。B は削除 |
+| 指標の支え | `indicator-support` | xkc |
+| 地区の人口 | `district-population` | p134-L1-up-C2（P1 + P3 + P4、損失の切り上げ）と試験用の統制ケース（`POPULATION_CONTROLS_V2`） |
+| 土地の生産力 | `land-productivity`・`climate-deviation` | L1 + C2 |
+| 住居の回復・規模の成長 | `settlement-recovery`・`generated-housing-review` | Rp + S1 + HL1、建設は B0 |
+| 制度 | `institution-rules` | I3（老化は本番の規則） |
+| 記憶 | `memory-rule` | R0 |
+
+試験のための口（`CivilizationRuleHooksInternal`、本番の入口は渡さない）：
+
+- `draw`・`choice`・`indicators`：読むだけの監視口。世界を変えない（有無で同じ世界になることを試験で確かめている）。
+- `populationControl`（Human の判断、本セッション）：統合試験の統制ケース。世界を**変える**。規則の人口設定を、同じ設定に1つの統制（ある地区の収穫を一定の年だけ 0、または経路を閉じる）を加えたものに置き換える。自然な実行ではない。
+
+### 18.3 消した規則と維持した機能
+
+消したもの：
+
+- 検討用の保存 `review-save-d2b`、検討用の印（世界の外の印とその確認）、`REVIEW_POLICIES`、可変な事象の方針の引数（3a）。
+- D4c-1 の苦難のモジュール全体（負担 B、H1・H1-max・H2、C1n・C2b、H1C-x、W1）と抽選の受領の burden・w1（3b）。
+- D3e 第3段 B（選択への経験の補正、影の B、`CHOICE_MAP_D3E_B`・`choiceExperiencesThrough`）（3b）。
+- 指標：xkc 以外（k1・k2・k・c・x・l・all と床なしの各案）、制度の支え L（3b）。
+- 人口：p134-L1-up-C2 以外。P2（知識による収穫）、圧力の項を残す分析、飢饉の損失なしの分析、四捨五入の損失、c0 の別値、床なし、感度（世界・地区・時代）（3b）。
+- 土地：表の土地、C1・C1q・C1-sea、C2-half・C2-yield・C2-mean（`CLIMATE_S1`・`CLIMATE_S2` の定数の記録は版の ID とともに残した）（3b）。
+- 回復：R1・Rc、B1・B2（とその保留の記録）、S2・S3（`growthTrail`）（3b）。
+- 制度：I1・I2-zero・I2-slow、T0x・T1・Kt・K1・K2・Ka0・Xa0、P2、段階 C の組み合わせ、統制ケース ctl-*（3b）。
+
+維持したもの：決定性、過去の観測（台帳・年代記・住居・制度の過去の再構成）、改変の検出（エピソードの再確認、制度の生涯の照合、住居の記録の引用）、選択の効果、年次の確定の順序。規則の監視口と統制ケースは試験だけが使う。
+
+### 18.4 固定した参照・D1a-v2・全テスト
+
+| 段 | 参照 C | 参照 A | 参照 B | D1a-v2 | 全テスト |
+|---|---|---|---|---|---|
+| 1 | 7/7 一致 | 70/70 | 70/70 | PASSED `3fce0fbf…` | 827／827 合格 |
+| 2 | 7/7 | 70/70 | 70/70 | PASSED | 834 件、合格 810、失敗 0、skip 24 |
+| 3a | 7/7 | 70/70 | 70/70 | PASSED | 798 件、合格 774、失敗 0、skip 24 |
+| 3b | 7/7 | 70/70 | 70/70 | PASSED | 795 件、合格 771、失敗 0、skip 24 |
+| 4 | 7/7 | 70/70 | 70/70 | PASSED | 795 件、合格 771、失敗 0、skip 24 |
+
+参照の sha256：C `d8e7b17a…a189`、A `14013329…4f57`、B `47ddfe27…806f`。D1a-v2 の resultsSha256 `3fce0fbf…1b05`（21世界）。
+
+skip の 24 件は、すべて保存の試験（Human の判断：理由を付けて skip で保持し、D5-3a で書き直す）。件数の減りは、不採用の設定だけを確かめていた試験・検討用の保存の試験の削除による（§18.5）。
+
+### 18.5 試験の移行・削除・追加（理由）
+
+段ごとの詳細はコミットのメッセージと各試験ファイルの冒頭の注記にある。要約：
+
+- **保存の試験（skip、24件）**：v10 は v2 の世界を運べない（v10 の読み込みが "Invalid generated object fields" で拒否することを確かめた）。architecture-change・-interaction・-production・-rebuild・-release・-technology、civilization-metrics、flora-growth、historical-records、local-flora、season-presentation、terrain-production、terrain-production-storage（全5件）、terrain-session、world-climate。保存の一部だけを確かめていた試験は、保存しない半分を残して分けた。
+- **保存の包みのハッシュを内容の要約としてだけ使っていた試験**：保存せずに同じ内容の要約（`freezeReview(terrainProductionWireInternal)` など）とメモリ上の再計算で確かめる形に変えた（意図は同じ）。
+- **新しい規則で成り立たなくなった前提（意図を保ち、より厳しく）**：交流による伝統の変化を含めて再計算する、初めての誕生だけを数える、現在の水路と比べる、人々の選択の乱数の消費が 0 回（D2b の分岐）。
+- **場面の seed の変更**（v2 では条件を満たさない）：建て替え 7→4、historical-records 42→7、ruin-d2・d3 6→4、エピソードの各試験（食糧 23→4、交易 23→66・20→11、回復 11→13、社会 23→45、観測 23→45）。いずれも v2 の本番の世界を調べて条件を満たすものを選んだ（71世界の調査は §18.7）。
+- **旧規則の世界（ガード）**：年 0 より後に導入される旧規則の世界は進めることを拒否する、という試験に変えた。
+- **削除したファイル**：`review-policies-d4c5`（122 の検討用の名前・B の影・H1・検討用の保存。EA の監視口の確認は civilization-rule-v2 の試験へ移した）、`hardship-d4c1`（D4c-1 は不採用）、`experience-weights-d3e-b`（B は不採用）。
+- **検討用の世界から本番の世界へ**：decision-policy-d2b、episode-d2c・-food・-trade・-recovery・-society・-observation、indicator-support、land-productivity、climate-productivity-s1・s2、association-e1-review、memory、population、population-control、recovery、institutions。不採用の比較相手との等しさの比較、検討用の保存、「エピソードは他に何も書かない」（v2 ではエピソードの経験が候補を重み付けするため成り立たない）は消した。
+- **3b**：消した純粋関数の試験（I1/I2 の老化、T・K の支え、段階 C、感度の対数正規、R1・Rc・S2・S3・B2、P2、xkc 以外の支え、選択の経験）を消すか、残した規則だけに絞った。B2 の保留が 0 という確かめは、保留を書く唯一の経路（B2）を消したので失敗しえず、消した。
+- **追加**：規則の部品と決定性の試験、統制ケースの未知の名前の拒否、統制が人口設定を置き換えること、R0 の上限での選択を本番の状態で組み立てた場合、本番の記憶の記録に「何も変えない記録」がないこと、I3 の支えが xkc と同じ値であること（格子での照合）、S1 の数え方の確かめ。
+
+### 18.6 削除したスクリプト（第4段）
+
+`scripts/` の 179 本のうち、`dist` から読み込めなくなった 34 本を消した（すべて削除した `review-save-d2b` を読み込む。うち 8 本は第3段 b で消した名前も読み込む）。これらは D2〜D4d の比較・分析・ギャラリーの監査で、結果は各設計書と報告に記録済み。git の履歴とタグ `issue40-d4-final` から復元できる。固定した参照（`audit-issue40-d5-reference.mjs`）・D1a-v2（`audit-issue40-d1a-v2.mjs`）・`scripts/lib` は読み込めることを確かめた（壊れていない）。
+
+消したもの：
+
+`analysis-issue40-d4c2-draw-path.mjs`、`analysis-issue40-d4c2-s1-s3.mjs`、`analysis-issue40-d4c5-b-case.mjs`、`analysis-issue40-d4c5-flutter.mjs`、`audit-issue144-s2-climate.mjs`、`audit-issue144-s2-extend.mjs`、`audit-issue40-d2b.mjs`、`audit-issue40-d3a.mjs`、`audit-issue40-d3b.mjs`、`audit-issue40-d3c.mjs`、`audit-issue40-d3d.mjs`、`audit-issue40-d3e.mjs`、`audit-issue40-d3e2.mjs`、`audit-issue40-d3e3.mjs`、`audit-issue40-d3e3a.mjs`、`audit-issue40-d4a.mjs`、`audit-issue40-d4b-decline.mjs`、`audit-issue40-d4b-probe.mjs`、`audit-issue40-d4b.mjs`、`audit-issue40-d4b0.mjs`、`audit-issue40-d4b2-land.mjs`、`audit-issue40-d4b2.mjs`、`audit-issue40-d4c0-probe.mjs`、`audit-issue40-d4c1-chronicle.mjs`、`audit-issue40-d4c1b-episodes.mjs`、`audit-issue40-d4c1b.mjs`、`audit-issue40-d4c2-survey.mjs`、`audit-issue40-d4c3-survey.mjs`、`audit-issue40-d4c3.mjs`、`audit-issue40-d4c4-r0.mjs`、`audit-issue40-d4c4-survey.mjs`、`audit-issue40-d4c5.mjs`、`audit-issue40-d5-1a.mjs`、`gallery-issue40-d4d.mjs`。
+
+- `audit-issue40-d5-1a` は D5-1a の同一性の照合（検討用の世界と入口の比較）。比べる相手の検討用の世界がなくなったため。同一性は固定した参照 A・B・C が保持している（§16.1）。
+- 設計書の中のこれらのスクリプトへの言及は歴史的な記録として変えていない。
+
+### 18.7 調査の事実（試験の移行のために調べた範囲）
+
+- 本番の世界 71（seed 1〜70 と 186、2500 または 3000 年）で、4種のエピソードの再確認はすべて問題 0。
+- 一度も現れなかったもの：交易の supply-still-short の失敗、静かな交易の経過、回復の 60 年以上の待機（最大 57）、社会の更なる分裂・更なる継承・慣行の喪失による失敗・制度による対応・失効の開始。
+- まれなもの：経路の閉鎖（17 seed）、地区の備蓄（19・31・66）、共同の維持の失効（17 seed）、廃墟のまま（13・45・46・70）、社会の分裂（3・30・45）、観測の4種の結びつきがすべてある世界（45 だけ）。
+- 地区が空になる・再び住まわれることは、本番の世界 72（seed 1〜70・126・186、3000 年）で一度もない。統制ケースの試験はこのために残した（Human の判断）。
+- R0 の上限での選択は seed 3・5・23・1089（2500 年）で現れない。組み立てた場合で確かめている。
+- v2 では seed 1〜12 の 2000 年までに住居の建て替えがない（建て替えはすべて施設）。観察だけ。
+
+### 18.8 残る読み手と生成側の依存（静的な import の閉包、第4段のソース）
+
+| 入口 | モジュール数（静的／動的を含む） | 読み込む生成側の主なもの |
+|---|---|---|
+| `climate/climate-world-v1.ts`（保存の読み手） | 116／131 | engine・civilization-events・人口・回復・制度・指標・記憶・経験・土地・episodes・society・regional-economy・`architecture/production-v1` |
+| `story/world-storage.ts` | 119／134 | 同上 |
+| `story/world-session.ts` | 173／173 | 上に加え civilization-rule・climate-deviation・episode-set・地形と灌漑の進行 |
+| `story/historical-records.ts` | 29／41 | engine とその規則の部品（土地・気候を除く） |
+| `story/generated-state-review.ts` | 32／40 | 同上 |
+| `story/association-e1.ts`（E1） | 2／2 | episodes だけ |
+| `story/episode-phases-d3e-review.ts` | 4／4 | episodes・society |
+| `main.ts` | 185／194 | すべて |
+
+- 数え方は D5-0（§2.4）と同じではない（今回は `import type` を除き、`.ts` に解決できるものだけを数えた）。§2.4 の数との差は比べられない。
+- 事実：読み手は今も engine と規則の部品を静的に読み込む。読み手が生成の処理を**実行しない**ことは、回復（3関数）と制度（3関数）について、読み手の経路で関数を止めて確かめた（試験 recovery-d4c2・institutions-d4c3）。そのほかのモジュールは未監査。分離は D5-2 の仕事。
+- `episode-phases-d3e-review` は読み手として残した（E1 と画面が読む。生成はしない）。
+- `civilization-events` の ruleId `civilization-events-d2a-review`、分岐の受領の `civilization-decisions-d2b-review` など、記録された識別子は改名していない（識別子の変更は範囲の外）。
+
+### 18.9 保存・UI・旧い経路・長期の実行（未検証の範囲）
+
+- **保存**：作業ブランチでは v11（D5-3a）まで保存できない。本番の地形の世界は保存を拒否する。暫定の v10 互換の処理は作っていない。既存の保存を上書き・削除していない。保存の試験 24 件は理由付きで skip。
+- **画面の保存の拒否の文言**：保存が拒否されたときに画面に出るのは `src/main.ts` の一般的な文言（「保存できませんでした。現在の歴史と以前の保存はそのままです。」、または「ブラウザに保存できませんでした。…JSONを書き出して保存できます。」）で、この版では保存できないことが分かる文言ではない。JSON の書き出しが v2 の世界で成功するかは確かめていない（未確認）。UI・文言は停止線の外なので変えていない。Human に判断を求める（§18.10）。
+- **旧い経路**：engine は規則なし（`eventPolicyInternal` なし）でも動き、`generated-review-only`・`irrigation-coupled-review-only`・`irrigation-economic-production-v1`・`terrain-change-review-only` の各モードは旧規則のまま。本番の地形の世界はすべて v2。旧い経路の扱いは D5-3a（v11）とともに決める。
+- **UI**：画面での動作は確かめていない（ブラウザでの確認はしていない）。
+- **長期**：140 世界 × 10000 年は D5-4。今回確かめたのは固定した参照（A・B 各 70 世界、C 7 世界）と D1a-v2（21 世界）と試験の範囲だけ。
+- **v11 で確かめ直すこと**：skip した保存の試験；検討用の保存が持っていた性質（進めた年の記録、保留中の分岐の保存・復帰・改変、エピソード・経験の重み・成長の数え方の復帰）；支え・人口の派生値が保存されないこと（再計算で復帰すること）；旧規則の世界の climateStart の改変の検出。
+- `tests/fixtures/review-policies-before-d4c5.json` はどの試験も読まないが、歴史的な資料として残した。
+
+### 18.10 Human に判断を求めること
+
+1. 作業ブランチの画面で保存を押したときの拒否のメッセージを、v11 までの間「この版では保存できない」と分かる文言にするか（UI・文言の変更なので今回はしていない）。
+2. 旧い経路（§18.9）を D5-3a で消すか残すか。
+
+### 18.11 していないこと
+
+v11、UI・文言の変更、#164 の修正（未解決のまま）、main へのマージ、公開サイトへの反映、固定した参照の更新。
