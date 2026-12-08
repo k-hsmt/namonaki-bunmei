@@ -1,6 +1,7 @@
 /** Issue #39 D1: the read-only history of facilities, housing blocks, bridges and waterways (D0 §3, §4, §10 D1). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {SAVE_UNAVAILABLE,architectureDigest} from './helpers/save-unavailable.mjs';
 import {historicalSourceOf,historicalSubjectAt,historicalTargetsAt,historicalSiteIds,housingTargetOfRoofPart,sameHistoricalTarget} from '../dist/story/historical-records.js';
 import {siteAt} from '../dist/story/settlement-history.js';
 import {housingAt} from '../dist/story/housing-history.js';
@@ -148,9 +149,11 @@ test('D1: unknown, not yet built and the future are kept apart; years must be co
 });
 
 // ---- a real world ----
+// Issue #40 D5-1b: under civilization-rule-v2 seed 42 has no river-bank rebuild by 1200; seed 7 exercises all four target
+// kinds and a river-bank rebuild (the years read are kept).
 const END=1200;
 const real=(async()=>{
- const world=await P.advanceArchitectureWorld((await createNewArchitectureWorld(42)).architecture,END,'automatic');
+ const world=await P.advanceArchitectureWorld((await createNewArchitectureWorld(7)).architecture,END,'automatic');
  return {world,session:architectureProductionSession(world)};
 })();
 const facilityText={intact:'建っている',damaged:'損傷している',ruined:'廃墟になっている'},bridgeText={intact:'渡ることができる',damaged:'損傷して渡れない',ruined:'廃墟となり渡れない'};
@@ -171,7 +174,9 @@ test('D1 real world: every answer agrees with the existing readers of the same c
    }
    if(s.ref.kind==='facility'||s.ref.kind==='bridge'){const b=site.buildings.find(b=>b.id===s.ref.id);assert.ok(b,`${year} ${s.ref.id} stands in the ledger`);assert.equal(s.currentCondition,(s.ref.kind==='bridge'?bridgeText:facilityText)[b.condition]);}
    if(s.ref.kind==='housing-block')assert.ok(homes.some(b=>b.blockId===s.ref.blockId));
-   if(s.ref.kind==='waterway')assert.equal(s.currentCondition,waterText[productionChannelAt(session.review,year).channel.status]);
+   // D5-1b: seed 7 builds channels in turn (three by 1200); the current channel reads as the irrigation reader says, an
+   // earlier one has been filled in (the old seed 42 had a single channel).
+   if(s.ref.kind==='waterway'){const ch=productionChannelAt(session.review,year).channel;assert.equal(s.currentCondition,s.ref.systemId===ch.id?waterText[ch.status]:waterText.retired);}
   }
   // nothing that stands in the ledger is missing from the land record (fields are land use)
   for(const b of site.buildings)if(b.kind!=='field')assert.ok(list.some(s=>s.ref.id===b.id),`${year} ${b.id} listed`);
@@ -190,15 +195,22 @@ test('D1 real world: every answer agrees with the existing readers of the same c
  assert.ok(!historicalTargetsAt(src,'river-bank',700).some(s=>sameHistoricalTarget(s.ref,market.ref)));
 });
 
-test('D1 real world: reading changes nothing and survives save and restore unchanged',async()=>{
+test('D1 real world: reading changes nothing',async()=>{
  const {session}=await real;
- const before=serializeWorldSave(await prepareWorldSessionSave(session)),rng=session.state.rngState,records=session.state.history.length;
+ const before=architectureDigest(session.architecture),rng=session.state.rngState,records=session.state.history.length;
  const src=historicalSourceOf(session),all=y=>historicalSiteIds.flatMap(site=>historicalTargetsAt(src,site,y));
  const answers=[0,400,800,END].map(all);
  for(const s of all(END))for(const y of [0,s.firstYear??0,END])historicalSubjectAt(src,s.ref,y);
- assert.equal(serializeWorldSave(await prepareWorldSessionSave(session)),before,'the save is byte-identical after reading');
+ assert.equal(architectureDigest(session.architecture),before,'the world content is identical after reading (D5-1b: digest, saving unavailable until v11)');
  assert.equal(session.state.rngState,rng);assert.equal(session.state.history.length,records);
  assert.equal(historicalSourceOf(session),src,'the source is cached per world');
+});
+
+// D5-1b: split from the test above; the save half waits for v11.
+test('D1 real world: reading survives save and restore unchanged',{skip:SAVE_UNAVAILABLE},async()=>{
+ const {session}=await real;
+ const before=serializeWorldSave(await prepareWorldSessionSave(session)),src=historicalSourceOf(session);
+ const answers=[0,400,800,END].map(y=>historicalSiteIds.flatMap(site=>historicalTargetsAt(src,site,y)));
  const restored=restoreWorldSession(await parseWorldSaveAsync(before));
  assert.deepEqual([0,400,800,END].map(y=>historicalSiteIds.flatMap(site=>historicalTargetsAt(historicalSourceOf(restored),site,y))),answers);
 });

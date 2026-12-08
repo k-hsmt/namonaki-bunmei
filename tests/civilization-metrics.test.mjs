@@ -1,6 +1,7 @@
 /** Issue #29 S1: the confirmed civilization-wide metric history and its single read contract (D0 §3, §4, §10 S1). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {SAVE_UNAVAILABLE} from './helpers/save-unavailable.mjs';
 import {createCivilization,advance,step,choose,chooseAutomatically,clone,lastObservedYear} from '../dist/story/engine.js';
 import {commitObservation,metricsAt,observationAt} from '../dist/story/observations.js';
 import {observeCivilizationMetrics,civilizationMetricKeys} from '../dist/story/civilization-metrics.js';
@@ -146,7 +147,7 @@ test('S1: the generated state reader requires the complete history and rejects e
  assert.deepEqual(validateGeneratedState(edited,seed).observation.metrics.values[5],edited.observation.metrics.values[5]);
 });
 
-test('S1: the v10 save carries the history through save, restore and further years, including a pending choice',async()=>{
+test('S1: the v10 save carries the history through save, restore and further years, including a pending choice',{skip:SAVE_UNAVAILABLE},async()=>{
  let world=await createNewArchitectureWorld(42);
  for(let i=0;i<400&&!world.state.pending;i++)world=await advanceWorldSessionAsync(world,36);
  assert.ok(world.state.pending,'saved while a choice is pending');

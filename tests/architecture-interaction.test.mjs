@@ -1,9 +1,9 @@
 /** Issue #35 D3-a: inter-district interaction tap and its v9 record (Human decision S-A on PR #117). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {SAVE_UNAVAILABLE,terrainDigest} from './helpers/save-unavailable.mjs';
 import {createNewTerrainWorld} from '../dist/story/new-world.js';
 import {advanceTerrainProductionWorld} from '../dist/terrain/terrain-production-progression-v1.js';
-import {prepareTerrainProductionSave} from '../dist/terrain/terrain-production-storage-v1.js';
 import * as P from '../dist/architecture/production-v1.js';
 import * as I from '../dist/architecture/interaction-v1.js';
 
@@ -18,7 +18,7 @@ const ready=(async()=>{
 test('D3-a: 交流の受け口はv8の歴史を変えず、毎年の交流を写しで受け取る',async()=>{
  await ready;
  const bare=await advanceTerrainProductionWorld((await createNewTerrainWorld(SEED)).review,YEARS,'automatic');
- assert.equal((await prepareTerrainProductionSave(plain)).payloadHash,(await prepareTerrainProductionSave(bare)).payloadHash);
+ assert.equal(terrainDigest(plain),terrainDigest(bare));// D5-1b: content digest
  assert.equal(captures.length,YEARS);
  assert.deepEqual(captures.map(c=>c.year),Array.from({length:YEARS},(_,i)=>i+1));
  assert.ok(Object.isFrozen(captures[0])&&Object.isFrozen(captures[0].moves)&&Object.isFrozen(captures[0].routes));
@@ -36,7 +36,7 @@ test('D3-a: v9は組ごとの移住・交易・交易路の開閉を記録し、
  assert.deepEqual(I.routeEnds,[{from:0,to:1},{from:0,to:2}],'river–hill and river–coast');
 });
 
-test('D3-a: 読込で交流の記録の改竄を拒否する（ハッシュの不一致・材料との不整合）',async()=>{
+test('D3-a: 読込で交流の記録の改竄を拒否する（ハッシュの不一致・材料との不整合）',{skip:SAVE_UNAVAILABLE},async()=>{
  await ready;
  const json=JSON.stringify(await P.prepareArchitectureSave(world));
  assert.ok(await P.validateArchitectureSave(JSON.parse(json)));

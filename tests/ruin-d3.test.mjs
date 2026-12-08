@@ -1,6 +1,7 @@
 /** Issue #37 D3: plants take root again on a real world's abandoned ground, by its confirmed history only. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {architectureDigest} from './helpers/save-unavailable.mjs';
 import {createNewArchitectureWorld} from '../dist/story/new-world.js';
 import * as P from '../dist/architecture/production-v1.js';
 import {planFloraScene} from '../dist/flora/flora-scene-v1.js';
@@ -10,9 +11,10 @@ import {ruinTimelines} from '../dist/ruin/ruin-history-v1.js';
 import {reclamationOwners,reclaimedPlants} from '../dist/ruin/reclamation-scene-v1.js';
 import {reclamationPeriods,openZonesAt,reclamationMask,RECLAMATION_PARAMETERS} from '../dist/ruin/reclamation-access-v1.js';
 
+// Issue #40 D5-1b: under civilization-rule-v2 seed 6 has no reclaimed ground in the scenes read; seed 4 has some in four.
 const END=1400;
 const ready=(async()=>{
- const world=await P.advanceArchitectureWorld((await createNewArchitectureWorld(6)).architecture,END,'automatic');
+ const world=await P.advanceArchitectureWorld((await createNewArchitectureWorld(4)).architecture,END,'automatic');
  const S=await import('../dist/story/world-session.js'),session=S.architectureProductionSession(world),painter=S.worldStructurePainter(session);
  return {world,S,session,painter};
 })();
@@ -51,7 +53,7 @@ test('D3: abandoned ground of a real world grows plants only on open zones, neve
 });
 
 test('D3: a later year never changes an earlier one, drawing is repeatable and the world is unchanged',async()=>{
- const ctx=await ready,before=JSON.stringify(await P.prepareArchitectureSave(ctx.world));
+ const ctx=await ready,before=architectureDigest(ctx.world);// D5-1b: content digest (saving unavailable until v11)
  const state=ctx.world.terrain.review.state;
  for(const year of [1000,1100,1250])for(const si of [0,1,2]){
   const {o,f,planted,reclaimed}=scene(ctx,year,si);
@@ -59,5 +61,5 @@ test('D3: a later year never changes an earlier one, drawing is repeatable and t
   assert.deepEqual(reclaimedPlants(o,f,cut,planted),reclaimed,`${year}/${si}`);
   assert.deepEqual(f.reclaim(planted),reclaimed,'repeatable');
  }
- assert.equal(JSON.stringify(await P.prepareArchitectureSave(ctx.world)),before,'observing and planting changed nothing in the world');
+ assert.equal(architectureDigest(ctx.world),before,'observing and planting changed nothing in the world');
 });

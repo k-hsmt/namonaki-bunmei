@@ -45,7 +45,8 @@ test('event policy: a review-only world cannot be saved, cannot drop its policy,
  const production=await advanceArchitectureWorld(created,10,'automatic');
  await assert.rejects(advanceArchitectureWorld(production,10,'automatic',{},undefined,policy),/starts from a new world/);
  await assert.rejects(advanceArchitectureWorld(created,10,'automatic',{},undefined,{...policy}),/use createEventPolicyD2a/);
- assert.ok(await prepareArchitectureSave(production));
+ // D5-1b: the production world is not refused as review-only; it is refused because saving waits for v11 (D5-3a)
+ await assert.rejects(prepareArchitectureSave(production),e=>!/review-only/.test(e.message)&&/until save format v11/.test(e.message));
 });
 
 test('event policy: one receipt per year; every event was eligible on the facts of its draw and on the ledger', async () => {

@@ -1,6 +1,7 @@
 /** Issue #37 D2: the live painter weathers vacant and ruined buildings by the confirmed history, without changing anything else. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {architectureDigest} from './helpers/save-unavailable.mjs';
 import {drawArchitecture} from '../dist/architecture/draw-v1.js';
 import {drawMiniature} from '../dist/architecture/miniature-v1.js';
 import {createArchitecturePainter} from '../dist/architecture/scene-v1.js';
@@ -78,8 +79,9 @@ test('D2: the cache never changes a drawing, past years stay as they were, and a
 });
 
 test('D2: drawing a real world with the live painter is deterministic and leaves the world unchanged',async()=>{
- const world=await P.advanceArchitectureWorld((await createNewArchitectureWorld(6)).architecture,1400,'automatic');
- const before=JSON.stringify(await P.prepareArchitectureSave(world));
+ // Issue #40 D5-1b: under civilization-rule-v2 seed 6 has no ruin by 1400; seed 4 has (as in ruin-d3.test.mjs).
+ const world=await P.advanceArchitectureWorld((await createNewArchitectureWorld(4)).architecture,1400,'automatic');
+ const before=architectureDigest(world);// D5-1b: content digest (saving unavailable until v11)
  const {worldStructurePainter,architectureProductionSession,worldRuinContext}=await import('../dist/story/world-session.js');
  const painter=worldStructurePainter(architectureProductionSession(world)),again=createArchitecturePainter(world.architecture.births,worldRuinContext(world));
  const state=world.terrain.review.state,t=ruinTimelines(state);
@@ -95,5 +97,5 @@ test('D2: drawing a real world with the live painter is deterministic and leaves
   }
  }
  assert.ok(weathered>0);
- assert.equal(JSON.stringify(await P.prepareArchitectureSave(world)),before,'drawing changed nothing in the world');
+ assert.equal(architectureDigest(world),before,'drawing changed nothing in the world');
 });

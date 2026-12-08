@@ -1,6 +1,7 @@
 /** Issue #47 B2c: plant development by year under the world's climate. Appearance only, derived, no save field. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {SAVE_UNAVAILABLE} from './helpers/save-unavailable.mjs';
 import {readFileSync,readdirSync} from 'node:fs';
 import {generateClimateBaseline} from '../dist/climate/initial-climate-v1.js';
 import {describeFloraPatch,FLORA_SITES} from '../dist/flora/local-flora-v1.js';
@@ -67,10 +68,14 @@ test('B2c: the ceiling follows climate, habitat and potential',()=>{
  assert.ok(TOLERANCE_JITTER>0&&TOLERANCE_JITTER<=10);
 });
 
-test('B2c: same world and year give the same flora, however the years were advanced; saves are unchanged by B2c',async()=>{
+test('B2c: same world and year give the same flora, however the years were advanced',async()=>{
  const split=architectureProductionSession(await advanceArchitectureWorld((await advanceArchitectureWorld((await createNewArchitectureWorld(seeds.forest)).architecture,150,'automatic')),250,'automatic'));
  assert.equal(year(split),year(worlds.forest));
  for(const y of [0,120,year(split)])for(let i=0;i<3;i++)assert.deepEqual(worldFloraAt(split,y,i),worldFloraAt(worlds.forest,y,i),'year '+y+' site '+i);
+});
+
+// D5-1b: split from the test above; the save half waits for v11.
+test('B2c: saves are unchanged by B2c',{skip:SAVE_UNAVAILABLE},async()=>{
  const packet=await prepareWorldSessionSave(worlds.forest);
  assert.deepEqual(Object.keys(packet).sort(),['climate','flora','format','schemaVersion','version','world'],'B2c adds no save field');
  assert.equal(packet.schemaVersion,3,'schemaVersion 3 is Issue #29 S1 (confirmed metric history), not B2c');

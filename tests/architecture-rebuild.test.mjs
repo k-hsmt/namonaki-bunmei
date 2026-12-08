@@ -1,13 +1,15 @@
 /** Issue #35 D4-a: rebuilding at v8's recovery of ruins (architecture-rebuild-v1, Human decision A). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {SAVE_UNAVAILABLE,checkArchitectureInMemory} from './helpers/save-unavailable.mjs';
 import {createNewArchitectureWorld} from '../dist/story/new-world.js';
 import * as P from '../dist/architecture/production-v1.js';
 import * as R from '../dist/architecture/rebuild-v1.js';
 import {createArchitecturePainter} from '../dist/architecture/scene-v1.js';
 
-// CI time (PR #123, Human decision B): 2000 years has 18 rebuilds (14 facilities) and all three ways for seed 7
-const SEED=7,YEARS=2000;
+// CI time (PR #123, Human decision B): 2000 years. Issue #40 D5-1b: under civilization-rule-v2 seed 7 rebuilds only in the
+// old way by 2000; seed 4 has 18 rebuilds (all facilities) in all three ways (old 8, current 6, mixed 4), so it replaces seed 7.
+const SEED=4,YEARS=2000;
 let world;
 const ready=(async()=>{world=await P.advanceArchitectureWorld((await createNewArchitectureWorld(SEED)).architecture,YEARS,'automatic');})();
 const keyOf=b=>b.ref.kind==='facility'?b.ref.id:b.ref.blockId;
@@ -71,13 +73,20 @@ test('D4-a: 風景は、その年に建っていた世代の様式で描く（�
  assert.equal(at(b.source.year),at(next-1),'and stays until the next rebuild or the present');
 });
 
-test('D4-a: 読込で建て直しの記録を照合し、改竄を拒否する。進めても記録済みの世代は変わらない',async()=>{
+test('D4-a: 読込で建て直しの記録を照合し、改竄を拒否する',{skip:SAVE_UNAVAILABLE},async()=>{
  await ready;
  const json=JSON.stringify(await P.prepareArchitectureSave(world));
  assert.ok(await P.validateArchitectureSave(JSON.parse(json)));
  const mutate=f=>{const d=JSON.parse(json);f(d.architecture);return P.validateArchitectureSave(d);};
  await assert.rejects(mutate(a=>{const b=a.births.find(x=>x.rebuild);b.rebuild.mode=b.rebuild.mode==='old'?'current':'old';}),/does not match/);
  await assert.rejects(mutate(a=>{a.births=a.births.filter(x=>!x.rebuild);}),/does not match/);
+});
+
+// D5-1b: split from the test above (its save half waits for v11); the recorded generations are the full recompute and
+// advancing never changes them.
+test('D4-a: 建て直しの記録は全件再計算と一致し、進めても記録済みの世代は変わらない',async()=>{
+ await ready;
+ checkArchitectureInMemory(world);
  const later=await P.advanceArchitectureWorld(world,200,'automatic');
  const key=b=>JSON.stringify([b.ref,b.source]),now=new Map(later.architecture.births.map(b=>[key(b),JSON.stringify(b)]));
  for(const b of world.architecture.births)assert.equal(now.get(key(b)),JSON.stringify(b));

@@ -1,6 +1,7 @@
 /** Issue #47 B2b: local habitat and initial plant community per patch, in sessions and save v10. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {SAVE_UNAVAILABLE} from './helpers/save-unavailable.mjs';
 import {readFileSync,readdirSync} from 'node:fs';
 import {generateClimateBaseline} from '../dist/climate/initial-climate-v1.js';
 import {createLocalFlora,describeFloraPatch,patchHabitat,FLORA_SITES,HABITAT_LIMITS,TRANSITION_PATCH_SHARE,PLANT_ARCHETYPES} from '../dist/flora/local-flora-v1.js';
@@ -65,7 +66,7 @@ test('B2b: in a transition world some patches take the neighbouring biome, about
  for(const k of ['desert','tundra','forest'])assert.ok(FLORA_SITES.flatMap(s=>worlds[k].flora.sites[s]).filter(Boolean).every(p=>describeFloraPatch(p).biome===generateClimateBaseline(seeds[k]).dominantBiome));
 });
 
-test('B2b: the saved flora must match its sources; a changed patch is rejected',async()=>{
+test('B2b: the saved flora must match its sources; a changed patch is rejected',{skip:SAVE_UNAVAILABLE},async()=>{
  const packet=JSON.parse(serializeWorldSave(await prepareWorldSessionSave(worlds.forest)));
  assert.equal(packet.schemaVersion,3);assert.equal(packet.flora.ruleId,'local-flora-v1');
  assert.ok(await validateClimateWorldSave(JSON.parse(JSON.stringify(packet))));

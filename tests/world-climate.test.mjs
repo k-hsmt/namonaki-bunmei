@@ -1,6 +1,7 @@
 /** Issue #47 B2a: the world's initial climate in new worlds and save v10. v9 saves are not opened. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {SAVE_UNAVAILABLE,architectureDigest} from './helpers/save-unavailable.mjs';
 import {generateClimateBaseline,BIOME_KINDS} from '../dist/climate/initial-climate-v1.js';
 import {CLIMATE_WORLD_SAVE_KEY,PreClimateWorldError,OutdatedWorldSaveError,validateClimateWorldSave,prepareClimateWorldSave,knownClimateWorldPacket} from '../dist/climate/climate-world-v1.js';
 import {createNewArchitectureWorld} from '../dist/story/new-world.js';
@@ -31,13 +32,12 @@ test('B2a: the climate does not touch the civilisation — the v9 world inside v
  // Computing climates in between must not change anything (no shared random state).
  for(let s=1;s<200;s++)generateClimateBaseline(s);
  const viaSession=architectureProductionSession(await advanceArchitectureWorld(world.architecture,300,'automatic'));
- const packet=await prepareWorldSessionSave(viaSession);
- assert.equal(packet.version,10);
- assert.deepEqual(packet.world,await prepareArchitectureSave(direct));
- assert.deepEqual(packet.climate,generateClimateBaseline(42));
+ // D5-1b: the content the v10 packet carried, compared without saving (saving unavailable until v11)
+ assert.equal(architectureDigest(viaSession.architecture),architectureDigest(direct));
+ assert.deepEqual(viaSession.climate,generateClimateBaseline(42));
 });
 
-test('B2a: v10 saves round-trip through storage, compression and JSON export',async()=>{
+test('B2a: v10 saves round-trip through storage, compression and JSON export',{skip:SAVE_UNAVAILABLE},async()=>{
  const packet=await prepareWorldSessionSave(world);
  assert.equal(packet.version,10);assert.equal(validateWorldSave(packet),packet);assert.ok(knownClimateWorldPacket(packet));
  const encoded=await encodeWorldSave(packet);
@@ -53,7 +53,7 @@ test('B2a: v10 saves round-trip through storage, compression and JSON export',as
  assert.equal((await findWorldSave(k=>data.get(k)??null)).version,10,'v10 is found before an old v9 slot');
 });
 
-test('B2a: a changed, missing or unknown climate record is rejected',async()=>{
+test('B2a: a changed, missing or unknown climate record is rejected',{skip:SAVE_UNAVAILABLE},async()=>{
  const packet=JSON.parse(serializeWorldSave(await prepareWorldSessionSave(world)));
  assert.ok(await validateClimateWorldSave(JSON.parse(JSON.stringify(packet))));
  const variants=[
@@ -78,7 +78,7 @@ test('B2a: a changed, missing or unknown climate record is rejected',async()=>{
  await assert.rejects(validateClimateWorldSave(other),/does not match the world seed/);
 });
 
-test('B2a: v9 (pre-climate) saves are reported, not opened, and the saved value is left alone',async()=>{
+test('B2a: v9 (pre-climate) saves are reported, not opened, and the saved value is left alone',{skip:SAVE_UNAVAILABLE},async()=>{
  const v9=await prepareArchitectureSave(world.architecture),json=JSON.stringify(v9);
  await assert.rejects(parseWorldSaveAsync(json),PreClimateWorldError);
  assert.throws(()=>validateWorldSave(v9),PreClimateWorldError);

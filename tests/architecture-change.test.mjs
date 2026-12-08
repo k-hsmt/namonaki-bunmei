@@ -1,6 +1,7 @@
 /** Issue #35 D3-b: regional tradition change every 25 years (architecture-change-v1). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {SAVE_UNAVAILABLE} from './helpers/save-unavailable.mjs';
 import {createNewTerrainWorld} from '../dist/story/new-world.js';
 import * as P from '../dist/architecture/production-v1.js';
 import * as C from '../dist/architecture/change-v1.js';
@@ -72,7 +73,7 @@ test('D3-b: 伝わる変化は実際の交流のあった相手からだけ。�
  }
 });
 
-test('D3-b: 読込で伝統の変化の改竄を拒否する',async()=>{
+test('D3-b: 読込で伝統の変化の改竄を拒否する',{skip:SAVE_UNAVAILABLE},async()=>{
  await ready;
  const json=JSON.stringify(await P.prepareArchitectureSave(world));
  assert.ok(await P.validateArchitectureSave(JSON.parse(json)));

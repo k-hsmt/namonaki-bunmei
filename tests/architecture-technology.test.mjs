@@ -1,6 +1,7 @@
 /** Issue #35 D3-c: district capabilities (architecture-technology-v1) and advanced-technology births. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {SAVE_UNAVAILABLE,checkArchitectureInMemory} from './helpers/save-unavailable.mjs';
 import {createNewTerrainWorld} from '../dist/story/new-world.js';
 import * as G from '../dist/architecture/grammar-v1.js';
 import * as V from '../dist/architecture/vocab-v1.js';
@@ -111,6 +112,11 @@ test('D3-c/D5: 本番の記録に技術の出来事を持ち、読込で照合�
   if(tech)assert.ok(T.technologiesAt(a.capabilityEvents,b.ref.siteId,b.source.year).includes(tech.slice(11)));
   else assert.ok(!V.isAdvancedStructure(b.features.structure));
  }
+ checkArchitectureInMemory(w);// D5-1b: the reader's recomputation in memory; the tamper half waits for v11 (below)
+});
+
+test('D3-c/D5: 読込で技術の出来事の改竄を拒否する（seed 15、1100年）',{skip:SAVE_UNAVAILABLE},async()=>{
+ const w=await P.advanceArchitectureWorld(P.introduceArchitectureProduction((await createNewTerrainWorld(15)).review),1100,'automatic');
  const json=JSON.stringify(await P.prepareArchitectureSave(w));
  assert.ok(await P.validateArchitectureSave(JSON.parse(json)));
  const mutate=f=>{const d=JSON.parse(json);f(d.architecture);return P.validateArchitectureSave(d);};

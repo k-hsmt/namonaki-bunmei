@@ -1,6 +1,7 @@
 /** Issue #35 D5: height by settlement scale, the real town condition and the layout of a district. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {checkArchitectureInMemory} from './helpers/save-unavailable.mjs';
 import * as G from '../dist/architecture/grammar-v1.js';
 import * as L from '../dist/architecture/layout-v1.js';
 import * as P from '../dist/architecture/production-v1.js';
@@ -44,7 +45,7 @@ test('D5 #1/#4: 本番では、2階建ても技術の成立も、その年に町
  for(const b of raised){assert.ok(P.scaleAt(w.terrain,b.ref.siteId,b.source.year)>=2);assert.notEqual(b.use,'granary');}
  for(const b of a.births.filter(b=>b.substitutions.some(s=>s.axis==='storeys')))assert.equal(b.features.storeys,1,'given up when the air above is taken');
  for(const e of a.capabilityEvents.filter(e=>e.op!=='lose'))assert.ok(P.scaleAt(w.terrain,e.site,e.year)>=2);
- const json=JSON.stringify(await P.prepareArchitectureSave(w));assert.ok(await P.validateArchitectureSave(JSON.parse(json)));
+ checkArchitectureInMemory(w);// D5-1b: the reader's recomputation in memory (saving unavailable until v11)
 });
 
 test('D5 #3: 観測地点の説明は v9 の世界だけに出る（例：水辺沿いに並ぶ町）',async()=>{

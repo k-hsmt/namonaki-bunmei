@@ -1,6 +1,7 @@
 /** Issue #35 D2-d/D3 release (v0.7): the normal new world is v9; existing saves keep their own version. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {SAVE_UNAVAILABLE,terrainDigest} from './helpers/save-unavailable.mjs';
 import {readFile,writeFile,mkdtemp,rm} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
@@ -9,14 +10,13 @@ import {createNewArchitectureWorld,createNewTerrainWorld} from '../dist/story/ne
 import {advanceWorldSession,advanceWorldSessionAsync,chooseWorldSessionAsync,prepareWorldSessionSave,restoreWorldSession,improveWorldEnvironment,slowWorldClimate,enableWorldTerrainDevelopment,worldTerrainDevelopmentAtYear,observeGeneratedWorldSession} from '../dist/story/world-session.js';
 import {CLIMATE_WORLD_SAVE_KEY,ARCHITECTURE_WORLD_SAVE_KEY,TERRAIN_WORLD_SAVE_KEY,parseWorldSaveAsync,serializeWorldSave,validateWorldSave} from '../dist/story/world-save.js';
 import {encodeWorldSave,decodeWorldSave,findWorldSave,storeWorldSave,higherPriorityWorldSaveKeys} from '../dist/story/world-storage.js';
-import {prepareTerrainProductionSave} from '../dist/terrain/terrain-production-storage-v1.js';
 
 const v9=await createNewArchitectureWorld(42),v8=await createNewTerrainWorld(42);
 
 test('release: 新しい世界はv9で、同じseedのv8と社会・地形が同じ',async()=>{
  assert.equal(v9.architecture.format,'architecture-production-world-v1');
  assert.equal(v9.review,v9.architecture.terrain);assert.equal(v9.state,v9.review.review.state);
- assert.equal((await prepareTerrainProductionSave(v9.review)).payloadHash,(await prepareTerrainProductionSave(v8.review)).payloadHash);
+ assert.equal(terrainDigest(v9.review),terrainDigest(v8.review));// D5-1b: content digest
  for(let site=0;site<3;site++)assert.deepEqual(observeGeneratedWorldSession(v9,0,site).snapshot,observeGeneratedWorldSession(v8,0,site).snapshot);
  assert.deepEqual(worldTerrainDevelopmentAtYear(v9,0),worldTerrainDevelopmentAtYear(v8,0));
  // explicit opt-ins never drop the architecture record
@@ -33,11 +33,11 @@ test('release: v9の進行と選択はv9のまま、v8と同じ歴史をたど�
   assert.ok(a.architecture,'still v9');assert.equal(a.state.year,b.state.year);
  }
  assert.ok(a.state.year>0);
- assert.equal((await prepareTerrainProductionSave(a.review)).payloadHash,(await prepareTerrainProductionSave(b.review)).payloadHash);
+ assert.equal(terrainDigest(a.review),terrainDigest(b.review));
  assert.equal(a.architecture.architecture.interaction.confirmedThrough>=a.state.year-1,true);
 });
 
-test('release: 現行の保存（v10＝v9一式＋気候、Issue #47 B2a）は専用の場所に入り、最初に読まれ、圧縮しても元に戻る',async()=>{
+test('release: 現行の保存（v10＝v9一式＋気候、Issue #47 B2a）は専用の場所に入り、最初に読まれ、圧縮しても元に戻る',{skip:SAVE_UNAVAILABLE},async()=>{
  const packet=await prepareWorldSessionSave(v9);
  assert.equal(packet.version,10);assert.equal(validateWorldSave(packet),packet);
  const encoded=await encodeWorldSave(packet);assert.notEqual(encoded.json,encoded.plain,'compressed');
@@ -55,7 +55,7 @@ test('release: 現行の保存（v10＝v9一式＋気候、Issue #47 B2a）は�
  assert.throws(()=>validateWorldSave(JSON.parse(JSON.stringify(packet))),/asynchronous/);
 });
 
-test('release: 既存のv8の保存はv8のまま開き、変換しない',async()=>{
+test('release: 既存のv8の保存はv8のまま開き、変換しない',{skip:SAVE_UNAVAILABLE},async()=>{
  const packet=await prepareWorldSessionSave(v8),back=restoreWorldSession(await decodeWorldSave((await encodeWorldSave(packet)).json));
  assert.equal(back.architecture,undefined);assert.equal((await prepareWorldSessionSave(back)).version,8);
  assert.equal((await advanceWorldSessionAsync(back)).architecture,undefined);
@@ -69,7 +69,7 @@ test('release: 通常画面は新しい世界をv9で作り、版（v0.9）と�
  assert.ok(html.includes('建物は建った年の伝統で建ち、その後に伝統が変わっても姿は変わりません。'));
 });
 
-test('release: 現行の保存（v10）は、歴史を進めるコードを読み込まずに読める',async()=>{
+test('release: 現行の保存（v10）は、歴史を進めるコードを読み込まずに読める',{skip:SAVE_UNAVAILABLE},async()=>{
  const packet=await prepareWorldSessionSave(await advanceWorldSessionAsync(v9)),dir=await mkdtemp(join(tmpdir(),'architecture-native-')),file=join(dir,'world.json');
  await writeFile(file,(await encodeWorldSave(packet)).json);
  try{
