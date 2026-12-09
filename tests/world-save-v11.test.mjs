@@ -19,7 +19,8 @@ import {lastObservedYear} from '../dist/story/engine.js';
 import {validateCivilizationV2State} from '../dist/story/civilization-state-v2.js';
 import {UnknownCivilizationRuleError,DERIVED_HASH_RULE,WORLD_SAVE_V11_MAX_BYTES,compareRestoredWorldInternal} from '../dist/story/world-save-v11.js';
 import {decodeWorldSaveText} from '../dist/story/world-storage.js';
-import {prepareCheckedWorldSave,writeCheckedWorldSave,openWorldSaveText,UnreadableWorldSaveError} from '../dist/story/production-storage.js';
+import {prepareCheckedWorldSave,writeCheckedWorldSave,openWorldSaveText,UnreadableWorldSaveError,WorldSaveCheckError} from '../dist/story/production-storage.js';
+import {createCivilizationV2World,advanceCivilizationV2World,chooseCivilizationV2World} from '../dist/story/civilization-rule-v2.js';
 import {prepareWorldSaveV11,readWorldSaveV11,restoreWorldSaveV11,resealed,roundTrip,fileText,readText} from './helpers/world-save-v11.mjs';
 
 const KEYS=['civilizationRule','derivedHashes','format','interaction','payloadHash','schemaVersion','version','world'];
@@ -143,4 +144,34 @@ test('v11: size bounds — 4 MiB for the browser slot (also uncompressed), 16 Mi
  await assert.rejects(openWorldSaveText(' '.repeat(16*1024*1024+1)),UnreadableWorldSaveError);
  // a v11 file opens through the same reader as the slot
  assert.deepEqual((await readText(await fileText(world))).terrain.review.state,world.terrain.review.state);
+});
+
+// D5-1b deferred these to v11 (§21.7 table): the review save's round trips of episodes, experience weights, supports,
+// R0, P1–P4 and the save in a climate excursion. v11 stores none of the derived values; the restored world must continue
+// to the same history. Seed 11 at 1150 is in a climate excursion (climate-productivity-s2).
+test('v11: a world saved mid-episode in a climate excursion continues to the same history (derived values rebuilt)',async()=>{
+ const at=await advanceArchitectureWorld((await createNewArchitectureWorld(11)).architecture,1150,'automatic');
+ const s=at.terrain.review.state;assert.ok(Object.keys(s.episodes.active).length>0,'an episode in progress');
+ const {restored}=await roundTrip(at);
+ const a=await advanceArchitectureWorld(at,300,'automatic'),b=await advanceArchitectureWorld(restored,300,'automatic');
+ assert.equal(JSON.stringify(b.terrain.review.state),JSON.stringify(a.terrain.review.state),'state, RNG, records, episodes');
+ await compareRestoredWorldInternal(a,b);
+});
+
+test('v11: the environment climate start is checked behind the commitment',async()=>{
+ const packet=await prepareWorldSaveV11(world);assert.equal(typeof packet.world.environment.climateStart,'number');
+ await assert.rejects(readWorldSaveV11(await resealed(packet,d=>{d.world.environment.climateStart+=100;})));
+ await assert.rejects(readWorldSaveV11(await resealed(packet,d=>{delete d.world.environment.climateStart;})));
+});
+
+// Controlled cases are test-only (§21.6, Human review): the control is not part of the save, so the production reader
+// replays the economy without it and a controlled world is not accepted; no production path exports it. Its real state
+// with a vacated district is accepted by the state validator (a state-unit check, reported apart from the full path).
+test('v11: a controlled world (an emptied district) has no production save; its vacated state passes the state unit',async()=>{
+ const o={populationControl:'river'};let w=await createCivilizationV2World(11);
+ while(w.terrain.review.state.year<700||w.terrain.review.state.pending){const s=w.terrain.review.state;w=s.pending?await chooseCivilizationV2World(w,'random',o):await advanceCivilizationV2World(w,700-s.year,'automatic',{},o);}
+ const s=w.terrain.review.state;assert.ok(s.economy.vacated&&Object.keys(s.economy.vacated).length>0,'a district is empty');
+ assert.ok(validateCivilizationV2State(JSON.parse(JSON.stringify(s)),s.seed));
+ await assert.rejects(prepareCheckedWorldSave(w),WorldSaveCheckError);
+ await assert.rejects(readWorldSaveV11(JSON.parse(JSON.stringify(await prepareWorldSaveV11(w)))));
 });
