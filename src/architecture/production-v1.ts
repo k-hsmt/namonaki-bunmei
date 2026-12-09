@@ -334,6 +334,14 @@ export async function validateArchitectureSave(raw:unknown):Promise<Architecture
  const packet=deepFreeze({format:'namonaki-world-save',version:9,schemaVersion:2,world:v8,architecture:expected,interactionHash:d.interactionHash} as ArchitectureProductionSave);
  packets.set(packet,world);return packet;
 }
+/**
+ * Issue #40 D5-3a: the architecture world of a validated terrain world and its recorded interaction (the v11 reader).
+ * The interaction is checked against the world (as v9 did); the ledger is the full recompute, never a stored copy.
+ */
+export function restoreArchitectureWorldInternal(terrain:TerrainProductionWorld,interaction:InteractionLedger):ArchitectureProductionWorld {
+ knownTerrainProductionWorldInternal(terrain);verifyInteraction(interaction,terrain,0);
+ return own({format:ARCHITECTURE_WORLD_FORMAT,status:'production',terrain,architecture:expectedArchitectureLedger(terrain,interaction)});
+}
 export function restoreArchitectureSave(packet:ArchitectureProductionSave):ArchitectureProductionWorld {return packets.get(packet)??fail('use a validated architecture packet');}
 /** True only for packets this module prepared or validated (the common save envelope must not trust others). */
 export function knownArchitecturePacket(raw:unknown):raw is ArchitectureProductionSave {return !!raw&&typeof raw==='object'&&packets.has(raw);}

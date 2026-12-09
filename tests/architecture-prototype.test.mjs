@@ -122,7 +122,8 @@ test('D2-a/D2-d: 描画は src/architecture の1実装だけで、本編とは�
   // Issue #47 B2a: the v10 save envelope (v9 packet + climate) is part of the common save reader.
   // Issue #40 D2b's review-only save (review-save-d2b) was a gate until D5-1b removed it.
   // Issue #40 D5-1a: the production entry of civilization-rule-v2 advances the production world with the fixed rule.
-  const gates=['src/story/new-world.ts','src/story/world-session.ts','src/story/world-save.ts','src/climate/climate-world-v1.ts','src/story/civilization-rule-v2.ts'];
+  // Issue #40 D5-3a: the v11 save (one packet with the architecture ledger hash) is the common save reader of v2 worlds.
+  const gates=['src/story/new-world.ts','src/story/world-session.ts','src/story/world-save.ts','src/climate/climate-world-v1.ts','src/story/civilization-rule-v2.ts','src/story/world-save-v11.ts'];
   if(!file.startsWith('src/architecture/')&&!gates.includes(file))assert.ok(!/architecture\/[a-z-]+-v1\.js/.test(text),file+' connects architecture code outside the release gates');
   if(file.startsWith('src/architecture/'))assert.ok(!/Math\.random|Date\.now|performance\.now/.test(text),file);
  }

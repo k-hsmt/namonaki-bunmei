@@ -12,7 +12,8 @@ import {restoreEconomicProductionSave} from '../irrigation/economic-production-h
 import {observeEconomicProductionScene} from '../scene/economic-production-scene-v1.js';
 import type {GeneratedSceneObservation} from '../scene/generated-scene-review.js';
 import {knownArchitectureWorld,advanceArchitectureWorld,chooseArchitectureWorld,type ArchitectureProductionWorld} from '../architecture/production-v1.js';
-import {prepareClimateWorldSave,restoreClimateWorldSave,worldClimate,worldFlora} from '../climate/climate-world-v1.js';
+import {restoreClimateWorldSave,worldClimate,worldFlora} from '../climate/climate-world-v1.js';
+import {prepareWorldSaveV11,restoreWorldSaveV11} from './world-save-v11.js';
 import type {LocalFlora} from '../flora/local-flora-v1.js';
 import {floraSiteAt,type FloraPatchView} from '../flora/flora-growth-v1.js';
 import type {WorldClimateBaseline} from '../climate/initial-climate-v1.js';
@@ -150,7 +151,7 @@ export function generatedSession(review:GeneratedBridgeReview):BaselineGenerated
  if(review.review.reservationMode!=='field-only')throw Error('Unapproved session policy');return {mode:'generated',review,state:review.review.state};
 }
 export function restoreWorldSession(save:WorldSave):WorldSession {
- const valid=validateWorldSave(save);if(valid.version===10)return architectureProductionSession(restoreClimateWorldSave(valid));if(valid.version===8)return terrainProductionSession(restoreTerrainProductionSave(valid));if(valid.version===7)return economicProductionSession(restoreEconomicProductionSave(valid));if(generatedWorld(valid))return generatedSession(restoreGeneratedWorld(valid));
+ const valid=validateWorldSave(save);if(valid.version===11)return architectureProductionSession(restoreWorldSaveV11(valid));if(valid.version===10)return architectureProductionSession(restoreClimateWorldSave(valid));if(valid.version===8)return terrainProductionSession(restoreTerrainProductionSave(valid));if(valid.version===7)return economicProductionSession(restoreEconomicProductionSave(valid));if(generatedWorld(valid))return generatedSession(restoreGeneratedWorld(valid));
  if(!valid.state.history.length)throw Error('Missing legacy birth record');
  if(valid.state.memory){const memory=valid.state.memory;if(!memory.legacies||typeof memory.legacies!=='object'||Array.isArray(memory.legacies)||!Array.isArray(memory.log)||memory.log.some(e=>!e||!Number.isSafeInteger(e.year)||e.year<0||e.year>valid.state.year||!Object.hasOwn(legacyNames,e.kind)))throw Error('Invalid legacy memory');}
  return {mode:'legacy-fixed',template:valid,state:structuredClone(valid.state)};
@@ -205,7 +206,7 @@ export function slowWorldClimate(session:WorldSession):WorldSession {if(architec
 export function enableWorldIrrigation(session:WorldSession):WorldSession {if(architecture(session))return session;if(terrain(session))return session;if(economic(session))return session;if(session.mode!=='generated')throw Error('Generated environment required');return generatedSession(introduceProductionIrrigation(session.review));}
 
 /** Complete async v7/v8 hashing before exposing a WorldSave to the common storage envelope. */
-export async function prepareWorldSessionSave(session:WorldSession):Promise<WorldSave>{return architecture(session)?prepareClimateWorldSave(session.architecture):terrain(session)?prepareTerrainProductionSave(session.review):economic(session)?prepareEconomicProductionSave(session.review):saveWorldSession(session);}
+export async function prepareWorldSessionSave(session:WorldSession):Promise<WorldSave>{return architecture(session)?prepareWorldSaveV11(session.architecture):terrain(session)?prepareTerrainProductionSave(session.review):economic(session)?prepareEconomicProductionSave(session.review):saveWorldSession(session);}
 export async function enableWorldEconomicCoupling(session:WorldSession):Promise<WorldSession>{
  if(architecture(session)||terrain(session))return session;
  if(economic(session))return session;if(session.mode!=='generated')throw Error('Generated v6 required');

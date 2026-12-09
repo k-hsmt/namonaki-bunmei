@@ -1,15 +1,10 @@
 import {environmentLabel} from './environment/presentation-v1.js';
 import {SceneMotionPlayer} from './scene/motion-player.js';
 import {lastObservedYear,ensureMemory,legacyNames} from './story/engine.js';
-import {findWorldSave,storeWorldSave,decodeWorldSave,higherPriorityWorldSaveKeys} from './story/world-storage.js';
-import {restoreWorldSession,prepareWorldSessionSave,enableWorldEconomicCoupling,enableWorldTerrainDevelopment,worldTerrainDevelopmentAtYear,enableWorldIrrigation,improveWorldGrowth,improveWorldEnvironment,slowWorldClimate,advanceWorldSessionAsync,chooseWorldSessionAsync,observeWorldSession,drawWorldSession,worldArchitectureChronicle,worldStreetscapeAt,type WorldSession} from './story/world-session.js';
-import {serializeWorldSave,PreClimateWorldError,OutdatedWorldSaveError} from './story/world-save.js';
-import {TERRAIN_PRODUCTION_SAVE_UNAVAILABLE} from './terrain/terrain-production-storage-v1.js';
-/** Issue #47 B2a: saves from before the climate record (v9) are kept but not opened. */
-const preClimateNote='以前の版（気候の記録がない世界）の保存です。この版では開けません。保存値はそのまま残しています。新しい文明を作ってください。';
-/** Issue #47 B2b: saves of an earlier version of the current format (v10 before the flora record). */
-const outdatedNote='以前の版の保存です。この版では開けません。保存値はそのまま残しています。新しい文明を作ってください。';
-const unopenableNote=(error:unknown):string|null=>error instanceof PreClimateWorldError?preClimateNote:error instanceof OutdatedWorldSaveError?outdatedNote:null;
+import {inspectWorldSlots,openWorldSaveText,prepareCheckedWorldSave,writeCheckedWorldSave,currentSlotOpens,rawSlotFile,deleteOldSlots,OldWorldSaveError,WorldSaveTooLargeError,WORLD_SAVE_V11_KEY} from './story/production-storage.js';
+import {restoreWorldSaveV11} from './story/world-save-v11.js';
+import {askSaveDialog,sizeLabel} from './ui/save-dialog.js';
+import {architectureProductionSession,enableWorldEconomicCoupling,enableWorldTerrainDevelopment,worldTerrainDevelopmentAtYear,enableWorldIrrigation,improveWorldGrowth,improveWorldEnvironment,slowWorldClimate,advanceWorldSessionAsync,chooseWorldSessionAsync,observeWorldSession,drawWorldSession,worldArchitectureChronicle,worldStreetscapeAt,type WorldSession} from './story/world-session.js';
 import type {RecordEntry} from './story/engine.js';
 import {siteAt} from './story/settlement-history.js';
 import {practiceNames} from './story/society.js';
@@ -492,7 +487,7 @@ el('play').addEventListener('click',()=>{if(busy)return;if(viewedYear!==null){re
 el('return-now').addEventListener('click',returnLive);
 scrubber.addEventListener('input',()=>{stop();graphCandidate=null;const y=Number(scrubber.value);viewedYear=y===lastObservedYear(state)?null:y;graphEnd=viewedYear===null?null:graphEnd;active=[...state.history].reverse().find(e=>e.year<=y)??state.history[0]!;render();});
 el('toggle-all').addEventListener('click',()=>{expanded=!expanded;render();});
-function setBusy(value:boolean){busy=value;document.querySelectorAll<HTMLButtonElement>('#options button').forEach(b=>b.disabled=value);for(const id of ['save','load','export','import','restart','random','step','play','improve-growth','improve-environment','slow-climate','enable-irrigation','enable-economic','enable-terrain'])(el(id) as HTMLButtonElement).disabled=value;}
+function setBusy(value:boolean){busy=value;document.querySelectorAll<HTMLButtonElement>('#options button').forEach(b=>b.disabled=value);for(const id of ['save','load','export','import','old-saves','restart','random','step','play','improve-growth','improve-environment','slow-climate','enable-irrigation','enable-economic','enable-terrain'])(el(id) as HTMLButtonElement).disabled=value;}
 function adopt(candidate:WorldSession,keepObservation=false,keepArchive=false,deferRender=false){
  verifyWorldCandidate(candidate);graphCandidate=null;if(!keepObservation)graphEnd=null;const previous={world,state,viewedYear,expanded,active,input:input.value};
  if(!keepObservation){selected=null;candidates=[];hovered=null;pickNote='';pickCache=null;closeCompare();}
@@ -531,46 +526,112 @@ el('improve-growth').addEventListener('click',()=>{
 });
 el('restart').addEventListener('click',()=>void restart(Number(input.value)||1));
 el('random').addEventListener('click',()=>{if(!busy)void restart(randomSeed());});
-// Issue #40 D5-1b Human review Q1 (temporary, until v11 in D5-3a): this development build cannot save a civilization-rule-v2
-// world yet; say so (and never suggest the JSON export, unverified for these worlds). Other failures keep their messages.
-const SAVE_UNAVAILABLE_NOTE='この開発版では、新しい文明の歴史をまだ保存できません。現在の世界と以前の保存データは変更されていません。';
-const saveUnavailable=(error:unknown)=>error instanceof Error&&error.message===TERRAIN_PRODUCTION_SAVE_UNAVAILABLE;
-function download(json:string){const blob=new Blob([json],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=`namonaki-${state.seed}-${state.year}.json`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 el('save').addEventListener('click',async()=>{
- if(busy)return;stop();setBusy(true);const source=world,ticket=++operation;el('feedback').textContent='歴史を保存しています。';
- try{await paintFeedback();const packet=await prepareWorldSessionSave(source);if(ticket!==operation||world!==source)return;
-  const result=await storeWorldSave({setItem:(key,value)=>{if(ticket!==operation||world!==source)throw Error('Stale save');localStorage.setItem(key,value);}},packet);if(ticket!==operation||world!==source)return;
-  if(result.status==='saved'){
-   try{for(const key of higherPriorityWorldSaveKeys(packet)){if(ticket!==operation||world!==source)throw Error('Stale save');localStorage.removeItem(key);}el('feedback').textContent='この文明の歴史をブラウザに保存しました。';}
-   catch{el('feedback').textContent='記録は書き込めましたが、優先する保存を切り替えられませんでした。現在の歴史は保持しています。JSONを書き出して保存できます。';}
-  }else el('feedback').textContent='ブラウザに保存できませんでした。現在の歴史と以前の保存は保持しています。JSONを書き出して保存できます。';
- }catch(error){if(ticket===operation)el('feedback').textContent=saveUnavailable(error)?SAVE_UNAVAILABLE_NOTE:'保存できませんでした。現在の歴史と以前の保存はそのままです。';}
- finally{if(ticket===operation){setBusy(false);render();}}
+ if(busy)return;stop();setBusy(true);const source=world,ticket=++operation;const stale=()=>ticket!==operation||world!==source;
+ el('feedback').textContent='歴史を保存しています（保存した内容から同じ世界を復元できるか確かめています）。';
+ try{
+  await paintFeedback();const architecture=architectureOf(source);if(!architecture)throw Error('Only a production world is saved');
+  let checked;
+  try{checked=await prepareCheckedWorldSave(architecture);}
+  catch(error){if(!stale())el('feedback').textContent=error instanceof WorldSaveTooLargeError?SAVE_NOTES.tooLarge:SAVE_NOTES.checkFailed;return;}
+  if(stale())return;
+  const current=localStorage.getItem(WORLD_SAVE_V11_KEY);
+  if(current!==null&&current!==lastGoodSlot&&!(await currentSlotOpens(current))){
+   if(stale())return;
+   if(!(await confirmOverwrite(current))){if(!stale())el('feedback').textContent=SAVE_NOTES.overwriteCancelled;return;}
+   if(stale()||localStorage.getItem(WORLD_SAVE_V11_KEY)!==current)return;
+  }
+  const result=writeCheckedWorldSave(localStorage,checked);
+  if(result==='saved'){lastGoodSlot=checked.stored;currentSlotBad=false;el('feedback').textContent=SAVE_NOTES.saved+(inspectWorldSlots(k=>localStorage.getItem(k)).old.length?SAVE_NOTES.oldKept:'');}
+  else el('feedback').textContent=result==='too-large-for-browser'?SAVE_NOTES.storedTooLarge:SAVE_NOTES.storageFailed;
+ }catch{if(ticket===operation)el('feedback').textContent=SAVE_NOTES.checkFailed;}
+ finally{if(ticket===operation){refreshStoredSavesButton();setBusy(false);render();}}
 });
 el('load').addEventListener('click',async()=>{
  if(busy)return;stop();setBusy(true);const source=world,ticket=++operation;el('feedback').textContent='歴史を開いています。';
- try{await paintFeedback();const saved=await findWorldSave(key=>localStorage.getItem(key));if(ticket!==operation||world!==source)return;if(!saved){el('feedback').textContent='保存された記録がありません。';return;}
-  const candidate=restoreWorldSession(saved);adopt(candidate);el('feedback').textContent='保存された歴史を開きました。';
- }catch(error){if(ticket===operation)el('feedback').textContent=unopenableNote(error)??'この保存データを読み込めませんでした。現在の歴史と保存値はそのままです。';}
- finally{if(ticket===operation){setBusy(false);render();}}
+ try{
+  await paintFeedback();const slots=inspectWorldSlots(k=>localStorage.getItem(k));
+  if(slots.current===null){el('feedback').textContent=slots.old.length?OPEN_NOTES.oldSlot:'保存された記録がありません。';return;}
+  let candidate:WorldSession;
+  try{candidate=architectureProductionSession(restoreWorldSaveV11(await openWorldSaveText(slots.current)));}
+  catch{if(ticket===operation){currentSlotBad=true;el('feedback').textContent=OPEN_NOTES.badSlot;}return;}
+  if(ticket!==operation||world!==source)return;adopt(candidate);lastGoodSlot=slots.current;currentSlotBad=false;el('feedback').textContent='保存された歴史を開きました。';
+ }catch{if(ticket===operation)el('feedback').textContent=OPEN_NOTES.badSlot;}
+ finally{if(ticket===operation){refreshStoredSavesButton();setBusy(false);render();}}
 });
 el('export').addEventListener('click',async()=>{
- if(busy)return;stop();setBusy(true);const source=world,ticket=++operation;
- try{await paintFeedback();const packet=await prepareWorldSessionSave(source);if(ticket!==operation||world!==source)return;download(serializeWorldSave(packet));el('feedback').textContent='歴史のJSONを書き出しました。';}
- catch(error){if(ticket===operation)el('feedback').textContent=saveUnavailable(error)?SAVE_UNAVAILABLE_NOTE:'歴史を書き出せませんでした。現在の歴史はそのままです。';}finally{if(ticket===operation){setBusy(false);render();}}
+ if(busy)return;stop();setBusy(true);const source=world,ticket=++operation;el('feedback').textContent='歴史を書き出しています（書き出す内容から同じ世界を復元できるか確かめています）。';
+ try{await paintFeedback();const architecture=architectureOf(source);if(!architecture)throw Error('Only a production world is exported');const checked=await prepareCheckedWorldSave(architecture);if(ticket!==operation||world!==source)return;download(checked.file,`namonaki-${state.seed}-${state.year}.json`);el('feedback').textContent='歴史のJSONを書き出しました。';}
+ catch(error){if(ticket===operation)el('feedback').textContent=error instanceof WorldSaveTooLargeError?SAVE_NOTES.tooLarge:'書き出し前の確認で、同じ世界を復元できませんでした。書き出していません。現在の世界と保存データは変更されていません。';}
+ finally{if(ticket===operation){setBusy(false);render();}}
 });
 const file=el('import-file') as HTMLInputElement;
 el('import').addEventListener('click',()=>{if(!busy)file.click();});
 file.addEventListener('change',async()=>{
  const selected=file.files?.[0];if(!selected||busy)return;stop();setBusy(true);const source=world,ticket=++operation;
  el('feedback').textContent='記録ファイルを開いています。';
- try{await paintFeedback();if(selected.size>16*1024*1024)throw Error('File too large');const candidate=restoreWorldSession(await decodeWorldSave(await selected.text()));if(ticket!==operation||world!==source)return;adopt(candidate);el('feedback').textContent='記録ファイルを開きました。';}
- catch(error){if(ticket===operation)el('feedback').textContent=unopenableNote(error)??'この記録ファイルを開けませんでした。現在の歴史と保存値はそのままです。';}
+ try{await paintFeedback();const candidate=await openFileWorld(selected);if(ticket!==operation||world!==source)return;adopt(candidate);el('feedback').textContent='記録ファイルを開きました。';}
+ catch(error){if(ticket===operation)el('feedback').textContent=fileNote(error);}
  finally{if(ticket===operation){file.value='';setBusy(false);render();}}
 });
+el('old-saves').addEventListener('click',async()=>{if(busy)return;stop();setBusy(true);try{await manageStoredSaves();}finally{setBusy(false);render();}});
 input.value=String(state.seed);render();
 }
-const bootControls=['scene-motion','step','play','save','load','export','import','restart','random','improve-growth','improve-environment','slow-climate','enable-irrigation','enable-economic','enable-terrain'];
+/** Issue #40 D5-3a §21.8: the persistence wording (separate from the chronicle and choice wording). */
+const UNCHANGED='現在の世界と以前の保存データは変更されていません。';
+const SAVE_NOTES={
+ saved:'この文明の歴史をブラウザに保存しました。',
+ oldKept:'以前の版の保存データは消さずに残しています。',
+ storageFailed:`ブラウザに保存できませんでした（保存領域が足りない可能性があります）。${UNCHANGED}この歴史は「JSONを書き出す」でファイルに保存できます。`,
+ storedTooLarge:`この歴史はブラウザに保存できる大きさ（4 MiB）を超えるため、ブラウザには保存していません。${UNCHANGED}「JSONを書き出す」でファイルに保存できます。`,
+ tooLarge:`この歴史は保存できる大きさの上限（16 MiB）を超えているため、保存も書き出しもできません。${UNCHANGED}`,
+ checkFailed:`保存前の確認で、保存する内容から同じ世界を復元できませんでした。保存していません。${UNCHANGED}`,
+ overwriteCancelled:`保存を取りやめました。${UNCHANGED}`,
+} as const;
+const OPEN_NOTES={
+ oldSlot:'ブラウザにあるのは以前の版の保存データです。この版では開けません。保存データはそのまま残しています。「開けない保存データ」から書き出しや削除ができます。新しい文明を作るか、この版で書き出した記録ファイルを開いてください。',
+ badSlot:'保存された歴史を開けませんでした（データが壊れているか、書き換えられています）。保存データはそのまま残しています。「開けない保存データ」から書き出せます。新しい文明を作るか、記録ファイルを開いてください。',
+ oldFile:'以前の版の記録ファイルです。この版では開けません。現在の世界と保存データは変更されていません。',
+ badFile:'この記録ファイルを開けませんでした（壊れているか、書き換えられています）。現在の世界と保存データは変更されていません。',
+ largeFile:'この記録ファイルは開ける大きさの上限（16 MiB）を超えています。現在の世界と保存データは変更されていません。',
+} as const;
+class FileTooLargeError extends Error {}
+const fileNote=(error:unknown)=>error instanceof OldWorldSaveError?OPEN_NOTES.oldFile:error instanceof FileTooLargeError?OPEN_NOTES.largeFile:OPEN_NOTES.badFile;
+async function openFileWorld(f:File):Promise<WorldSession>{if(f.size>16*1024*1024)throw new FileTooLargeError();return architectureProductionSession(restoreWorldSaveV11(await openWorldSaveText(await f.text())));}
+const architectureOf=(w:WorldSession):ArchitectureGeneratedSession['architecture']|null=>'architecture' in w?(w as ArchitectureGeneratedSession).architecture:null;
+/** The v11 slot text known to open (read or written by this page); another value is checked before it is replaced. */
+let lastGoodSlot:string|null=null;
+/** Whether the v11 slot was found not to open (it is then listed for export). */
+let currentSlotBad=false;
+function download(text:string,name:string){const blob=new Blob([text],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+const rawName=(key:string)=>`namonaki-raw-${key}.json`;
+function downloadRaw(key:string):boolean{const raw=rawSlotFile(k=>localStorage.getItem(k),key);if(raw===null)return false;download(raw,rawName(key));return true;}
+function refreshStoredSavesButton(){const slots=inspectWorldSlots(k=>localStorage.getItem(k));el('old-saves').hidden=!slots.old.length&&!(currentSlotBad&&slots.current!==null);}
+/** Before a save replaces a v11 slot that does not open: export it, cancel, or overwrite. */
+async function confirmOverwrite(current:string):Promise<boolean>{
+ for(;;){
+  const answer=await askSaveDialog({title:'開けない保存データを上書きしますか',body:`ブラウザにある保存データ（${sizeLabel(new TextEncoder().encode(current).length)}）は、データが壊れているか書き換えられているため開けません。上書きすると元に戻せません。必要なら先にファイルへ書き出してください。`,actions:[{id:'export',label:'書き出す'},{id:'cancel',label:'キャンセル'},{id:'overwrite',label:'上書きして保存',primary:true}]});
+  if(answer==='export'){downloadRaw(WORLD_SAVE_V11_KEY);continue;}
+  return answer==='overwrite';
+ }
+}
+/** Lists the slots that do not open: export each as it is stored; delete earlier-version slots after a confirmation. */
+async function manageStoredSaves(){
+ for(let first=true;;first=false){
+  const slots=inspectWorldSlots(k=>localStorage.getItem(k));
+  const rows=[...(currentSlotBad&&slots.current!==null?[{key:WORLD_SAVE_V11_KEY,label:`開けない現在の保存（${sizeLabel(new TextEncoder().encode(slots.current).length)}）`,old:false}]:[]),
+   ...slots.old.map(o=>({key:o.key,label:`以前の版の保存 ${o.key}（${sizeLabel(o.bytes)}）`,old:true}))];
+  refreshStoredSavesButton();
+  if(!rows.length){if(first)el('feedback').textContent='開けない保存データはありません。';return;}
+  const answer=await askSaveDialog({title:'開けない保存データ',body:'この版では開けない保存データです。保存されたままの内容をファイルに書き出せます（書き出したファイルもこの版では開けません）。以前の版の保存データは、確認のうえ削除できます。',
+   rows:rows.map(r=>({label:r.label,actions:[{id:'export',label:'書き出す'},...(r.old?[{id:'delete',label:'削除…'}]:[])]})),actions:[{id:'close',label:'閉じる'}]});
+  const m=/^(\d+):(export|delete)$/.exec(answer);if(!m)return;const row=rows[Number(m[1])]!;
+  if(m[2]==='export'){downloadRaw(row.key);el('feedback').textContent=`保存データ ${row.key} を保存されたままの形で書き出しました。`;continue;}
+  const sure=await askSaveDialog({title:'以前の保存データを削除しますか',body:'次の保存データをブラウザから削除します。削除すると元に戻せません。必要なら先に書き出してください。',rows:[{label:row.label,actions:[]}],actions:[{id:'cancel',label:'キャンセル'},{id:'delete',label:'削除する',primary:true}]});
+  if(sure==='delete'){deleteOldSlots(localStorage,[row.key]);el('feedback').textContent=`以前の版の保存データ ${row.key} を削除しました。`;}
+ }
+}
+const bootControls=['scene-motion','step','play','save','load','export','import','old-saves','restart','random','improve-growth','improve-environment','slow-climate','enable-irrigation','enable-economic','enable-terrain'];
 let bootBusy=false;
 function startWorld(world:WorldSession){
  verifyWorldCandidate(world);
@@ -581,23 +642,29 @@ async function boot(){
  if(bootBusy)return;bootBusy=true;
  for(const id of bootControls)(el(id) as HTMLButtonElement).disabled=true;
  el('feedback').textContent='文明の記録を準備しています。';
+ let note='';
  try{
-  await paintFeedback();const saved=await findWorldSave(key=>localStorage.getItem(key));
-  const world=saved?restoreWorldSession(saved):await (await import('./story/new-world.js')).createNewArchitectureWorld(randomSeed());
-  startWorld(world);el('feedback').textContent=saved?'保存された歴史を開きました。':'';
- }catch(error){
-  el('feedback').textContent=unopenableNote(error)??'記録を準備できませんでした。保存値は保持しています。記録ファイルを開くか、新しい文明を作れます。';
-  const recovery=['load','restart','random','import'];for(const id of recovery)(el(id) as HTMLButtonElement).disabled=false;
+  await paintFeedback();const slots=inspectWorldSlots(k=>localStorage.getItem(k));
+  if(slots.current!==null){
+   let world:WorldSession;
+   try{world=architectureProductionSession(restoreWorldSaveV11(await openWorldSaveText(slots.current)));}catch(error){currentSlotBad=true;note=OPEN_NOTES.badSlot;throw error;}
+   startWorld(world);lastGoodSlot=slots.current;currentSlotBad=false;el('feedback').textContent='保存された歴史を開きました。';
+  }else if(slots.old.length){note=OPEN_NOTES.oldSlot;throw new OldWorldSaveError('earlier');}
+  else{startWorld(await (await import('./story/new-world.js')).createNewArchitectureWorld(randomSeed()));el('feedback').textContent='';}
+ }catch{
+  el('feedback').textContent=note||'記録を準備できませんでした。保存データはそのまま残しています。記録ファイルを開くか、新しい文明を作れます。';
+  const recovery=['load','restart','random','import','old-saves'];for(const id of recovery)(el(id) as HTMLButtonElement).disabled=false;
   el('load').onclick=()=>void boot();
-  const recover=async(make:()=>Promise<WorldSession>)=>{
+  const recover=async(make:()=>Promise<WorldSession>,failure:(error:unknown)=>string)=>{
    if(bootBusy)return;bootBusy=true;for(const id of recovery)(el(id) as HTMLButtonElement).disabled=true;
    try{await paintFeedback();startWorld(await make());el('feedback').textContent='文明の記録を開きました。';}
-   catch{el('feedback').textContent='文明を開けませんでした。保存値は保持しています。';for(const id of recovery)(el(id) as HTMLButtonElement).disabled=false;}
-   finally{bootBusy=false;}
+   catch(error){el('feedback').textContent=failure(error);for(const id of recovery)(el(id) as HTMLButtonElement).disabled=false;}
+   finally{bootBusy=false;refreshStoredSavesButton();}
   };
-  const fresh=(seed:number)=>recover(async()=>(await import('./story/new-world.js')).createNewArchitectureWorld(seed));
+  const fresh=(seed:number)=>recover(async()=>(await import('./story/new-world.js')).createNewArchitectureWorld(seed),()=>'文明を作れませんでした。保存データはそのまま残しています。');
   el('restart').onclick=()=>void fresh(Number((el('seed') as HTMLInputElement).value)||randomSeed());el('random').onclick=()=>void fresh(randomSeed());
-  const file=el('import-file') as HTMLInputElement;el('import').onclick=()=>file.click();file.onchange=()=>{const f=file.files?.[0];if(!f)return;void recover(async()=>{if(f.size>16*1024*1024)throw Error('File too large');return restoreWorldSession(await decodeWorldSave(await f.text()));});file.value='';};
- }finally{bootBusy=false;}
+  el('old-saves').onclick=()=>{if(bootBusy)return;bootBusy=true;void manageStoredSaves().finally(()=>{bootBusy=false;});};
+  const file=el('import-file') as HTMLInputElement;el('import').onclick=()=>file.click();file.onchange=()=>{const f=file.files?.[0];if(!f)return;void recover(()=>openFileWorld(f),fileNote);file.value='';};
+ }finally{bootBusy=false;refreshStoredSavesButton();}
 }
 await boot();
