@@ -4,6 +4,7 @@ import {lastObservedYear,ensureMemory,legacyNames} from './story/engine.js';
 import {findWorldSave,storeWorldSave,decodeWorldSave,higherPriorityWorldSaveKeys} from './story/world-storage.js';
 import {restoreWorldSession,prepareWorldSessionSave,enableWorldEconomicCoupling,enableWorldTerrainDevelopment,worldTerrainDevelopmentAtYear,enableWorldIrrigation,improveWorldGrowth,improveWorldEnvironment,slowWorldClimate,advanceWorldSessionAsync,chooseWorldSessionAsync,observeWorldSession,drawWorldSession,worldArchitectureChronicle,worldStreetscapeAt,type WorldSession} from './story/world-session.js';
 import {serializeWorldSave,PreClimateWorldError,OutdatedWorldSaveError} from './story/world-save.js';
+import {TERRAIN_PRODUCTION_SAVE_UNAVAILABLE} from './terrain/terrain-production-storage-v1.js';
 /** Issue #47 B2a: saves from before the climate record (v9) are kept but not opened. */
 const preClimateNote='以前の版（気候の記録がない世界）の保存です。この版では開けません。保存値はそのまま残しています。新しい文明を作ってください。';
 /** Issue #47 B2b: saves of an earlier version of the current format (v10 before the flora record). */
@@ -530,6 +531,10 @@ el('improve-growth').addEventListener('click',()=>{
 });
 el('restart').addEventListener('click',()=>void restart(Number(input.value)||1));
 el('random').addEventListener('click',()=>{if(!busy)void restart(randomSeed());});
+// Issue #40 D5-1b Human review Q1 (temporary, until v11 in D5-3a): this development build cannot save a civilization-rule-v2
+// world yet; say so (and never suggest the JSON export, unverified for these worlds). Other failures keep their messages.
+const SAVE_UNAVAILABLE_NOTE='この開発版では、新しい文明の歴史をまだ保存できません。現在の世界と以前の保存データは変更されていません。';
+const saveUnavailable=(error:unknown)=>error instanceof Error&&error.message===TERRAIN_PRODUCTION_SAVE_UNAVAILABLE;
 function download(json:string){const blob=new Blob([json],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=`namonaki-${state.seed}-${state.year}.json`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 el('save').addEventListener('click',async()=>{
  if(busy)return;stop();setBusy(true);const source=world,ticket=++operation;el('feedback').textContent='歴史を保存しています。';
@@ -539,7 +544,7 @@ el('save').addEventListener('click',async()=>{
    try{for(const key of higherPriorityWorldSaveKeys(packet)){if(ticket!==operation||world!==source)throw Error('Stale save');localStorage.removeItem(key);}el('feedback').textContent='この文明の歴史をブラウザに保存しました。';}
    catch{el('feedback').textContent='記録は書き込めましたが、優先する保存を切り替えられませんでした。現在の歴史は保持しています。JSONを書き出して保存できます。';}
   }else el('feedback').textContent='ブラウザに保存できませんでした。現在の歴史と以前の保存は保持しています。JSONを書き出して保存できます。';
- }catch{if(ticket===operation)el('feedback').textContent='保存できませんでした。現在の歴史と以前の保存はそのままです。';}
+ }catch(error){if(ticket===operation)el('feedback').textContent=saveUnavailable(error)?SAVE_UNAVAILABLE_NOTE:'保存できませんでした。現在の歴史と以前の保存はそのままです。';}
  finally{if(ticket===operation){setBusy(false);render();}}
 });
 el('load').addEventListener('click',async()=>{
@@ -552,7 +557,7 @@ el('load').addEventListener('click',async()=>{
 el('export').addEventListener('click',async()=>{
  if(busy)return;stop();setBusy(true);const source=world,ticket=++operation;
  try{await paintFeedback();const packet=await prepareWorldSessionSave(source);if(ticket!==operation||world!==source)return;download(serializeWorldSave(packet));el('feedback').textContent='歴史のJSONを書き出しました。';}
- catch{if(ticket===operation)el('feedback').textContent='歴史を書き出せませんでした。現在の歴史はそのままです。';}finally{if(ticket===operation){setBusy(false);render();}}
+ catch(error){if(ticket===operation)el('feedback').textContent=saveUnavailable(error)?SAVE_UNAVAILABLE_NOTE:'歴史を書き出せませんでした。現在の歴史はそのままです。';}finally{if(ticket===operation){setBusy(false);render();}}
 });
 const file=el('import-file') as HTMLInputElement;
 el('import').addEventListener('click',()=>{if(!busy)file.click();});
