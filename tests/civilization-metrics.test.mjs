@@ -1,7 +1,7 @@
 /** Issue #29 S1: the confirmed civilization-wide metric history and its single read contract (D0 §3, §4, §10 S1). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SAVE_UNAVAILABLE} from './helpers/save-unavailable.mjs';
+import {readWorldSaveV11,resealed} from './helpers/world-save-v11.mjs';
 import {createCivilization,advance,step,choose,chooseAutomatically,clone,lastObservedYear} from '../dist/story/engine.js';
 import {commitObservation,metricsAt,observationAt} from '../dist/story/observations.js';
 import {observeCivilizationMetrics,civilizationMetricKeys} from '../dist/story/civilization-metrics.js';
@@ -10,7 +10,6 @@ import {createNewWorld,createNewArchitectureWorld} from '../dist/story/new-world
 import {advanceGeneratedBridgeReview} from '../dist/story/generated-bridge-review.js';
 import {advanceWorldSessionAsync,chooseWorldSessionAsync,prepareWorldSessionSave,restoreWorldSession} from '../dist/story/world-session.js';
 import {parseWorldSaveAsync,serializeWorldSave} from '../dist/story/world-save.js';
-import {validateClimateWorldSave,OutdatedWorldSaveError} from '../dist/climate/climate-world-v1.js';
 import {createHousingCivilization} from '../dist/story/housing-persistence.js';
 import {migrateLegacySave} from '../dist/story/legacy-terrain-save.js';
 import {decodeReviewSaveDraft} from '../dist/story/compressed-save-draft-review.js';
@@ -147,14 +146,15 @@ test('S1: the generated state reader requires the complete history and rejects e
  assert.deepEqual(validateGeneratedState(edited,seed).observation.metrics.values[5],edited.observation.metrics.values[5]);
 });
 
-test('S1: the v10 save carries the history through save, restore and further years, including a pending choice',{skip:SAVE_UNAVAILABLE},async()=>{
+// D5-3a (§21): the v11 save, read back from its JSON text like a file.
+test('S1: the v11 save carries the history through save, restore and further years, including a pending choice',async()=>{
  let world=await createNewArchitectureWorld(42);
  for(let i=0;i<400&&!world.state.pending;i++)world=await advanceWorldSessionAsync(world,36);
  assert.ok(world.state.pending,'saved while a choice is pending');
  assertConfirmedMetricHistory(world.state);
  assert.equal(world.state.observation.metrics.values.length,world.state.year,'the pending year has no row in the save');
  const packet=await prepareWorldSessionSave(world);
- assert.equal(packet.version,10);assert.equal(packet.schemaVersion,3);
+ assert.equal(packet.version,11);assert.equal(packet.schemaVersion,1);
  const restored=restoreWorldSession(await parseWorldSaveAsync(serializeWorldSave(packet)));
  assert.deepEqual(restored.state.observation.metrics,world.state.observation.metrics);
  const year=lastObservedYear(world.state);
@@ -163,19 +163,19 @@ test('S1: the v10 save carries the history through save, restore and further yea
  const a=await next(world),b=await next(restored);
  assert.deepEqual(b.state,a.state,'resuming from the save continues the same history');
  assertConfirmedMetricHistory(a.state);
- // A save from before the metric history (v10 schemaVersion 2) is reported as an earlier version, not back-filled.
+ // Another schema version is not opened (no back-fill).
  const old=JSON.parse(serializeWorldSave(packet));old.schemaVersion=2;
- await assert.rejects(validateClimateWorldSave(old),OutdatedWorldSaveError);
- const stripped=JSON.parse(serializeWorldSave(packet));
- const visit=o=>{if(!o||typeof o!=='object')return 0;let n=0;if(o.observation?.metrics){delete o.observation.metrics;n++;}for(const v of Object.values(o))n+=visit(v);return n;};
- assert.ok(visit(stripped)>0);
- await assert.rejects(validateClimateWorldSave(stripped),'a current save without the history is refused');
+ await assert.rejects(readWorldSaveV11(old),/unknown contract/);
+ // A save without the history is refused, also with the commitment recomputed.
+ const strip=d=>{delete d.world.state.observation.metrics;};
+ const stripped=JSON.parse(serializeWorldSave(packet));strip(stripped);
+ await assert.rejects(readWorldSaveV11(stripped),/commitment/);
+ await assert.rejects(readWorldSaveV11(await resealed(packet,strip)),'a current save without the history is refused');
  // An earlier confirmed year changed to another in-range value is caught by the save's payload hash. The hash is an
- // integrity check, not a replay: an edit with a recomputed hash is not detected (docs/issue29-s1-implementation.md §3.1).
- const tampered=JSON.parse(serializeWorldSave(packet));let edits=0;
- const tamper=o=>{if(!o||typeof o!=='object')return;const m=o.observation?.metrics;if(m&&m.values.length>6){m.values[5][0]=m.values[5][0]===0?1:0;edits++;}for(const v of Object.values(o))tamper(v);};
- tamper(tampered);assert.ok(edits>0);
- await assert.rejects(validateClimateWorldSave(tampered));
+ // integrity check, not a replay of the metrics (docs/issue29-s1-implementation.md §3.1).
+ const tampered=JSON.parse(serializeWorldSave(packet));const m=tampered.world.state.observation.metrics;assert.ok(m.values.length>6);
+ m.values[5][0]=m.values[5][0]===0?1:0;
+ await assert.rejects(readWorldSaveV11(tampered),/commitment/);
 });
 
 test('S1: the legacy-fixed reader checks a recorded metric history the same way and never invents one',async()=>{

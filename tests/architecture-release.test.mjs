@@ -1,15 +1,16 @@
-/** Issue #35 D2-d/D3 release (v0.7): the normal new world is v9; existing saves keep their own version. */
+/** Issue #35 D2-d/D3 release (v0.7): the normal new world is v9. Issue #40 D5-3a: its save is v11; earlier saves are not opened. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SAVE_UNAVAILABLE,terrainDigest} from './helpers/save-unavailable.mjs';
+import {terrainDigest} from './helpers/save-unavailable.mjs';
 import {readFile,writeFile,mkdtemp,rm} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createNewArchitectureWorld,createNewTerrainWorld} from '../dist/story/new-world.js';
 import {advanceWorldSession,advanceWorldSessionAsync,chooseWorldSessionAsync,prepareWorldSessionSave,restoreWorldSession,improveWorldEnvironment,slowWorldClimate,enableWorldTerrainDevelopment,worldTerrainDevelopmentAtYear,observeGeneratedWorldSession} from '../dist/story/world-session.js';
-import {CLIMATE_WORLD_SAVE_KEY,ARCHITECTURE_WORLD_SAVE_KEY,TERRAIN_WORLD_SAVE_KEY,parseWorldSaveAsync,serializeWorldSave,validateWorldSave} from '../dist/story/world-save.js';
-import {encodeWorldSave,decodeWorldSave,findWorldSave,storeWorldSave,higherPriorityWorldSaveKeys} from '../dist/story/world-storage.js';
+import {parseWorldSaveAsync,validateWorldSave} from '../dist/story/world-save.js';
+import {encodeWorldSave,decodeWorldSave} from '../dist/story/world-storage.js';
+import {WORLD_SAVE_V11_KEY,OLD_WORLD_SAVE_KEYS,inspectWorldSlots,prepareCheckedWorldSave,writeCheckedWorldSave,openWorldSaveText,declaredWorldSaveVersion,OldWorldSaveError,UnreadableWorldSaveError} from '../dist/story/production-storage.js';
 
 const v9=await createNewArchitectureWorld(42),v8=await createNewTerrainWorld(42);
 
@@ -37,28 +38,32 @@ test('release: v9の進行と選択はv9のまま、v8と同じ歴史をたど�
  assert.equal(a.architecture.architecture.interaction.confirmedThrough>=a.state.year-1,true);
 });
 
-test('release: 現行の保存（v10＝v9一式＋気候、Issue #47 B2a）は専用の場所に入り、最初に読まれ、圧縮しても元に戻る',{skip:SAVE_UNAVAILABLE},async()=>{
+// D5-3a (§21): the current save is the single v11 packet, in its own slot. It is read back from the stored (compressed)
+// text and from the JSON file; writing it never touches an earlier-version slot.
+test('release: 現行の保存（v11）は専用の場所に入り、圧縮しても元に戻り、以前の版の保存には触れない',async()=>{
  const packet=await prepareWorldSessionSave(v9);
- assert.equal(packet.version,10);assert.equal(validateWorldSave(packet),packet);
- const encoded=await encodeWorldSave(packet);assert.notEqual(encoded.json,encoded.plain,'compressed');
- const back=restoreWorldSession(await decodeWorldSave(encoded.json));assert.ok(back.architecture);
+ assert.equal(packet.version,11);assert.equal(packet.civilizationRule,'civilization-rule-v2');assert.equal(validateWorldSave(packet),packet);
+ const checked=await prepareCheckedWorldSave(v9.architecture);assert.ok(checked.stored);assert.notEqual(checked.stored,checked.file,'compressed');
+ const back=restoreWorldSession(await decodeWorldSave(checked.stored));assert.ok(back.architecture);
  assert.deepEqual(await prepareWorldSessionSave(back),packet);
- assert.deepEqual(await prepareWorldSessionSave(restoreWorldSession(await parseWorldSaveAsync(serializeWorldSave(packet)))),packet,'JSON export / file import');
- const data=new Map(),v8packet=await prepareWorldSessionSave(v8);
- await storeWorldSave({setItem:(k,v)=>data.set(k,v)},v8packet);
- await storeWorldSave({setItem:(k,v)=>data.set(k,v)},packet);
- assert.deepEqual([...data.keys()].sort(),[CLIMATE_WORLD_SAVE_KEY,TERRAIN_WORLD_SAVE_KEY].sort());
- assert.equal((await findWorldSave(k=>data.get(k)??null)).version,10);
- assert.deepEqual(higherPriorityWorldSaveKeys(packet),[]);
- assert.deepEqual(higherPriorityWorldSaveKeys(v8packet),[ARCHITECTURE_WORLD_SAVE_KEY,CLIMATE_WORLD_SAVE_KEY],'saving an opened v8 world makes it the one found next');
- // an external v10 packet must go through the asynchronous reader
+ assert.deepEqual(await prepareWorldSessionSave(restoreWorldSession(await parseWorldSaveAsync(checked.file))),packet,'JSON export / file import');
+ const data=new Map(OLD_WORLD_SAVE_KEYS.map(k=>[k,'old '+k]));
+ assert.equal(writeCheckedWorldSave({setItem:(k,v)=>data.set(k,v)},checked),'saved');
+ assert.equal(data.get(WORLD_SAVE_V11_KEY),checked.stored);
+ for(const k of OLD_WORLD_SAVE_KEYS)assert.equal(data.get(k),'old '+k,'an earlier slot is kept');
+ assert.deepEqual(inspectWorldSlots(k=>data.get(k)??null).old.map(o=>o.key),[...OLD_WORLD_SAVE_KEYS]);
+ // an external v11 packet must go through the asynchronous reader
  assert.throws(()=>validateWorldSave(JSON.parse(JSON.stringify(packet))),/asynchronous/);
 });
 
-test('release: 既存のv8の保存はv8のまま開き、変換しない',{skip:SAVE_UNAVAILABLE},async()=>{
- const packet=await prepareWorldSessionSave(v8),back=restoreWorldSession(await decodeWorldSave((await encodeWorldSave(packet)).json));
- assert.equal(back.architecture,undefined);assert.equal((await prepareWorldSessionSave(back)).version,8);
- assert.equal((await advanceWorldSessionAsync(back)).architecture,undefined);
+// D5-3a (§21, Human review Q2): earlier saves (v10 and before) are no longer opened, converted or decompressed; only
+// their declared version is read. The values are left as they are.
+test('release: 以前の版の保存（v10以前）は開かず、変換しない',async()=>{
+ const headers=[{format:'namonaki-world-save-gzip',version:10,schemaVersion:1,mode:'generated',encoding:'gzip-base64-v1',uncompressedBytes:1,data:'not decompressed'},
+  {format:'namonaki-world-save',version:9,schemaVersion:1},{format:'namonaki-world-save',version:8,schemaVersion:1},{version:5,state:{}}];
+ for(const h of headers){const text=JSON.stringify(h);assert.equal(declaredWorldSaveVersion(text),h.version);await assert.rejects(openWorldSaveText(text),OldWorldSaveError);}
+ await assert.rejects(openWorldSaveText('{"version":12}'),UnreadableWorldSaveError);
+ await assert.rejects(openWorldSaveText('broken'),UnreadableWorldSaveError);
 });
 
 test('release: 通常画面は新しい世界をv9で作り、版（v0.9）と説明を表示する',async()=>{
@@ -69,14 +74,14 @@ test('release: 通常画面は新しい世界をv9で作り、版（v0.9）と�
  assert.ok(html.includes('建物は建った年の伝統で建ち、その後に伝統が変わっても姿は変わりません。'));
 });
 
-test('release: 現行の保存（v10）は、歴史を進めるコードを読み込まずに読める',{skip:SAVE_UNAVAILABLE},async()=>{
- const packet=await prepareWorldSessionSave(await advanceWorldSessionAsync(v9)),dir=await mkdtemp(join(tmpdir(),'architecture-native-')),file=join(dir,'world.json');
+test('release: 現行の保存（v11）は、歴史を進めるコードを読み込まずに読める',async()=>{
+ const world=await advanceWorldSessionAsync(v9),packet=await prepareWorldSessionSave(world),dir=await mkdtemp(join(tmpdir(),'architecture-native-')),file=join(dir,'world.json');
  await writeFile(file,(await encodeWorldSave(packet)).json);
  try{
   const code=String.raw`import{registerHooks}from'node:module';import{readFileSync}from'node:fs';
-  registerHooks({resolve(s,c,n){const r=n(s,c);if(/(terrain-production-progression-v1|terrain-evolution-progression-internal|economic-production-progression-v1|annual-baseline-internal|environment\/progression-v1|vegetation\/initial-v1|terrain\/world-prototype|story\/new-world)\.js$/.test(r.url))throw Error('blocked producer '+r.url);return r;}});
-  const{decodeWorldSave}=await import(WORLD_STORAGE),{restoreClimateWorldSave,prepareClimateWorldSave}=await import(PRODUCTION);const p=await decodeWorldSave(readFileSync(process.argv[1],'utf8'));console.log(JSON.stringify(await prepareClimateWorldSave(restoreClimateWorldSave(p))).length);`;
-  const script=code.replace('WORLD_STORAGE',JSON.stringify(new URL('../dist/story/world-storage.js',import.meta.url).href)).replace('PRODUCTION',JSON.stringify(new URL('../dist/climate/climate-world-v1.js',import.meta.url).href));
+  registerHooks({resolve(s,c,n){const r=n(s,c);if(/(terrain-production-progression-v1|terrain-evolution-progression-internal|economic-production-progression-v1|annual-baseline-internal|environment\/progression-v1|vegetation\/initial-v1|terrain\/world-prototype|story\/new-world|story\/civilization-rule-v2)\.js$/.test(r.url))throw Error('blocked producer '+r.url);return r;}});
+  const{openWorldSaveText}=await import(__STORAGE__),{prepareWorldSaveV11,restoreWorldSaveV11}=await import(__V11__);const p=await openWorldSaveText(readFileSync(process.argv[1],'utf8'));console.log(JSON.stringify(await prepareWorldSaveV11(restoreWorldSaveV11(p))).length);`;
+  const script=code.replace('__STORAGE__',JSON.stringify(new URL('../dist/story/production-storage.js',import.meta.url).href)).replace('__V11__',JSON.stringify(new URL('../dist/story/world-save-v11.js',import.meta.url).href));
   assert.equal(Number(execFileSync(process.execPath,['--input-type=module','-e',script,file],{encoding:'utf8'}).trim()),JSON.stringify(packet).length);
  }finally{await rm(dir,{recursive:true,force:true});}
 });

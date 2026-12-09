@@ -1,7 +1,7 @@
 /** Issue #35 D3-b: regional tradition change every 25 years (architecture-change-v1). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SAVE_UNAVAILABLE} from './helpers/save-unavailable.mjs';
+import {prepareWorldSaveV11,readWorldSaveV11,savedClaiming} from './helpers/world-save-v11.mjs';
 import {createNewTerrainWorld} from '../dist/story/new-world.js';
 import * as P from '../dist/architecture/production-v1.js';
 import * as C from '../dist/architecture/change-v1.js';
@@ -73,11 +73,15 @@ test('D3-b: 伝わる変化は実際の交流のあった相手からだけ。�
  }
 });
 
-test('D3-b: 読込で伝統の変化の改竄を拒否する',{skip:SAVE_UNAVAILABLE},async()=>{
+// D5-3a (§21.2): v11 stores the ledger's hash, not the ledger; the reader recomputes the ledger and rejects a save that
+// claims a changed one (a removed or altered tradition change), even with the payload commitment recomputed.
+test('D3-b: 読込で伝統の変化の改竄を拒否する',async()=>{
  await ready;
- const json=JSON.stringify(await P.prepareArchitectureSave(world));
- assert.ok(await P.validateArchitectureSave(JSON.parse(json)));
- const mutate=f=>{const d=JSON.parse(json);f(d.architecture);return P.validateArchitectureSave(d);};
- await assert.rejects(mutate(a=>{a.traditionChanges.pop();}),/does not match/);
- await assert.rejects(mutate(a=>{a.traditionChanges[0].to='X';}),/does not match/);
+ const packet=await prepareWorldSaveV11(world),json=JSON.stringify(packet);
+ assert.ok(await readWorldSaveV11(JSON.parse(json)));
+ assert.ok(world.architecture.traditionChanges.length>0);
+ const claim=f=>{const a=structuredClone(world.architecture);f(a);return savedClaiming(packet,a).then(readWorldSaveV11);};
+ await assert.rejects(claim(a=>{a.traditionChanges.pop();}),/rebuilt architecture differs/);
+ await assert.rejects(claim(a=>{a.traditionChanges[0].to='X';}),/rebuilt architecture differs/);
+ const d=JSON.parse(json);d.derivedHashes.architecture='0'.repeat(64);await assert.rejects(readWorldSaveV11(d),/payload commitment/);
 });

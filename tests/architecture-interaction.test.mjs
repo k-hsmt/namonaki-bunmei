@@ -1,7 +1,8 @@
 /** Issue #35 D3-a: inter-district interaction tap and its v9 record (Human decision S-A on PR #117). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SAVE_UNAVAILABLE,terrainDigest} from './helpers/save-unavailable.mjs';
+import {terrainDigest} from './helpers/save-unavailable.mjs';
+import {prepareWorldSaveV11,readWorldSaveV11,restoreWorldSaveV11,resealed,savedClaiming} from './helpers/world-save-v11.mjs';
 import {createNewTerrainWorld} from '../dist/story/new-world.js';
 import {advanceTerrainProductionWorld} from '../dist/terrain/terrain-production-progression-v1.js';
 import * as P from '../dist/architecture/production-v1.js';
@@ -36,20 +37,22 @@ test('D3-a: v9は組ごとの移住・交易・交易路の開閉を記録し、
  assert.deepEqual(I.routeEnds,[{from:0,to:1},{from:0,to:2}],'river–hill and river–coast');
 });
 
-test('D3-a: 読込で交流の記録の改竄を拒否する（ハッシュの不一致・材料との不整合）',{skip:SAVE_UNAVAILABLE},async()=>{
+// D5-3a (§21.2): the interaction ledger is stored in v11 under the payload commitment (no separate interaction hash);
+// with the commitment recomputed, the reader's consistency checks and the rebuilt ledger still reject the changes.
+test('D3-a: 読込で交流の記録の改竄を拒否する（ハッシュの不一致・材料との不整合）',async()=>{
  await ready;
- const json=JSON.stringify(await P.prepareArchitectureSave(world));
- assert.ok(await P.validateArchitectureSave(JSON.parse(json)));
- const mutate=async(f,rehash=false)=>{const d=JSON.parse(json);f(d.architecture.interaction);if(rehash)d.interactionHash=await I.interactionHash(d.architecture.interaction);return P.validateArchitectureSave(d);};
+ const packet=await prepareWorldSaveV11(world),json=JSON.stringify(packet);
+ assert.ok(await readWorldSaveV11(JSON.parse(json)));
+ const mutate=async(f,reseal=false)=>{if(!reseal){const d=JSON.parse(json);f(d.interaction);return readWorldSaveV11(d);}return readWorldSaveV11(await resealed(packet,d=>f(d.interaction)));};
  await assert.rejects(mutate(l=>{l.migrations[0][3]+=1;}),/commitment/);
- // Removing the migration that set a pair's last bookkept year is detectable even when re-hashed.
+ // Removing the migration that set a pair's last bookkept year is detectable even when re-sealed.
  // (Known limit of S-A: removing an earlier migration that leaves every pair's last bookkept year
  // unchanged is caught only by the commitment, not by the consistency checks.)
  await assert.rejects(mutate(l=>{const last=l.migrations.at(-1);const key=last[1]+'-'+last[2];
   for(let i=l.migrations.length-1;i>=0;i--){const m=l.migrations[i];if(m[1]+'-'+m[2]===key){l.migrations.splice(i,1);break;}}
-  l.migrations=l.migrations.filter(m=>!(m[1]+'-'+m[2]===key&&m[0]>last[0]-10));},true),/migration years|does not match/);
- await assert.rejects(mutate(l=>{const t=l.trade.at(-1);t[2]=t[2]-1;},true),/trade of route|does not match/);
- await assert.rejects(mutate(l=>{l.routeStates.push([l.confirmedThrough,0,!l.routeStates.filter(s=>s[1]===0).at(-1)?.[2]]);},true),/open\/closed|does not match/);
+  l.migrations=l.migrations.filter(m=>!(m[1]+'-'+m[2]===key&&m[0]>last[0]-10));},true),/migration years|does not match|rebuilt architecture differs/);
+ await assert.rejects(mutate(l=>{const t=l.trade.at(-1);t[2]=t[2]-1;},true),/trade of route|does not match|rebuilt architecture differs/);
+ await assert.rejects(mutate(l=>{l.routeStates.push([l.confirmedThrough,0,!l.routeStates.filter(s=>s[1]===0).at(-1)?.[2]]);},true),/open\/closed|does not match|rebuilt architecture differs/);
  await assert.rejects(mutate(l=>{l.confirmedThrough-=5;},true),/recorded through/);
 });
 

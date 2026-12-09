@@ -5,7 +5,7 @@
  * year's value never depends on how far the series was asked). Imported only by the rule (story/civilization-rule): a save
  * reader never loads it (it reads a climate producer).
  */
-import {calmClimateTarget} from '../environment/progression-v1.js';
+import {calmClimateTarget} from '../environment/calm-climate-v1.js';
 import type {ClimateTarget} from '../environment/model-v1.js';
 
 const deviations=new Map<number,{humidity:number[];temperature:number[];targets:ClimateTarget[]}>();

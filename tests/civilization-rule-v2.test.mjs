@@ -11,6 +11,7 @@ import {EXPERIENCE_WEIGHTS_POLICY_D3E_A} from '../dist/story/experience-weights.
 import {EPISODE_ALL_D3E} from '../dist/story/episode-set.js';
 import {prepareClimateWorldSave} from '../dist/climate/climate-world-v1.js';
 import {TERRAIN_PRODUCTION_SAVE_UNAVAILABLE} from '../dist/terrain/terrain-production-storage-v1.js';
+import {prepareWorldSaveV11,readWorldSaveV11,restoreWorldSaveV11,compareRestoredWorldInternal} from '../dist/story/world-save-v11.js';
 import {weightedIndex} from '../dist/story/civilization-decisions.js';
 
 // Issue #40 D5-1a/D5-1b (docs/issue40-d5-design.md §3.2, §14, §18): civilization-rule-v2 is the production rule.
@@ -48,9 +49,14 @@ test('a production world is deterministic: one go, in steps, with the observer a
  assert.ok(x.a.terrain.review.state.decisions.some(d=>d.chooser==='observer'));
 });
 
-test('D5-1b does not save: the production save refuses before writing anything until v11 (D5-3a)', async () => {
+// D5-3a (§21): a civilization-rule-v2 world is saved as v11 only; the earlier writers (v10 and below) still refuse it.
+test('D5-3a: a civilization-rule-v2 world is saved as v11; the earlier writers refuse it', async () => {
  const fresh=await createCivilizationV2World(3),w=await advanceCivilizationV2World(fresh,20,'automatic');
- for(const x of [fresh,w])await assert.rejects(prepareClimateWorldSave(x),e=>e.message===TERRAIN_PRODUCTION_SAVE_UNAVAILABLE);
+ for(const x of [fresh,w]){
+  await assert.rejects(prepareClimateWorldSave(x),e=>e.message===TERRAIN_PRODUCTION_SAVE_UNAVAILABLE);
+  const packet=await prepareWorldSaveV11(x);assert.equal(packet.civilizationRule,'civilization-rule-v2');
+  await compareRestoredWorldInternal(x,restoreWorldSaveV11(await readWorldSaveV11(JSON.parse(JSON.stringify(packet)))));
+ }
 });
 
 // Migrated from tests/review-policies-d4c5.test.mjs (D5-1b stage 3): the EA part of 'the choice can be observed …' and the H0

@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SAVE_UNAVAILABLE,terrainDigest} from './helpers/save-unavailable.mjs';
+import {terrainDigest} from './helpers/save-unavailable.mjs';
+import {prepareWorldSaveV11,readWorldSaveV11,fileText,readText} from './helpers/world-save-v11.mjs';
+import {createNewArchitectureWorld} from '../dist/story/new-world.js';
+import {advanceArchitectureWorld} from '../dist/architecture/production-v1.js';
 import {createNewWorld,createNewIrrigatedWorld,createNewEconomicWorld} from '../dist/story/new-world.js';
 import {introduceEconomicProduction,advanceEconomicProductionWorld} from '../dist/irrigation/economic-production-progression-v1.js';
 import {introduceTerrainProduction,advanceTerrainProductionWorld,chooseTerrainProductionWorld,slowTerrainProductionClimate,improveTerrainProductionEnvironment} from '../dist/terrain/terrain-production-progression-v1.js';
@@ -33,14 +36,19 @@ test('owned v7 introduces production terrain with distinct rules, native packets
 });
 
 // D5-1b: split from the test above; the save half waits for v11.
-test('owned v7 introduces production terrain with native packets',{skip:SAVE_UNAVAILABLE},async()=>{
- const origin=await introduceTerrainProduction(source),world=await advanceTerrainProductionWorld(origin,700,'automatic'),trial=await advanceTerrainTrial(await createTerrainTrial(source),700,'automatic');
- const packet=await prepareTerrainProductionSave(world);assert.equal(packet.version,8);assert.equal(packet.rendererId,'generated-scene-v7');assert.equal(packet.landHistory.terrainPolicyBoundary,'terrain-development-v1');assert.equal(packet.terrainHistory.format,'terrain-history-v1');assert.equal(packet.terrainDevelopment.originPrefix.format,'terrain-production-origin-prefix-v1');assert.equal(Object.hasOwn(packet,'terrainChanges'),false);
- assert.deepEqual(await prepareTerrainProductionSave(await cold(world)),packet);
- assert.deepEqual(await prepareTerrainProductionSave(await advanceTerrainProductionWorld(await cold(await advanceTerrainProductionWorld(origin,600,'automatic')),100,'automatic')),packet);
- for(const v of [trial,structuredClone(world),{...trial,format:world.format,status:'production'}])await assert.rejects(()=>prepareTerrainProductionSave(v),/owned|validated/);
- await assert.rejects(()=>validateTerrainTrialSave(packet));await assert.rejects(async()=>validateTerrainProductionSave(await prepareTerrainTrialSave(trial)));
- assert.throws(()=>observeTerrainTrialScene(world,700));assert.throws(()=>observeTerrainProductionScene(trial,700));
+// D5-3a (§21): the terrain production world is saved inside the v11 packet of its architecture world (no v8 packet).
+// The packet carries the production terrain contract, restores cold from its text, continues the same history after a
+// save in the middle, and only an owned world is saved.
+test('owned production terrain is saved in v11 with its native contract and restores cold',async()=>{
+ const origin=(await createNewArchitectureWorld(42)).architecture,world=await advanceArchitectureWorld(origin,700,'automatic'),trial=await advanceTerrainTrial(await createTerrainTrial(source),700,'automatic');
+ const packet=await prepareWorldSaveV11(world),w=packet.world;
+ assert.equal(packet.version,11);assert.equal(w.rendererId,'generated-scene-v7');assert.equal(w.landHistory.terrainPolicyBoundary,'terrain-development-v1');assert.equal(w.terrainHistory.format,'terrain-history-v1');assert.equal(w.terrainDevelopment.originPrefix.format,'terrain-production-origin-prefix-v1');assert.equal(Object.hasOwn(w,'terrainChanges'),false);
+ assert.ok(w.terrainHistory.events.length>0);
+ const cold11=async x=>readText(await fileText(x));
+ assert.deepEqual(await prepareWorldSaveV11(await cold11(world)),packet);
+ assert.deepEqual(await prepareWorldSaveV11(await advanceArchitectureWorld(await cold11(await advanceArchitectureWorld(origin,600,'automatic')),100,'automatic')),packet,'a save in the middle continues the same history');
+ for(const v of [structuredClone(world),{...world,terrain:trial}])await assert.rejects(()=>prepareWorldSaveV11(v),/owned|validated|known|Unknown|architecture/i);
+ await assert.rejects(()=>validateTerrainTrialSave(JSON.parse(JSON.stringify(packet))));await assert.rejects(async()=>readWorldSaveV11(JSON.parse(JSON.stringify(await prepareTerrainTrialSave(trial)))));
 });
 
 test('approved terrain switches at Y+1 exactly once, and introduction preserves the entire earlier v7 projection',async()=>{

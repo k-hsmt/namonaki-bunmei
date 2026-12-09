@@ -1,7 +1,6 @@
 /** Issue #47 B2c: plant development by year under the world's climate. Appearance only, derived, no save field. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SAVE_UNAVAILABLE} from './helpers/save-unavailable.mjs';
 import {readFileSync,readdirSync} from 'node:fs';
 import {generateClimateBaseline} from '../dist/climate/initial-climate-v1.js';
 import {describeFloraPatch,FLORA_SITES} from '../dist/flora/local-flora-v1.js';
@@ -75,10 +74,10 @@ test('B2c: same world and year give the same flora, however the years were advan
 });
 
 // D5-1b: split from the test above; the save half waits for v11.
-test('B2c: saves are unchanged by B2c',{skip:SAVE_UNAVAILABLE},async()=>{
+test('B2c: saves are unchanged by B2c',async()=>{
  const packet=await prepareWorldSessionSave(worlds.forest);
- assert.deepEqual(Object.keys(packet).sort(),['climate','flora','format','schemaVersion','version','world'],'B2c adds no save field');
- assert.equal(packet.schemaVersion,3,'schemaVersion 3 is Issue #29 S1 (confirmed metric history), not B2c');
+ assert.deepEqual(Object.keys(packet).sort(),['civilizationRule','derivedHashes','format','interaction','payloadHash','schemaVersion','version','world'],'B2c adds no save field (v11, D5-3a)');
+ assert.deepEqual(Object.keys(packet.derivedHashes).sort(),['architecture','climate','flora','rule'],'the flora is rebuilt and checked by its hash');
 });
 
 test('B2c: the growth module uses no random source and is not read by civilisation code',()=>{

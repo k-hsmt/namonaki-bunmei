@@ -1,7 +1,8 @@
 /** Issue #35 D4-a: rebuilding at v8's recovery of ruins (architecture-rebuild-v1, Human decision A). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SAVE_UNAVAILABLE,checkArchitectureInMemory} from './helpers/save-unavailable.mjs';
+import {checkArchitectureInMemory} from './helpers/save-unavailable.mjs';
+import {prepareWorldSaveV11,readWorldSaveV11,restoreWorldSaveV11,resealed,savedClaiming} from './helpers/world-save-v11.mjs';
 import {createNewArchitectureWorld} from '../dist/story/new-world.js';
 import * as P from '../dist/architecture/production-v1.js';
 import * as R from '../dist/architecture/rebuild-v1.js';
@@ -73,13 +74,15 @@ test('D4-a: 風景は、その年に建っていた世代の様式で描く（�
  assert.equal(at(b.source.year),at(next-1),'and stays until the next rebuild or the present');
 });
 
-test('D4-a: 読込で建て直しの記録を照合し、改竄を拒否する',{skip:SAVE_UNAVAILABLE},async()=>{
+// D5-3a (§21.2): the rebuilds are part of the recomputed ledger; a save claiming changed rebuilds is rejected.
+test('D4-a: 読込で建て直しの記録を照合し、改竄を拒否する',async()=>{
  await ready;
- const json=JSON.stringify(await P.prepareArchitectureSave(world));
- assert.ok(await P.validateArchitectureSave(JSON.parse(json)));
- const mutate=f=>{const d=JSON.parse(json);f(d.architecture);return P.validateArchitectureSave(d);};
- await assert.rejects(mutate(a=>{const b=a.births.find(x=>x.rebuild);b.rebuild.mode=b.rebuild.mode==='old'?'current':'old';}),/does not match/);
- await assert.rejects(mutate(a=>{a.births=a.births.filter(x=>!x.rebuild);}),/does not match/);
+ const packet=await prepareWorldSaveV11(world);
+ assert.ok(await readWorldSaveV11(JSON.parse(JSON.stringify(packet))));
+ assert.ok(world.architecture.births.some(x=>x.rebuild));
+ const claim=f=>{const a=structuredClone(world.architecture);f(a);return savedClaiming(packet,a).then(readWorldSaveV11);};
+ await assert.rejects(claim(a=>{const b=a.births.find(x=>x.rebuild);b.rebuild.mode=b.rebuild.mode==='old'?'current':'old';}),/rebuilt architecture differs/);
+ await assert.rejects(claim(a=>{a.births=a.births.filter(x=>!x.rebuild);}),/rebuilt architecture differs/);
 });
 
 // D5-1b: split from the test above (its save half waits for v11); the recorded generations are the full recompute and

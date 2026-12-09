@@ -1,7 +1,7 @@
 /** Issue #36 D1a: the season prototype is appearance only, climate-driven and inert in the live game. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SAVE_UNAVAILABLE,architectureDigest} from './helpers/save-unavailable.mjs';
+import {architectureDigest} from './helpers/save-unavailable.mjs';
 import {readFileSync,readdirSync} from 'node:fs';
 import {generateClimateBaseline} from '../dist/climate/initial-climate-v1.js';
 import {PLANT_ARCHETYPES} from '../dist/flora/local-flora-v1.js';
@@ -97,12 +97,12 @@ test('D2: the live world shows the season of the observed confirmed year; histor
 });
 
 // D5-1b: split from the test above; the save half waits for v11.
-test('D2: seasons add nothing to the save',{skip:SAVE_UNAVAILABLE},async()=>{
+test('D2: seasons add nothing to the save',async()=>{
  const {createNewArchitectureWorld}=await import('../dist/story/new-world.js'),{advanceArchitectureWorld}=await import('../dist/architecture/production-v1.js');
  const S=await import('../dist/story/world-session.js');
  const session=S.architectureProductionSession(await advanceArchitectureWorld((await createNewArchitectureWorld(18)).architecture,130,'automatic'));
  const save=await S.prepareWorldSessionSave(session);
- assert.deepEqual(Object.keys(save).sort(),['climate','flora','format','schemaVersion','version','world'],'D2 adds no save field');
+ assert.deepEqual(Object.keys(save).sort(),['civilizationRule','derivedHashes','format','interaction','payloadHash','schemaVersion','version','world'],'D2 adds no save field (v11, D5-3a)');
  assert.equal(JSON.stringify(save).includes('season'),false,'nothing about seasons is saved');
 });
 

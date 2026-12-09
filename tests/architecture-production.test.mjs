@@ -1,7 +1,8 @@
 /** Issue #35 D2-b1: v9 architecture layer over v8 — births, invariance, determinism, persistence. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SAVE_UNAVAILABLE,terrainDigest,checkArchitectureInMemory} from './helpers/save-unavailable.mjs';
+import {terrainDigest,checkArchitectureInMemory} from './helpers/save-unavailable.mjs';
+import {prepareWorldSaveV11,readWorldSaveV11,restoreWorldSaveV11,resealed,savedClaiming} from './helpers/world-save-v11.mjs';
 import {createNewTerrainWorld} from '../dist/story/new-world.js';
 import {advanceTerrainProductionWorld} from '../dist/terrain/terrain-production-progression-v1.js';
 import {prepareTerrainProductionSave} from '../dist/terrain/terrain-production-storage-v1.js';
@@ -69,23 +70,28 @@ test('D2-b1: 進行に失敗しても元の世界は変わらない',async()=>{
  assert.ok(Object.isFrozen(bulk)&&Object.isFrozen(bulk.architecture.births));
 });
 
-test('D2-b1: v9の保存は読み込みで全件を再計算して照合し、改竄・欠落・重複・余分を拒否する',{skip:SAVE_UNAVAILABLE},async()=>{
+// D5-3a (§21.2): v11 keeps the ledger's hash; the reader recomputes every birth and tradition and rejects a save that
+// claims a changed, missing, duplicated, extra or reordered ledger (the commitment recomputed), and unknown contracts.
+test('D2-b1: v11の保存は読み込みで全件を再計算して照合し、改竄・欠落・重複・余分を拒否する',async()=>{
  await ready;
- const json=JSON.stringify(await P.prepareArchitectureSave(bulk));
- const back=P.restoreArchitectureSave(await P.validateArchitectureSave(JSON.parse(json)));
+ const packet=await prepareWorldSaveV11(bulk),json=JSON.stringify(packet);
+ const back=restoreWorldSaveV11(await readWorldSaveV11(JSON.parse(json)));
  assert.equal(JSON.stringify(back.architecture),JSON.stringify(bulk.architecture));
- assert.equal((await prepareTerrainProductionSave(back.terrain)).payloadHash,(await prepareTerrainProductionSave(bulk.terrain)).payloadHash);
- const mutate=async f=>{const d=JSON.parse(json);f(d);return P.validateArchitectureSave(d);};
- await assert.rejects(mutate(d=>{d.architecture.births[1].features.window=d.architecture.births[1].features.window==='W1'?'W2':'W1';}),/does not match/);
- await assert.rejects(mutate(d=>{d.architecture.births.pop();}),/does not match/);
- await assert.rejects(mutate(d=>{d.architecture.births.push(d.architecture.births[0]);}),/does not match/);
- await assert.rejects(mutate(d=>{d.architecture.births.reverse();}),/does not match/);
- await assert.rejects(mutate(d=>{d.architecture.traditions[0].choices.palette='P05';d.architecture.traditions[1].choices.palette='P05';d.architecture.traditions[2].choices.palette='P05';}),/does not match/);
- await assert.rejects(mutate(d=>{d.architecture.births[0].features.roofFamily='R07';}),/does not match/);
- await assert.rejects(mutate(d=>{d.extra=1;}),/unknown v9 contract/);
- await assert.rejects(mutate(d=>{d.version=8;}),/unknown v9 contract/);
- await assert.rejects(mutate(d=>{d.world.state.year+=1;}));
- await assert.rejects(P.validateArchitectureSave(null),/object/);
+ assert.equal(terrainDigest(back.terrain),terrainDigest(bulk.terrain));
+ const claim=f=>{const a=structuredClone(bulk.architecture);f(a);return savedClaiming(packet,a).then(readWorldSaveV11);};
+ const rebuilt=/rebuilt architecture differs/;
+ await assert.rejects(claim(a=>{a.births[1].features.window=a.births[1].features.window==='W1'?'W2':'W1';}),rebuilt);
+ await assert.rejects(claim(a=>{a.births.pop();}),rebuilt);
+ await assert.rejects(claim(a=>{a.births.push(a.births[0]);}),rebuilt);
+ await assert.rejects(claim(a=>{a.births.reverse();}),rebuilt);
+ await assert.rejects(claim(a=>{a.traditions[0].choices.palette='P05';a.traditions[1].choices.palette='P05';a.traditions[2].choices.palette='P05';}),rebuilt);
+ await assert.rejects(claim(a=>{a.births[0].features.roofFamily='R07';}),rebuilt);
+ const mutate=async f=>{const d=JSON.parse(json);f(d);return readWorldSaveV11(d);};
+ await assert.rejects(mutate(d=>{d.extra=1;}));
+ await assert.rejects(mutate(d=>{d.version=10;}),/unknown contract/);
+ await assert.rejects(mutate(d=>{d.world.state.year+=1;}),/commitment/);
+ await assert.rejects(readWorldSaveV11(await resealed(packet,d=>{d.world.state.year+=1;})));
+ await assert.rejects(readWorldSaveV11(null));
 });
 
 // ---- listConstructions on synthetic records (civic halls and expansions are rare in short natural runs) ----

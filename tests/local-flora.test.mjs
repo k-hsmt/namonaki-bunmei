@@ -1,15 +1,14 @@
 /** Issue #47 B2b: local habitat and initial plant community per patch, in sessions and save v10. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SAVE_UNAVAILABLE} from './helpers/save-unavailable.mjs';
+import {readWorldSaveV11,resealed} from './helpers/world-save-v11.mjs';
+import {canonicalHashInternal} from '../dist/story/world-save-v11.js';
 import {readFileSync,readdirSync} from 'node:fs';
 import {generateClimateBaseline} from '../dist/climate/initial-climate-v1.js';
 import {createLocalFlora,describeFloraPatch,patchHabitat,FLORA_SITES,HABITAT_LIMITS,TRANSITION_PATCH_SHARE,PLANT_ARCHETYPES} from '../dist/flora/local-flora-v1.js';
-import {validateClimateWorldSave} from '../dist/climate/climate-world-v1.js';
 import {readOwnedRecordPhysics} from '../dist/terrain/owned-record-physics.js';
 import {createNewArchitectureWorld} from '../dist/story/new-world.js';
 import {advanceWorldSessionAsync,prepareWorldSessionSave} from '../dist/story/world-session.js';
-import {serializeWorldSave} from '../dist/story/world-save.js';
 
 const findSeed=test=>{for(let s=1;s<5000;s++)if(test(generateClimateBaseline(s)))return s;throw Error('no seed');};
 const seeds={desert:findSeed(c=>c.dominantBiome==='desert'&&!c.transition),tundra:findSeed(c=>c.dominantBiome==='tundra'&&!c.transition),
@@ -66,14 +65,20 @@ test('B2b: in a transition world some patches take the neighbouring biome, about
  for(const k of ['desert','tundra','forest'])assert.ok(FLORA_SITES.flatMap(s=>worlds[k].flora.sites[s]).filter(Boolean).every(p=>describeFloraPatch(p).biome===generateClimateBaseline(seeds[k]).dominantBiome));
 });
 
-test('B2b: the saved flora must match its sources; a changed patch is rejected',{skip:SAVE_UNAVAILABLE},async()=>{
- const packet=JSON.parse(serializeWorldSave(await prepareWorldSessionSave(worlds.forest)));
- assert.equal(packet.schemaVersion,3);assert.equal(packet.flora.ruleId,'local-flora-v1');
- assert.ok(await validateClimateWorldSave(JSON.parse(JSON.stringify(packet))));
- const i=packet.flora.sites['hill-side'].findIndex(Boolean);
- const changes=[p=>{p.flora.sites['hill-side'][i][2]=(p.flora.sites['hill-side'][i][2]+1)%PLANT_ARCHETYPES.length;},
-  p=>{p.flora.sites['hill-side'][i]=null;},p=>{p.flora.ruleId='local-flora-v2';},p=>{delete p.flora;},p=>{p.flora.sites['hill-side'].pop();}];
- for(const change of changes){const p=JSON.parse(JSON.stringify(packet));change(p);await assert.rejects(validateClimateWorldSave(p),/Invalid v10 world/);}
+// D5-3a (§21.2, Human review Q1): v11 does not store the flora; it stores its hash and rebuilds it. A save that claims
+// another flora (a changed or removed patch, another rule) is rejected, as is a missing or malformed hash.
+test('B2b: the rebuilt flora must match the saved hash; a changed flora is rejected',async()=>{
+ const world=worlds.forest,packet=await prepareWorldSessionSave(world);
+ assert.equal(world.flora.ruleId,'local-flora-v1');assert.equal(packet.flora,undefined);
+ assert.equal(packet.derivedHashes.flora,await canonicalHashInternal(world.flora));
+ assert.ok(await readWorldSaveV11(JSON.parse(JSON.stringify(packet))));
+ const i=world.flora.sites['hill-side'].findIndex(Boolean);
+ const changes=[f=>{f.sites['hill-side'][i][2]=(f.sites['hill-side'][i][2]+1)%PLANT_ARCHETYPES.length;},
+  f=>{f.sites['hill-side'][i]=null;},f=>{f.ruleId='local-flora-v2';},f=>{f.sites['hill-side'].pop();}];
+ for(const change of changes){const f=JSON.parse(JSON.stringify(world.flora));change(f);const hash=await canonicalHashInternal(f);
+  await assert.rejects(readWorldSaveV11(await resealed(packet,d=>{d.derivedHashes.flora=hash;})),/rebuilt flora differs/);}
+ for(const change of [d=>{delete d.derivedHashes.flora;},d=>{d.derivedHashes.flora=null;},d=>{d.derivedHashes.rule='derived-sha256-canonical-v2';}])
+  await assert.rejects(readWorldSaveV11(await resealed(packet,change)));
 });
 
 test('B2b: the flora module uses no random source and is not read by civilisation code',()=>{

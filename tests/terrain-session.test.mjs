@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SAVE_UNAVAILABLE} from './helpers/save-unavailable.mjs';
-import {createNewEconomicWorld,createNewTerrainWorld} from '../dist/story/new-world.js';
+import {createNewEconomicWorld,createNewArchitectureWorld} from '../dist/story/new-world.js';
+import {WORLD_SAVE_V11_KEY,prepareCheckedWorldSave,writeCheckedWorldSave} from '../dist/story/production-storage.js';
 import {advanceEconomicProductionWorld} from '../dist/irrigation/economic-production-progression-v1.js';
 import {advanceTerrainProductionWorld} from '../dist/terrain/terrain-production-progression-v1.js';
 import {economicProductionSession,terrainProductionSession,enableWorldTerrainDevelopment,advanceWorldSession,advanceWorldSessionAsync,chooseWorldSessionAsync,prepareWorldSessionSave,restoreWorldSession,observeGeneratedWorldSession,worldTerrainDevelopmentAtYear} from '../dist/story/world-session.js';
-import {higherPriorityWorldSaveKeys,decodeWorldSave,encodeWorldSave} from '../dist/story/world-storage.js';
+import {decodeWorldSave,encodeWorldSave} from '../dist/story/world-storage.js';
 
 const old=await createNewEconomicWorld(42),initial=await enableWorldTerrainDevelopment(old);
 test('versioned v7 remains explicit; normal v8 session is owned and future only',async()=>{
@@ -18,10 +18,13 @@ test('versioned v7 remains explicit; normal v8 session is owned and future only'
  assert.throws(()=>terrainProductionSession(structuredClone(initial.review)),/owned|validated/);
 });
 // D5-1b: split from the test above; the save half waits for v11.
-test('normal v8 session is native restorable',{skip:SAVE_UNAVAILABLE},async()=>{
- const packet=await prepareWorldSessionSave(await createNewTerrainWorld(42));assert.equal(packet.version,8);assert.deepEqual(packet,await prepareWorldSessionSave(initial));
+// D5-3a (§21): the normal session is the architecture world; its save is v11. A terrain-only session (v8) is no longer
+// saved, and a copy that is not the owned world is refused.
+test('normal session is native restorable through v11',async()=>{
+ const session=await createNewArchitectureWorld(42),packet=await prepareWorldSessionSave(session);assert.equal(packet.version,11);
  assert.deepEqual(await prepareWorldSessionSave(restoreWorldSession(await decodeWorldSave((await encodeWorldSave(packet)).json))),packet);
- await assert.rejects(()=>prepareWorldSessionSave({...initial,state:structuredClone(initial.state)}),/state differs/);
+ await assert.rejects(()=>prepareWorldSessionSave({...session,architecture:structuredClone(session.architecture)}));
+ await assert.rejects(()=>prepareWorldSessionSave(initial),/unavailable/);
 });
 test('asynchronous session transitions stop at choices and only expose approved ground from the following year',async()=>{
  assert.throws(()=>advanceWorldSession(initial),/asynchronous/);
@@ -35,8 +38,11 @@ test('asynchronous session transitions stop at choices and only expose approved 
  assert.ok(pending.state.pending);const chosen=await chooseWorldSessionAsync(pending,0);assert.ok(!chosen.state.pending);assert.equal(pending.state.pending.options.length>0,true);
  assert.deepEqual((await advanceWorldSessionAsync(chosen)).review.terrainHistory.events.slice(0,pending.review.terrainHistory.events.length),pending.review.terrainHistory.events);
 });
-test('only a successful explicit older save may supersede its higher priority slots',{skip:SAVE_UNAVAILABLE},async()=>{
- assert.deepEqual(higherPriorityWorldSaveKeys(await prepareWorldSessionSave(initial)),['namonaki-story-v9','namonaki-story-v10'],'an explicit v8 save supersedes a stale v9 slot (D2-d)');
- assert.deepEqual(higherPriorityWorldSaveKeys(await prepareWorldSessionSave(old)),['namonaki-story-v8','namonaki-story-v9','namonaki-story-v10']);
+// D5-3a (§21, Human review Q2): there is no slot precedence any more. Only a production (architecture) world is written,
+// to the v11 slot; an older session is not written to any slot, and a held economic world still cannot adopt terrain.
+test('only the production world is written to the browser, to the v11 slot',async()=>{
+ await assert.rejects(()=>prepareCheckedWorldSave(initial.review));await assert.rejects(()=>prepareCheckedWorldSave(old.review));
+ const checked=await prepareCheckedWorldSave((await createNewArchitectureWorld(42)).architecture),written=new Map();
+ assert.equal(writeCheckedWorldSave({setItem:(k,v)=>written.set(k,v)},checked),'saved');assert.deepEqual([...written.keys()],[WORLD_SAVE_V11_KEY]);
  const held=economicProductionSession(advanceEconomicProductionWorld(old.review,1000,'stop'));await assert.rejects(()=>enableWorldTerrainDevelopment(held));
 });

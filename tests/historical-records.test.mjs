@@ -1,7 +1,7 @@
 /** Issue #39 D1: the read-only history of facilities, housing blocks, bridges and waterways (D0 §3, §4, §10 D1). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SAVE_UNAVAILABLE,architectureDigest} from './helpers/save-unavailable.mjs';
+import {architectureDigest} from './helpers/save-unavailable.mjs';
 import {historicalSourceOf,historicalSubjectAt,historicalTargetsAt,historicalSiteIds,housingTargetOfRoofPart,sameHistoricalTarget} from '../dist/story/historical-records.js';
 import {siteAt} from '../dist/story/settlement-history.js';
 import {housingAt} from '../dist/story/housing-history.js';
@@ -207,7 +207,7 @@ test('D1 real world: reading changes nothing',async()=>{
 });
 
 // D5-1b: split from the test above; the save half waits for v11.
-test('D1 real world: reading survives save and restore unchanged',{skip:SAVE_UNAVAILABLE},async()=>{
+test('D1 real world: reading survives save and restore unchanged',async()=>{
  const {session}=await real;
  const before=serializeWorldSave(await prepareWorldSessionSave(session)),src=historicalSourceOf(session);
  const answers=[0,400,800,END].map(y=>historicalSiteIds.flatMap(site=>historicalTargetsAt(src,site,y)));
