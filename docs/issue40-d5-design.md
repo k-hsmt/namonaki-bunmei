@@ -1617,7 +1617,7 @@ S4・S6 は純粋な分離に収まった（生成の規則・保存の契約に
 | `production-storage` | — | 111 / 147 |
 | `main` | — | 202 / 211 |
 
-- v11 の閉包で動的になるのは `architecture/production-v1.ts` の進行の遅延読み込みだけ（進めるときにだけ動く）。
+- v11 の閉包の静的と動的の差は、`architecture/production-v1.ts` が持つ進行（`terrain-production-progression-v1` など）の遅延読み込み（進めるときにだけ読む）。`production-v1.ts` 自体は読み手の静的な閉包に入る（`knownArchitectureWorld`・凍結・台帳の読み取りを使う）。
 - v11 の静的な閉包に残るもの（事実）：`engine/rng.ts`（hash と記録された抽選の照合。`next()` は使わない。下の試験で禁止して確かめた）、`irrigation/route-search-v1.ts`（`spend` などの部品。探索の関数は読み手では呼ばれない：ブラウザの試験 irrigation-production が確かめる）、`episode-*`（検証の作り直し）、`population`。
 
 ### 25.2 memory（S2）と非干渉（S7）
@@ -1632,7 +1632,7 @@ S4・S6 は純粋な分離に収まった（生成の規則・保存の契約に
 
 - 現行の仕様の Node の試験（world-climate・architecture-release・terrain-session・terrain-production-storage・flora-growth・local-flora・season-presentation・civilization-metrics・historical-records）を v11 の入口（`prepareWorldSaveV11`・`openWorldSaveText`・`restoreWorldSaveV11`・`validateWorldSaveV11`、補助 `saveSession`・`openSession`）へ移した。v11 の符号化は `encodeWorldSaveV11`。
 - 消した入口：`world-storage` の `findWorldSave`・`storeWorldSave`・`higherPriorityWorldSaveKeys`（本番・現行の試験・検証から使われていないことを確かめた）。
-- **消していない入口（事実と理由）**：`prepareWorldSessionSave`・`restoreWorldSession`・`decodeWorldSave` は、旧い世界（v5〜v8）の下位の層の Node の試験（vegetation・terrain-session の v7・irrigation-* など）と、過去の監査・プレビューのスクリプト（Node の試験・スクリプトで 12・21・38 本前後。うち 13 本は過去の Issue の監査で v11 の世界にも使う）が使う。これらを消すと、下位の層の試験と過去の監査の再現を失うので、今回は残した。v11 の世界をこれらで扱う試験は無くなった。残りを消すか（試験と監査の書き換え・廃止）は Human の判断（§25.9）。
+- **消していない入口（事実と理由）**：`prepareWorldSessionSave`・`restoreWorldSession`・`decodeWorldSave` は、旧い世界（v5〜v8）の下位の層の Node の試験（vegetation・terrain-session の v7・irrigation-* など）と、過去の監査・プレビューのスクリプト（使うファイルの数：`prepareWorldSessionSave` は試験 3・スクリプト 14、`restoreWorldSession` は試験 7・スクリプト 21、`decodeWorldSave` は試験 15・スクリプト 38。スクリプトの一部は過去の Issue の監査で、v11 の世界にも使う）が使う。これらを消すと、下位の層の試験と過去の監査の再現を失うので、今回は残した。v11 の世界をこれらで扱う試験は無くなった。残りを消すか（試験と監査の書き換え・廃止）は Human の判断（§25.9）。
 - §23.4 の「本番の画面から届かないモジュール」（旧い保存の形式・試行・旧い描画・旧い engine）の削除は、使う試験が多く（8〜11 本）、性質の対応表を作る作業が大きいので、今回はしていない（未実施。§25.9）。
 - `decodeWorldSaveText` は、文字列でない値に「Stored world is not a text」を返す（容量超過の誤りと分けた）。試験を追加した。
 - `scripts/audit-generated-longrun.mjs`：`storeWorldSave`・`findWorldSave` の代わりに v5 の保存を枠へ直接書いて読む形にした（**実行していない**。1万年の長い監査のため）。
@@ -1685,7 +1685,23 @@ S4・S6 は純粋な分離に収まった（生成の規則・保存の契約に
 ### 25.6 被覆の調査（§24.7）
 
 - `scripts/survey-issue40-d5-2a-coverage.mjs`：パスをスクリプトの位置からの参照にした。各段で操作の完了を確かめる（巻き戻しの年の表示、地点の選択と地名、調べるで対象が選ばれたこと、現在への復帰、保存の文言、ファイルを開いた文言、年が進んだこと）。待機の失敗は例外で止まり、成功として記録しない。ページの誤りがあれば非 0 で終わる。追加した段：ファイルの読み込み、その後の過去の観測。
-- 結果：§25.8。
+- 「調べる」の段：場面の8点のクリックでは対象が選ばれなかった（0/8。座標を対象の画素から求めていないため。画素のクリックで選べることはブラウザの試験 historical-inspector が全対象で確かめる）。そのため「この土地の記録から調べる」の一覧（本番のもう一つの選び方）で対象を開き、開いたことを確かめた。
+- 結果（seed 42・1200年、v11、Chromium。事実）：
+
+| 段 | 完了の確認 | 動いたモジュール数 | 生成側に見える名前で動いたもの |
+|---|---|---|---|
+| boot | 1,200年を表示 | 128 | `production-v1`（凍結・台帳の読み取り・`knownArchitectureWorld`）、`engine/rng`（`hash01`）、`rng-phase-diagnostics`（記録された抽選の照合）、`route-search-v1`（`spend`） |
+| rewind（300・600・1150・1199年） | 各年の表示 | 67 | `knownArchitectureWorld` のみ |
+| site（3地点） | 地点と地名 | 66 | 同上 |
+| inspect | 一覧 29件、対象を表示 | 66 | 同上 |
+| return | 1200年 | 64 | 同上 |
+| save | 保存の文言 | 97 | boot と同じ読み取りの照合（書く前の読み直し） |
+| file | ファイルを開いた文言・1200年 | 122 | 同上 |
+| past-after-file | 600年→1200年 | 64 | `knownArchitectureWorld` のみ |
+| step | 1,200年→1,207年 | 123 | `world-session`（`advanceWorldSessionAsync`）、`engine`、`SeededRng`（`next`×65）、`society`、`settlement-recovery`、`civilization-rule`、`generated-public-space-review`、`production-v1` の進行 |
+
+- 結論（事実の範囲）：進行の処理（engine・`SeededRng.next`・規則・社会・公共空間の生成）が動いたのは「時を進める」の段だけ。起動・観測・地点・調べる・保存・ファイルでは動いていない。§23.2 の「保存・読み込みで生成の処理が動く」ように見えた分は、記録された抽選の照合（`rng-phase-diagnostics`・`hash01`）と経路の費用の部品（`spend`）で、進行ではない。
+- 呼び出しの回数（凍結 3,587 回など）は処理の時間を表さない。時間の内訳は D5-3c で測る。
 - していないこと：選択待ちの保存・復帰（ブラウザの試験 observations・historical-inspector が確かめる）、E1 の単独の読み取り、過去の景観・画素の判定（ブラウザの試験 h2c・observations・historical-inspector が確かめる）は被覆の調査には入れていない。
 
 ### 25.7 D5-3c への申し送り

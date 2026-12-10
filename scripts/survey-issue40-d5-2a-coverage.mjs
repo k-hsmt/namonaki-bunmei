@@ -29,9 +29,14 @@ try{
  await phase('site',async()=>{const n=await page.locator('#site-select option').count();if(n<1)throw Error('no site');const places=[];
   for(let i=0;i<n;i++){await page.selectOption('#site-select',{index:i});await page.waitForFunction(i=>document.getElementById('site-select').selectedIndex===i,i);const p=(await page.textContent('#scene-place')).trim();if(!p)throw Error('no place shown for site '+i);places.push(p);}
   return {sites:n,places};});
- await phase('inspect',async()=>{await page.click('#inspect-toggle');await page.waitForFunction(()=>!document.getElementById('inspector').hidden);const box=await page.locator('#scene').boundingBox();let picked=0;
-  for(const [fx,fy] of [[.3,.6],[.5,.55],[.7,.65],[.45,.7],[.2,.7],[.6,.75],[.8,.7],[.4,.5]]){await page.mouse.click(box.x+box.width*fx,box.y+box.height*fy);await page.waitForTimeout(200);if(await page.evaluate(()=>!document.getElementById('inspector-subject').hidden))picked++;}
-  if(!picked)throw Error('no subject was picked at any point');await page.click('#inspect-toggle');return {picked};});
+ await phase('inspect',async()=>{await page.click('#inspect-toggle');await page.selectOption('#site-select',{index:0});await page.waitForFunction(()=>document.getElementById('site-select').selectedIndex===0);await page.waitForFunction(()=>!document.getElementById('inspector').hidden);
+  // mouse events only reach what is inside the viewport (as in tests/browser/historical-inspector.test.mjs)
+  await page.evaluate(()=>document.getElementById('scene').scrollIntoView({block:'center'}));const box=await page.locator('#scene').boundingBox();let picked=0;
+  for(const [fx,fy] of [[.3,.6],[.5,.55],[.7,.65],[.45,.7],[.2,.7],[.6,.75],[.8,.7],[.4,.5]]){await page.mouse.click(box.x+box.width*fx,box.y+box.height*fy);await page.waitForTimeout(200);if(await page.evaluate(()=>!document.getElementById('inspector-subject').hidden||!document.getElementById('inspector-candidates').hidden))picked++;}
+  // the records list is the other production way to choose a subject; it must also open one
+  await page.evaluate(()=>{document.getElementById('inspector-records').open=true;});const listed=await page.locator('#inspector-visible button').count();
+  if(listed){await page.locator('#inspector-visible button').first().click();await page.waitForFunction(()=>!document.getElementById('inspector-subject').hidden);}
+  if(!picked&&!listed)throw Error('no subject was picked at any point');await page.click('#inspect-toggle');return {clicksPicked:picked,listed};});
  await phase('return',async()=>{const live=await page.evaluate(()=>!document.getElementById('return-now').offsetParent);if(live)throw Error('not viewing the past before the return');
   await page.click('#return-now');await label(years);return {year:years};});
  await phase('save',async()=>{await page.click('#save');await fb('ブラウザに保存しました');return {saved:true};});
