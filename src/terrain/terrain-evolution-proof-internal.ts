@@ -7,8 +7,9 @@ import {validateTerrainRecord} from './terrain-record.js';
 import {validateRiverReaches} from './river-reaches-review.js';
 import {validatePlans,decodeReviewPartsInternal,validateDecodedReviewPartsInternal} from '../story/generated-save-draft-review.js';
 import {terrainChangeTrialBoundary,terrainProductionBoundary,economicProductionBoundary} from '../story/trial-boundary.js';
-import {productionPlacementPolicy,parseWorldSaveAsync,type GeneratedWorldSave} from '../story/world-save.js';
-import {lastObservedYear} from '../story/engine.js';
+import {productionPlacementPolicy} from './placement-policy-v1.js';
+import {parseProductionV6Async} from '../story/production-origin-v6.js';
+import {lastObservedYear} from '../story/civilization-state-read.js';
 import {validateCoupledVegetation} from '../environment/history-v1.js';
 import {vegetationSourceEvents,vegetationPatchPlot,type VegetationEvent} from '../vegetation/history-v1.js';
 import {recordedEnvironmentStateInternal,productionChannelAt} from '../irrigation/production-history-v1.js';
@@ -84,7 +85,7 @@ export async function verifyTerrainEvolutionInternal(rawWorld:unknown,rawHistory
  // The carried D3 prefix remains anchored to its original validated v6 introduction.
  const candidate=hydrateEconomicOriginInternal({origin:economicCoupling.originPrefix,initialEconomy:economicCoupling.initialEconomy,world:terrainEvolutionViewInternal(world)},economicOriginDialect).save,introduced=economicCoupling.introducedYear,{terrainChangeBoundary:__,terrainPolicyBoundary:___,...plainReview}=review;
  const original={format:'generated-bridge-review' as const,status:'review-only' as const,review:{...plainReview,state:candidate.state as typeof state,placements:review.placements.filter(p=>p.builtYear<=introduced),bridgeReview:{...review.bridgeReview!,bridges:review.bridgeReview!.bridges.filter(b=>b.builtYear<=introduced)}},environment:candidate.environment,vegetation:candidate.vegetation,irrigation:candidate.irrigation};
- const reconstructed={...candidate,environment:{...candidate.environment!,current:{...recordedEnvironmentStateInternal(original,introduced,true),channel:productionChannelAt(original,introduced).channel}}},origin=await parseWorldSaveAsync(JSON.stringify(reconstructed)) as GeneratedWorldSave;
+ const reconstructed={...candidate,environment:{...candidate.environment!,current:{...recordedEnvironmentStateInternal(original,introduced,true),channel:productionChannelAt(original,introduced).channel}}},origin=await parseProductionV6Async(JSON.stringify(reconstructed));
  if(origin.version!==6||origin.state.pending||origin.state.year!==introduced||origin.state.rngState!==c.originRngState||await reviewBaseHash(origin)!==c.originHash)throw Error('Carried economic origin differs');
  await verifyRecordedEconomyInternal({...economicCoupling,choiceProtocol:rule.choiceProtocol,...(rule.economy?{ruleEconomy:rule.economy(review)}:{}),...(rule.choices?{ruleChoices:rule.choices}:{}),world:terrainEvolutionViewInternal(world)},origin);
  return world;

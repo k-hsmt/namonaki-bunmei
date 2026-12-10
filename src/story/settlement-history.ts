@@ -1,4 +1,5 @@
-import { siteNames, type Practice, type Society, type SocialRecord } from './society.js';
+import { siteNames } from './society-names.js';
+import type { Practice, Society, SocialRecord } from './society.js';
 import { settlements } from './population.js';
 import type {CivicFoundation} from './civic-architecture.js';
 

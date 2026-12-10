@@ -3,7 +3,7 @@ import {mkdtemp,writeFile} from 'node:fs/promises';import {tmpdir} from 'node:os
 import {createNewIrrigatedWorld} from '../dist/story/new-world.js';
 import {advanceGeneratedBridgeReview} from '../dist/story/generated-bridge-review.js';
 import {createGeneratedWorldSave,serializeWorldSave,parseWorldSaveAsync,validateWorldSave,ECONOMIC_WORLD_SAVE_KEY,IRRIGATED_WORLD_SAVE_KEY} from '../dist/story/world-save.js';
-import {encodeWorldSave,decodeWorldSave,findWorldSave,storeWorldSave} from '../dist/story/world-storage.js';
+import {encodeWorldSave,decodeWorldSave} from '../dist/story/world-storage.js';
 import {introduceEconomicProduction,advanceEconomicProductionWorld,chooseEconomicProductionWorld} from '../dist/irrigation/economic-production-progression-v1.js';
 import {prepareEconomicProductionSave,parseEconomicProductionSave} from '../dist/irrigation/economic-production-storage-v1.js';
 import {restoreEconomicProductionSave,validateEconomicProductionSave} from '../dist/irrigation/economic-production-history-v1.js';
@@ -40,11 +40,8 @@ test('v7 reader rejects recomputed-checksum tampering in coefficients, sources, 
  const p=JSON.parse(plain);p.state.food++;await assert.rejects(()=>validateEconomicProductionSave(p),/commitment/);
  const changed=JSON.parse(plain),reading=validateEconomicProductionSave(changed);changed.state.food=999;assert.ok(serializeWorldSave(await reading)===plain);
 });
-test('versioned discovery stops on corrupt v7 and v7 writes preserve the old key',async()=>{
- const old=JSON.stringify(createGeneratedWorldSave(initial)),data=new Map([[IRRIGATED_WORLD_SAVE_KEY,old]]);
- await storeWorldSave({setItem:(k,v)=>data.set(k,v)},save);assert.equal(data.get(IRRIGATED_WORLD_SAVE_KEY),old);assert.ok(data.has(ECONOMIC_WORLD_SAVE_KEY));assert.equal((await findWorldSave(k=>data.get(k)??null)).version,7);
- await assert.rejects(()=>findWorldSave(k=>k==='namonaki-story-v10'||k==='namonaki-story-v9'||k==='namonaki-story-v8'?null:k===ECONOMIC_WORLD_SAVE_KEY?'broken':old));
- const failed=await storeWorldSave({setItem(){throw Error('quota');}},save);assert.equal(failed.status,'not-saved');assert.ok(failed.exportJson===plain);
+// D5-2a Q2 (§25): the v7 browser slot search and write were removed; the v7 envelope itself is still checked here.
+test('the v7 envelope rejects another version, mode, size or field',async()=>{
  const envelope=JSON.parse((await encodeWorldSave(save)).json);for(const mutate of [p=>p.version=6,p=>p.mode='legacy-fixed',p=>p.uncompressedBytes--,p=>p.extra=1]){const bad=structuredClone(envelope);mutate(bad);await assert.rejects(()=>decodeWorldSave(JSON.stringify(bad)));}
 });
 test('native v7 reader and rewrite run with writers, climate producers, search and RNG advance blocked',async()=>{

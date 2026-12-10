@@ -1,14 +1,10 @@
 import { settlements } from './population.js';
+import { practiceNames, siteNames } from './society-names.js';
+export { practiceNames, siteNames };
 
-export const practiceNames = {
-  granary: '共同備蓄',
-  council: '寄り合い',
-  archive: '記録の慣習',
-} as const;
 
 type PracticeKind = keyof typeof practiceNames;
 const kinds = Object.keys(practiceNames) as PracticeKind[];
-export const siteNames = ['川辺', '丘陵', '入り江'] as const;
 
 export interface Practice {
   kind: PracticeKind;

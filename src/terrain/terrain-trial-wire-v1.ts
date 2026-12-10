@@ -1,6 +1,6 @@
 /** Dedicated D4 recorded wire. A persistent land marker survives ordinary shape adapters. */
 import {captureGeneratedLandFoundations} from '../story/generated-land-foundations-review.js';
-import {productionPlacementPolicy} from '../story/world-save.js';
+import {productionPlacementPolicy} from './placement-policy-v1.js';
 import {economicTuplesInternal} from '../irrigation/economic-tuples-internal.js';
 import {terrainChangeTrialBoundary} from '../story/trial-boundary.js';
 import {knownTerrainTrialWorldInternal} from './terrain-trial-owned-internal.js';

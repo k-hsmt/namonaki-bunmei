@@ -37,7 +37,7 @@
  */
 import {defineEpisodeSet,type EpisodeDefinition,type EpisodeYear,type EvidenceRef,type ActiveEpisode,type EpisodeProposal} from './episodes.js';
 import type {RecordEntry} from './engine.js';
-import {siteNames,practiceNames} from './society.js';
+import {siteNames,practiceNames} from './society-names.js';
 import {siteAt} from './settlement-history.js';
 
 export const SOCIETY_EPISODE_D3D=Object.freeze({coverage:.85,cohesion:52,easedYears:5,settledYears:20});

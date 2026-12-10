@@ -2,16 +2,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {architectureDigest} from './helpers/save-unavailable.mjs';
-import {readWorldSaveV11,resealed} from './helpers/world-save-v11.mjs';
+import {readWorldSaveV11,validateWorldSaveV11,resealed,saveSession,openSession} from './helpers/world-save-v11.mjs';
 import {canonicalHashInternal} from '../dist/story/world-save-v11.js';
 import {WORLD_SAVE_V11_KEY,inspectWorldSlots,prepareCheckedWorldSave,writeCheckedWorldSave,openWorldSaveText,rawSlotFile,OldWorldSaveError} from '../dist/story/production-storage.js';
 import {generateClimateBaseline,BIOME_KINDS} from '../dist/climate/initial-climate-v1.js';
 import {CLIMATE_WORLD_SAVE_KEY} from '../dist/climate/climate-world-v1.js';
 import {createNewArchitectureWorld} from '../dist/story/new-world.js';
 import {advanceArchitectureWorld} from '../dist/architecture/production-v1.js';
-import {architectureProductionSession,advanceWorldSessionAsync,prepareWorldSessionSave,restoreWorldSession} from '../dist/story/world-session.js';
-import {ARCHITECTURE_WORLD_SAVE_KEY,parseWorldSaveAsync,serializeWorldSave,validateWorldSave} from '../dist/story/world-save.js';
-import {decodeWorldSave} from '../dist/story/world-storage.js';
+import {architectureProductionSession,advanceWorldSessionAsync} from '../dist/story/world-session.js';
+import {ARCHITECTURE_WORLD_SAVE_KEY} from '../dist/story/save-slot-keys.js';
 import * as Prototype from '../scripts/lib/climate-prototype.mjs';
 
 const world=await createNewArchitectureWorld(42);
@@ -42,14 +41,14 @@ test('B2a: the climate does not touch the civilisation — the v9 world inside v
 
 // D5-3a (§21): the climate is rebuilt from the seed and checked by its hash in the v11 save.
 test('B2a: v11 saves round-trip through storage, compression and JSON export with the climate rebuilt',async()=>{
- const packet=await prepareWorldSessionSave(world);
- assert.equal(packet.version,11);assert.equal(validateWorldSave(packet),packet);assert.equal(packet.climate,undefined);
+ const packet=await saveSession(world);
+ assert.equal(packet.version,11);assert.deepEqual(await validateWorldSaveV11(JSON.parse(JSON.stringify(packet))),packet);assert.equal(packet.climate,undefined);
  assert.equal(packet.derivedHashes.climate,await canonicalHashInternal(world.climate));
  const checked=await prepareCheckedWorldSave(world.architecture);
- const back=restoreWorldSession(await decodeWorldSave(checked.stored));
+ const back=await openSession(checked.stored);
  assert.ok(back.architecture);assert.deepEqual(back.climate,world.climate);
- assert.deepEqual(await prepareWorldSessionSave(back),packet);
- assert.deepEqual(await prepareWorldSessionSave(restoreWorldSession(await parseWorldSaveAsync(serializeWorldSave(packet)))),packet,'JSON export / file import');
+ assert.deepEqual(await saveSession(back),packet);
+ assert.deepEqual(await saveSession(await openSession(JSON.stringify(packet))),packet,'JSON export / file import');
  const data=new Map([[CLIMATE_WORLD_SAVE_KEY,'{"version":10}']]);
  assert.equal(writeCheckedWorldSave({setItem:(k,v)=>data.set(k,v)},checked),'saved');
  assert.deepEqual([...data.keys()].sort(),[CLIMATE_WORLD_SAVE_KEY,WORLD_SAVE_V11_KEY].sort());
@@ -60,7 +59,7 @@ test('B2a: v11 saves round-trip through storage, compression and JSON export wit
 // D5-3a (§21.2): a save claiming another climate (changed, from another seed, another rule) is rejected; so is a
 // missing or malformed derived hash, an extra field and another schema version.
 test('B2a: a changed, missing or unknown climate record is rejected',async()=>{
- const packet=await prepareWorldSessionSave(world);
+ const packet=await saveSession(world);
  assert.ok(await readWorldSaveV11(JSON.parse(JSON.stringify(packet))));
  const climates=[
   c=>{c.temperatureIndex+=1;},
@@ -91,5 +90,5 @@ test('B2a: earlier saves (v9, v10) are reported, not opened, and the saved value
   assert.equal(data.get(ARCHITECTURE_WORLD_SAVE_KEY),json,'reading does not remove or rewrite the old save');
  }
  // A v11 packet built from the same world is accepted.
- assert.equal((await prepareWorldSessionSave(world)).version,11);
+ assert.equal((await saveSession(world)).version,11);
 });

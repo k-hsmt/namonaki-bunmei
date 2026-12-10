@@ -1,6 +1,6 @@
 /** Environment writer. Only explicit new worlds generate new trend controls. */
 import {terrainHash} from '../terrain/terrain-hash-v1.js';
-import {lastObservedYear} from '../story/engine.js';
+import {lastObservedYear} from '../story/civilization-state-read.js';
 import type {GeneratedFacilityReview} from '../story/generated-facility-review.js';
 import {syncVegetationHistory,freezeVegetation,type VegetationHistory} from '../vegetation/history-v1.js';
 import {environmentRunner,initialEnvironment,landUseEvents,type ClimateTarget,type EnvironmentHistory,type CoupledVegetation} from './model-v1.js';

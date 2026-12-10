@@ -2,7 +2,7 @@ import {economicProductionViewInternal} from './economic-production-view-interna
 /** Dedicated production writer. No public C2 progression, codec or ownership calls. */
 import {economicProductionBoundary,assertProductionBoundary} from '../story/trial-boundary.js';
 import {createGeneratedWorldSave,restoreGeneratedWorld,validateWorldSave,type GeneratedWorldSave} from '../story/world-save.js';
-import {lastObservedYear} from '../story/engine.js';
+import {lastObservedYear} from '../story/civilization-state-read.js';
 import {createRegionalEconomy} from '../story/regional-economy.js';
 import {coupledChoiceBinding} from '../story/coupled-choice-binding-internal.js';
 import {regions} from '../story/population.js';

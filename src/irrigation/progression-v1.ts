@@ -1,7 +1,7 @@
 /** Explicit independent trial writer; production progression is only advanced through its existing API. */
 import {advanceGeneratedBridgeReview,chooseGeneratedBridgeReview,chooseAutomaticallyGeneratedBridgeReview,type GeneratedBridgeReview} from '../story/generated-bridge-review.js';
 import {createGeneratedWorldSave,restoreGeneratedWorld} from '../story/world-save.js';
-import {lastObservedYear} from '../story/engine.js';
+import {lastObservedYear} from '../story/civilization-state-read.js';
 import {proposeIrrigation} from './geometry-v1.js';
 import {replayIrrigation} from './replay-v1.js';
 import {ownIrrigationReview,knownIrrigationReview,validateControls} from './history-v1.js';

@@ -33,7 +33,7 @@
 import {defineEpisodeSet,type EpisodeDefinition,type EpisodeYear,type EvidenceRef,type ActiveEpisode,type EpisodeProposal} from './episodes.js';
 import {links} from './regional-economy.js';
 import {siteAt} from './settlement-history.js';
-import {siteNames} from './society.js';
+import {siteNames} from './society-names.js';
 
 export const TRADE_EPISODE_D3B=Object.freeze({recentTradeYears:20,stableYears:20,failureYears:15,convertYears:20,abandonYears:50,coverage:.9,recoveryYears:5});
 export type TradeResponse='joint-upkeep'|'alternative-route'|'local-storage';

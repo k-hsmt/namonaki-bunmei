@@ -4,8 +4,9 @@ import {createNewEconomicWorld,createNewArchitectureWorld} from '../dist/story/n
 import {WORLD_SAVE_V11_KEY,prepareCheckedWorldSave,writeCheckedWorldSave} from '../dist/story/production-storage.js';
 import {advanceEconomicProductionWorld} from '../dist/irrigation/economic-production-progression-v1.js';
 import {advanceTerrainProductionWorld} from '../dist/terrain/terrain-production-progression-v1.js';
-import {economicProductionSession,terrainProductionSession,enableWorldTerrainDevelopment,advanceWorldSession,advanceWorldSessionAsync,chooseWorldSessionAsync,prepareWorldSessionSave,restoreWorldSession,observeGeneratedWorldSession,worldTerrainDevelopmentAtYear} from '../dist/story/world-session.js';
-import {decodeWorldSave,encodeWorldSave} from '../dist/story/world-storage.js';
+import {economicProductionSession,terrainProductionSession,enableWorldTerrainDevelopment,advanceWorldSession,advanceWorldSessionAsync,chooseWorldSessionAsync,prepareWorldSessionSave,observeGeneratedWorldSession,worldTerrainDevelopmentAtYear} from '../dist/story/world-session.js';
+import {saveSession,openSession} from './helpers/world-save-v11.mjs';
+import {encodeWorldSaveV11} from '../dist/story/world-save-envelope.js';
 
 const old=await createNewEconomicWorld(42),initial=await enableWorldTerrainDevelopment(old);
 test('versioned v7 remains explicit; normal v8 session is owned and future only',async()=>{
@@ -21,9 +22,9 @@ test('versioned v7 remains explicit; normal v8 session is owned and future only'
 // D5-3a (§21): the normal session is the architecture world; its save is v11. A terrain-only session (v8) is no longer
 // saved, and a copy that is not the owned world is refused.
 test('normal session is native restorable through v11',async()=>{
- const session=await createNewArchitectureWorld(42),packet=await prepareWorldSessionSave(session);assert.equal(packet.version,11);
- assert.deepEqual(await prepareWorldSessionSave(restoreWorldSession(await decodeWorldSave((await encodeWorldSave(packet)).json))),packet);
- await assert.rejects(()=>prepareWorldSessionSave({...session,architecture:structuredClone(session.architecture)}));
+ const session=await createNewArchitectureWorld(42),packet=await saveSession(session);assert.equal(packet.version,11);
+ assert.deepEqual(await saveSession(await openSession((await encodeWorldSaveV11(packet)).json)),packet);
+ await assert.rejects(()=>saveSession({...session,architecture:structuredClone(session.architecture)}));
  await assert.rejects(()=>prepareWorldSessionSave(initial),/unavailable/);
 });
 test('asynchronous session transitions stop at choices and only expose approved ground from the following year',async()=>{

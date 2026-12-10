@@ -4,18 +4,18 @@ export type RecordedPrefixObserver=(year:number,prefix:{channel:ChannelState|nul
 import {assertProductionBoundary} from '../story/trial-boundary.js';
 /** Production reader and deterministic replay. No writer, proposal search or climate generator. */
 import type {GeneratedBridgeReview} from '../story/generated-bridge-review.js';
-import {lastObservedYear} from '../story/engine.js';
+import {lastObservedYear} from '../story/civilization-state-read.js';
 import {wireObject,sameWire} from '../story/generated-state-review.js';
 import {initialEnvironment,environmentRunner,irrigationEnvironmentRunner,type EnvironmentHistory,type EnvironmentState,type IrrigationPatchEffects,type CoupledVegetation,landUseEvents} from '../environment/model-v1.js';
 import {environmentProjection} from '../environment/history-v1.js';
 import type {RecordSite} from '../terrain/terrain-record-types.js';
 import {irrigationSourcesFromWorld,type IrrigationSources} from './sources-v1.js';
 import {channelLifecycle,type NewChannelDecision} from './lifecycle-v1.js';
-import {channelStateAt} from './replay-v1.js';
+import {channelStateAt} from './channel-state-v1.js';
 import {irrigationEffects,channelPatches} from './ecology-v1.js';
 import {validateIrrigationGeometry} from './geometry-v1.js';
 import {freezeReview} from './wire-v1.js';
-import {checkAttempt} from './history-v1.js';
+import {checkAttempt} from './attempt-review-v1.js';
 import {kernelGeometry,productionGeometry,type ProductionIrrigation,type ChannelView} from './production-types-v1.js';
 const owned=new WeakSet<object>(),sources=new WeakMap<object,IrrigationSources>(),past=new WeakMap<object,Map<number,EnvironmentState>>();
 export const climateRule=(e:EnvironmentHistory)=>e.ruleId==='environment-irrigated-v1'?e.climateRule!:e.ruleId;

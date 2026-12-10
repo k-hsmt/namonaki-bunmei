@@ -40,7 +40,7 @@
  */
 import type {CivilizationState,RecordEntry} from './engine.js';
 import {episodesAt,type EpisodeTransition,type EpisodeKind} from './episodes.js';
-import {siteNames} from './society.js';
+import {siteNames} from './society-names.js';
 
 export const OSCILLATIONS:Readonly<Partial<Record<EpisodeKind,readonly string[]>>>=Object.freeze({
  food:Object.freeze(['supply-relapsed','supply-recovering']),society:Object.freeze(['burden-eased','burden-returned'])});

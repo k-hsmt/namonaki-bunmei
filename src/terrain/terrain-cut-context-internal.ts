@@ -1,10 +1,10 @@
 /** As-of agricultural source adapter. Caller owns and validates the whole D4 world. */
 import type {GeneratedFacilityReview} from '../story/generated-facility-review.js';
-import {lastObservedYear} from '../story/engine.js';
+import {lastObservedYear} from '../story/civilization-state-read.js';
 import {siteAt} from '../story/settlement-history.js';
 import {housingAt} from '../story/housing-history.js';
 import {publicSpacesAt} from '../story/public-space-history.js';
-import {selectReviewReservations} from './facility-plan-review.js';
+import {selectReviewReservations} from './facility-reservation-review.js';
 import {southEntrance} from './ground-access-review.js';
 import {resolveTerrainAtYear,type TerrainHistory} from './terrain-revision-v1.js';
 import type {TerrainCutContext} from './terrain-earthwork-v1.js';

@@ -8,8 +8,8 @@ import {housingAt} from '../dist/story/housing-history.js';
 import {productionChannelAt} from '../dist/irrigation/production-history-v1.js';
 import {createNewArchitectureWorld} from '../dist/story/new-world.js';
 import * as P from '../dist/architecture/production-v1.js';
-import {architectureProductionSession,observeGeneratedWorldSession,prepareWorldSessionSave,restoreWorldSession} from '../dist/story/world-session.js';
-import {parseWorldSaveAsync,serializeWorldSave} from '../dist/story/world-save.js';
+import {architectureProductionSession,observeGeneratedWorldSession} from '../dist/story/world-view.js';
+import {saveSession,openSession} from './helpers/world-save-v11.mjs';
 
 // ---- plain-data source (the reader is structural) ----
 const R=(id,year,kind,buildingId)=>({id,year,kind,...(buildingId?{buildingId}:{})});
@@ -209,9 +209,9 @@ test('D1 real world: reading changes nothing',async()=>{
 // D5-1b: split from the test above; the save half waits for v11.
 test('D1 real world: reading survives save and restore unchanged',async()=>{
  const {session}=await real;
- const before=serializeWorldSave(await prepareWorldSessionSave(session)),src=historicalSourceOf(session);
+ const before=JSON.stringify(await saveSession(session)),src=historicalSourceOf(session);
  const answers=[0,400,800,END].map(y=>historicalSiteIds.flatMap(site=>historicalTargetsAt(src,site,y)));
- const restored=restoreWorldSession(await parseWorldSaveAsync(before));
+ const restored=await openSession(before);
  assert.deepEqual([0,400,800,END].map(y=>historicalSiteIds.flatMap(site=>historicalTargetsAt(historicalSourceOf(restored),site,y))),answers);
 });
 

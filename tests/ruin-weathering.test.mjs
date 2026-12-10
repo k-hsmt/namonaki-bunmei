@@ -137,5 +137,5 @@ test('D1a: clocks are validated and drawing is deterministic without any random 
 test('D2: the live scene weathers buildings only through the architecture painter and the world session',()=>{
  const walk=d=>readdirSync(d).flatMap(f=>{const p=join(d,f);return statSync(p).isDirectory()?walk(p):[p];});
  const users=walk('src').filter(f=>!f.startsWith(join('src','ruin'))&&/ruin\/ruin-(weathering|history)-v1/.test(readFileSync(f,'utf8'))).sort();
- assert.deepEqual(users,[join('src','architecture','scene-v1.ts'),join('src','story','world-session.ts')]);
+ assert.deepEqual(users,[join('src','architecture','scene-v1.ts'),join('src','story','world-view.ts')]);
 });

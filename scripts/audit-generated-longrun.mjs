@@ -101,8 +101,8 @@ try{
  for(const row of report.cases){
   const json=await readFile(`${out}/seed${row.seed}_year10000_save.json`,'utf8');
   const render=async ({json,districts,expectedHash})=>{
-   const {decodeWorldSave,storeWorldSave,findWorldSave}=await import('/story/world-storage.js');
-   const {WORLD_SAVE_KEY,restoreGeneratedWorld}=await import('/story/world-save.js');
+   const {decodeWorldSave,encodeWorldSave}=await import('/story/world-storage.js');
+   const {WORLD_SAVE_KEY,IRRIGATED_WORLD_SAVE_KEY,restoreGeneratedWorld}=await import('/story/world-save.js');const WORLD_SAVE_SLOT=IRRIGATED_WORLD_SAVE_KEY;
    const {observeGeneratedSceneReview}=await import('/scene/generated-scene-review.js');
    const {drawGeneratedSceneReview}=await import('/scene/draw-generated-review.js');
    const {decodeRecordPhysics}=await import('/terrain/terrain-record-raster-v1.js');
@@ -110,9 +110,10 @@ try{
    const digest=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(value))))).map(b=>b.toString(16).padStart(2,'0')).join('');
    const save=await decodeWorldSave(json);if(await digest(save.state)!==expectedHash)throw Error('Browser decode changed full state');
    const old=localStorage.getItem('namonaki-story-v4');if(!old)throw Error('Missing legacy coexistence baseline');
-   if((await storeWorldSave(localStorage,save)).status!=='saved')throw Error('10000-year production save exceeded quota');
+   // D5-2a Q2 (§25): the v5 slot search/write were removed; the v5 save is written to and read from its slot directly.
+   localStorage.setItem(WORLD_SAVE_SLOT,(await encodeWorldSave(save)).json);
    if(localStorage.getItem('namonaki-story-v4')!==old)throw Error('Saving changed the original legacy key');
-   const reopened=await findWorldSave(k=>localStorage.getItem(k));if(await digest(reopened.state)!==expectedHash)throw Error('localStorage reopen changed state');
+   const reopened=await decodeWorldSave(localStorage.getItem(WORLD_SAVE_SLOT));if(await digest(reopened.state)!==expectedHash)throw Error('localStorage reopen changed state');
    const outer=restoreGeneratedWorld(reopened),frames=[];
    for(let index=0;index<3;index++)for(const year of districts[index].years){
     const o=observeGeneratedSceneReview(outer,year,index),canvas=document.createElement('canvas');drawGeneratedSceneReview(canvas,o);const raw=canvas.toDataURL();

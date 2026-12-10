@@ -2,7 +2,7 @@
 import type {RecordSite} from '../terrain/terrain-record-types.js';
 import type {GroundPlot} from '../terrain/ground-access-review.js';
 import type {GeneratedFacilityReview} from '../story/generated-facility-review.js';
-import {lastObservedYear} from '../story/engine.js';
+import {lastObservedYear} from '../story/civilization-state-read.js';
 import {wireObject} from '../story/generated-state-review.js';
 import {readOwnedRecordPhysics} from '../terrain/owned-record-physics.js';
 export const vegetationSites=['river-bank','hill-side','coast-inlet'] as const;

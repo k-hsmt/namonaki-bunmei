@@ -1,7 +1,7 @@
-import {lastObservedYear,type CivilizationState} from '../story/engine.js';
+import {lastObservedYear,type CivilizationState} from '../story/civilization-state-read.js';
 import {observationAt} from '../story/observations.js';
 import {scaleNames, siteAt} from '../story/settlement-history.js';
-import {siteNames} from '../story/society.js';
+import {siteNames} from '../story/society-names.js';
 import type {CivicFoundation} from '../story/civic-architecture.js';
 import {publicSpacesAt,type PublicSpace} from '../story/public-space-history.js';
 

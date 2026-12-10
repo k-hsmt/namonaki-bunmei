@@ -3,7 +3,7 @@ import {terrainForReviewAtInternal} from './terrain-review-binding-internal.js';
 import type {GeneratedFacilityReview} from './generated-facility-review.js';
 import type {RecordSite,RecordPoint} from '../terrain/terrain-record-types.js';
 import {siteAt} from './settlement-history.js';
-import {selectReviewReservations} from '../terrain/facility-plan-review.js';
+import {selectReviewReservations} from '../terrain/facility-reservation-review.js';
 import {reviewGroundAccess,groundContextWindows,groundReachParents,type GroundPlot,type GroundPurpose,type GroundOccupation,type GroundReviewContext} from '../terrain/ground-access-review.js';
 import {bridgeOccupancy,bridgeCrossing,type ValidatedBridgeGeometry} from '../terrain/bridge-geometry-review.js';
 import {decodeRecordPhysics} from '../terrain/terrain-record-raster-v1.js';

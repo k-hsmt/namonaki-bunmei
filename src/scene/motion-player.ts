@@ -1,6 +1,6 @@
 /** Wall-clock paint only. The world, its RNG and its persisted history are read-only. */
-import type {WorldSession} from '../story/world-session.js';
-import {drawWorldSession,observeGeneratedWorldSession,worldStructurePainter} from '../story/world-session.js';
+import type {WorldSession} from '../story/world-view.js';
+import {drawWorldSession,observeGeneratedWorldSession,worldStructurePainter} from '../story/world-view.js';
 import {type GeneratedSceneObservation} from './generated-scene-review.js';
 import {drawGeneratedSceneReview,type GeneratedStructurePainter} from './draw-generated-review.js';
 import {prepareSceneMotion,drawSceneMotion,sceneMotionVisualKey,type PreparedSceneMotion} from './motion-frame.js';

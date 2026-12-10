@@ -19,11 +19,11 @@
  * Hashes: SHA-256 of the canonical JSON (terrainRevisionCanonical: keys sorted, JSON numbers, no undefined) of the
  * value's JSON form. payloadHash covers every other field of the packet (derivedHashes included).
  */
-import {CIVILIZATION_RULE_V2,CIVILIZATION_RULE_V2_ID} from './civilization-rule.js';
+import {CIVILIZATION_RULE_V2_READER,CIVILIZATION_RULE_V2_ID} from './civilization-rule-id.js';
 import {reviewProductivity} from './land-productivity.js';
 import {validateCivilizationV2State} from './civilization-state-v2.js';
-import {DECISION_CATALOG,weightedIndex} from './civilization-decisions.js';
-import {siteNames} from './society.js';
+import {DECISION_CATALOG,weightedIndex} from './civilization-decision-catalog.js';
+import {siteNames} from './society-names.js';
 import {worldSaveV11PacketsInternal,knownWorldSaveV11} from './world-save-v11-registry.js';
 import {assertJsonWire,wireObject,sameWire} from './generated-state-review.js';
 import {terrainRevisionHash,terrainRevisionCanonical} from '../terrain/terrain-revision-wire-v1.js';
@@ -37,7 +37,8 @@ import {knownArchitectureWorld,restoreArchitectureWorldInternal,type Architectur
 import type {InteractionLedger} from '../architecture/interaction-v1.js';
 import {worldClimate,worldFlora} from '../climate/climate-world-v1.js';
 
-export const WORLD_SAVE_V11_KEY='namonaki-story-v11';
+import {WORLD_SAVE_V11_KEY} from './save-slot-keys.js';
+export {WORLD_SAVE_V11_KEY};
 export const WORLD_SAVE_V11_MAX_BYTES=terrainProductionMaxBytes;
 export const DERIVED_HASH_RULE='derived-sha256-canonical-v1' as const;
 type WorldBody=Omit<ReturnType<typeof terrainProductionWireInternal>,'format'|'version'|'schemaVersion'>;
@@ -103,7 +104,7 @@ export async function readWorldSaveV11(raw:unknown):Promise<WorldSaveV11>{
  // The world: the terrain production proof with the civilization-rule-v2 state reader.
  const body=wireObject(d.world,BODY,['environmentAppearance']),{terrainHistory,terrainDevelopment,...parts}=body;
  const proved=await verifyTerrainEvolutionInternal({format:'namonaki-world-save',schemaVersion:1,...parts},terrainHistory,terrainDevelopment,terrainProductionProfile,{readState:validateCivilizationV2State,choiceProtocol:'civilization-rule-v2',
-  economy:review=>({...reviewProductivity(CIVILIZATION_RULE_V2.population,review,CIVILIZATION_RULE_V2.climateDeviation),siteNames}),
+  economy:review=>({...reviewProductivity(CIVILIZATION_RULE_V2_READER.population,review,CIVILIZATION_RULE_V2_READER.climateDeviation),siteNames}),
   choices:{catalog:template=>DECISION_CATALOG[template]??fail('Unknown decision template'),weightedIndex}});
  const terrain=ownTerrainProductionWorldInternal(proved as TerrainProductionWorld);
  const world=restoreArchitectureWorldInternal(terrain,deepFreeze(structuredClone(d.interaction)) as InteractionLedger);

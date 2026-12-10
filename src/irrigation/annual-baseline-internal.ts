@@ -13,7 +13,7 @@ import {freezeReviewWriterDataInternal} from './wire-v1.js';
 import type {GeneratedAdvanceOptions} from '../story/generated-facility-review.js';
 import {generatedPublicSpaceExtension,validateGeneratedPublicSpaceLedger} from '../story/generated-public-space-review.js';
 import {validateGeneratedBridgeLedger} from '../story/generated-bridge-history-review.js';
-import {lastObservedYear} from '../story/engine.js';
+import {lastObservedYear} from '../story/civilization-state-read.js';
 import {annualLandSources} from '../environment/annual-land-sources-internal.js';
 import {irrigationEnvironmentRunner,type CoupledVegetation,type IrrigationPatchEffects} from '../environment/model-v1.js';
 import {calmClimateTarget,climateTarget} from '../environment/progression-v1.js';

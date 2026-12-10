@@ -10,12 +10,12 @@ import {advanceEnvironment} from '../environment/progression-v1.js';
 import {syncVegetationHistory,validateVegetationHistory,type VegetationHistory} from '../vegetation/history-v1.js';
 import type {ValidatedTerrainRecord} from '../terrain/terrain-record.js';
 import {validateRiverReaches,type ValidatedRiverReaches} from '../terrain/river-reaches-review.js';
-import type {ReservationReviewMode} from '../terrain/facility-plan-review.js';
+import type {ReservationReviewMode} from '../terrain/facility-reservation-review.js';
 import type {GrowthPattern} from '../terrain/organic-placement-v2.js';
 import {createGeneratedPublicSpaceReview,generatedPublicSpaceExtension,validateGeneratedPublicSpaceLedger} from './generated-public-space-review.js';
 import {advanceGeneratedFacilityReview,chooseGeneratedFacilityReview,chooseAutomaticallyGeneratedFacilityReview,type GeneratedFacilityReview,type GeneratedAdvanceOptions} from './generated-facility-batch-internal.js';
 import {validateGeneratedBridgeLedger} from './generated-bridge-history-review.js';
-import {lastObservedYear} from './engine.js';
+import {lastObservedYear} from './civilization-state-read.js';
 export interface GeneratedBridgeReview {readonly format:'generated-bridge-review';readonly status:'review-only';readonly review:GeneratedFacilityReview;readonly irrigation?:ProductionIrrigation;readonly vegetation?:VegetationHistory|CoupledVegetation;readonly environment?:EnvironmentHistory;readonly environmentAppearance?:'landscape-v2'|'landscape-v3'}
 export function createGeneratedBridgeReview(terrain:ValidatedTerrainRecord,hydrology:ValidatedRiverReaches,mode:ReservationReviewMode,growthPattern?:GrowthPattern):GeneratedBridgeReview|{status:'hold';reason:string}{
  const saved=validateRiverReaches(hydrology,terrain),parent=createGeneratedPublicSpaceReview(terrain,mode,growthPattern);

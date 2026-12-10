@@ -1,11 +1,14 @@
 /** Independent review reader. Recorded decisions are replayed; no proposal writer is imported. */
 import {validateWorldSave,restoreGeneratedWorld,type GeneratedWorldSave} from '../story/world-save.js';
 import {wireObject,assertJsonWire,sameWire} from '../story/generated-state-review.js';
-import {lastObservedYear} from '../story/engine.js';
+import {checkAttempt} from './attempt-review-v1.js';
+export {checkAttempt};
+import {lastObservedYear} from '../story/civilization-state-read.js';
 import {vegetationSites,vegetationPatchPlot,vegetationStage,vegetationOverlap,type VegetationPatchView} from '../vegetation/history-v1.js';
 import {moistureAt,waterBuffers} from '../environment/model-v1.js';
 import {validateIrrigationGeometry,type IrrigationProposal} from './geometry-v1.js';
-import {irrigationSources,type IrrigationSources} from './sources-v1.js';
+import {irrigationSources} from './sources-save-v1.js';
+import type {IrrigationSources} from './sources-v1.js';
 import {replayIrrigation,channelStateAt,irrigationEnvironmentAt} from './replay-v1.js';
 import {irrigationEffects} from './ecology-v1.js';
 import {freezeReview,reviewBaseHash} from './wire-v1.js';
@@ -20,14 +23,6 @@ export function validateControls(raw:unknown,mode:'natural'|'controlled',introdu
  if(!Array.isArray(raw)||raw.length>limits.maxEntries||mode==='natural'&&raw.length)throw Error('Invalid irrigation controls');const ids=new Set<string>();let prior=introducedYear;
  for(const value of raw){const c=wireObject(value,['id','year','kind']);if(typeof c.id!=='string'||!c.id.length||c.id.length>80||ids.has(c.id)||!Number.isSafeInteger(c.year)||Number(c.year)<=introducedYear||Number(c.year)<prior||Number(c.year)>end||!['irrigation','damage'].includes(c.kind as string))throw Error('Invalid controlled input');ids.add(c.id);prior=Number(c.year);}
  return raw as IrrigationControl[];
-}
-const reasons=['unsupported-site','unknown-history','unconfirmed-year','no-active-field','no-owned-intake','no-flat-route','occupied','access-loss','too-long','search-limit','awaiting-backfill'];
-export function checkAttempt(a:unknown):ChannelAttempt {
- const q=wireObject(a,['year','cause','recordId','outcome','systemId','reason','metrics','diagnostics']);
- if(!Number.isSafeInteger(q.year)||typeof q.recordId!=='string'||!['built','maintained','repaired','hold'].includes(q.outcome as string)||q.systemId!==null&&typeof q.systemId!=='string'||q.reason!==null&&!reasons.includes(q.reason as string)||!Array.isArray(q.diagnostics)||q.diagnostics.length>1000)throw Error('Invalid irrigation decision receipt');
- if(q.metrics!==null){const m=wireObject(q.metrics,['searchStates','intakes','fields','candidates','accessChecks','walkVisits','accessRejected']);if(Object.values(m).some(n=>!Number.isSafeInteger(n)||Number(n)<0||Number(n)>20000000)||Number(m.searchStates)>250000||Number(m.candidates)>128||Number(m.accessChecks)>Number(m.candidates)||Number(m.accessRejected)>Number(m.accessChecks))throw Error('Invalid search receipt bounds');}
- for(const d of q.diagnostics){const x=wireObject(d,['year','causeRecordId','fieldId','reason','candidates']);if(x.year!==q.year||x.causeRecordId!==q.recordId||x.fieldId!==null&&typeof x.fieldId!=='string'||!reasons.includes(x.reason as string)||!Number.isSafeInteger(x.candidates)||Number(x.candidates)<0||Number(x.candidates)>128)throw Error('Invalid proposal diagnostic');}
- return a as ChannelAttempt;
 }
 export async function validateIrrigationReview(raw:unknown):Promise<IrrigationReview>{
  if(raw&&typeof raw==='object'&&owned.has(raw))return raw as IrrigationReview;

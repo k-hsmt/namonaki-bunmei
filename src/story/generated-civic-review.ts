@@ -4,8 +4,8 @@ import {hash01} from '../engine/rng.js';
 import type {RecordSite} from '../terrain/terrain-record-types.js';
 import type {ValidatedTerrainRecord} from '../terrain/terrain-record.js';
 import type {GrowthPattern} from '../terrain/organic-placement-v2.js';
-import {reviewNeighborEntrances,reviewFacilityAnchor,selectReviewReservations} from '../terrain/facility-plan-review.js';
-import type {ReservationReviewMode,TypedGroundOccupation} from '../terrain/facility-plan-review.js';
+import {reviewNeighborEntrances,reviewFacilityAnchor,selectReviewReservations} from '../terrain/facility-reservation-review.js';
+import type {ReservationReviewMode,TypedGroundOccupation} from '../terrain/facility-reservation-review.js';
 import {findPlacementReview} from '../terrain/placement-search-review.js';
 import {withGeneratedBridgeAccess} from './generated-bridge-history-review.js';
 import {southEntrance} from '../terrain/ground-access-review.js';
@@ -14,10 +14,10 @@ import {validateCivicBuilding,validateCivicLedger,type CivicBuilding} from './ci
 import {housingAt} from './housing-history.js';
 import {regions} from './population.js';
 import {tradeYearsFor} from './regional-economy.js';
-import {siteNames} from './society.js';
+import {siteNames} from './society-names.js';
 import {generatedHousingExtension,createGeneratedHousingReview,createGeneratedHousingExtension} from './generated-housing-review.js';
 import {advanceGeneratedFacilityReview,chooseGeneratedFacilityReview,type GeneratedFacilityReview,type GeneratedLandReviewExtension,type ReviewFacilityPlacement} from './generated-facility-review.js';
-import {lastObservedYear,type RecordEntry} from './engine.js';
+import {lastObservedYear,type RecordEntry} from './civilization-state-read.js';
 const sites:readonly RecordSite[]=['river-bank','hill-side','coast-inlet'];
 export function proposeGeneratedCivic(review:GeneratedFacilityReview,index:number,extra:readonly TypedGroundOccupation[]=[]){
  const {state}=review,year=state.year,siteId=sites[index];

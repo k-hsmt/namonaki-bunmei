@@ -7,7 +7,9 @@ import {createCivilization,step,chooseAutomatically} from '../../dist/story/engi
 import {createHousingCivilization} from '../../dist/story/housing-persistence.js';
 import {housingAt} from '../../dist/story/housing-history.js';
 import {composeScene} from '../../dist/scene/composition.js';
-import {decodeWorldSave} from '../../dist/story/world-storage.js';
+import {checkedWorld,V11_KEY} from './helpers/v11-world.mjs';
+import {openWorldSaveText} from '../../dist/story/production-storage.js';
+import {restoreWorldSaveV11} from '../../dist/story/world-save-v11.js';
 import {snapshotAt} from '../../dist/scene/model.js';
 
 const port=process.env.H2C_TEST_PORT??'5202';
@@ -42,30 +44,26 @@ const block=(blockId,year)=>({
 });
 const event=(year,seq,kind,after)=>({year,seq,kind,blockId:after.blockId,after});
 
+// D5-2a (§25): the world is a v11 save of a current world (seed 42, 300 years; the first houses are built in year 60 at
+// the river bank). Formerly a hand-made v4 state with one inserted block; a v11 world cannot carry an inserted record
+// (its history is checked), so the same property is checked on the recorded houses.
 test('確定住宅の描画は年・地点・巻戻し・再読込で決定的に再現',async t=>{
- const page=await open(t),s=createHousingCivilization(42);
- // 人口や既存施設は変更せず、H1の確定履歴だけを固定fixtureとして保存する。
- for(let i=0;i<12;i++){step(s);if(s.pending)chooseAutomatically(s);}
- const old=snapshotAt(s,s.observation.lastYear,0);
- const existing=structuredClone(old.objects);
- const built=block('river-residence-01',5);
- s.housing.events.push(event(5,0,'built',built));
- assert.equal(housingAt(s.housing,4).blocks.length,0);
- assert.equal(housingAt(s.housing,5).blocks.length,1);
- assert.equal(composeScene(snapshotAt(s,6,0),s.housing).residentialBlocks[0].housingCount,5);
- assert.deepEqual(snapshotAt(s,s.observation.lastYear,0).objects,existing);
- const saved=JSON.stringify(s);
- await page.evaluate(([key,val])=>localStorage.setItem(key,val),[KEY,saved]);
+ const world=await checkedWorld(42,300),packet=await openWorldSaveText(world.stored),housing=restoreWorldSaveV11(packet).terrain.review.state.housing;
+ const first=Math.min(...housing.events.filter(e=>e.kind==='built'&&e.after.siteId==='river-bank').map(e=>e.year));
+ assert.equal(housingAt(housing,first-1).blocks.filter(b=>b.siteId==='river-bank').length,0);
+ assert.ok(housingAt(housing,first).blocks.filter(b=>b.siteId==='river-bank').length>0);
+ const page=await open(t);
+ await page.waitForFunction(()=>!document.getElementById('load').disabled);
+ await page.evaluate(([key,val])=>localStorage.setItem(key,val),[V11_KEY,world.stored]);
  await page.locator('#load').click();
  await page.waitForFunction(()=>document.getElementById('feedback').textContent.includes('保存された歴史を開きました'));
- assert.match(await page.locator('#feedback').textContent(),/保存された歴史を開きました/);
- const current=await image(page);
- await rewind(page,4);
+ const current=await image(page),last=300;
+ await rewind(page,first-1);
  const before=await image(page);
- await rewind(page,5);
+ await rewind(page,first);
  const firstYear=await image(page);
  assert.notEqual(firstYear,before,'建設年より前には街区屋根を描かない');
- await rewind(page,s.observation.lastYear);
+ await rewind(page,last);
  assert.equal(await image(page),current);
  await page.locator('#site-select').selectOption('1');
  const hills=await image(page);
@@ -74,46 +72,17 @@ test('確定住宅の描画は年・地点・巻戻し・再読込で決定的�
  assert.equal(await image(page),current);
  await page.locator('#save').click();
  await page.waitForFunction(()=>document.getElementById('feedback').textContent.includes('ブラウザに保存しました'));
- const stored=(await decodeWorldSave(await page.evaluate(()=>localStorage.getItem('namonaki-story-v6')))).state;
- assert.deepEqual(stored.housing,s.housing);
- assert.deepEqual(stored.observation,s.observation);
+ assert.equal(await page.evaluate(k=>localStorage.getItem(k),V11_KEY),world.stored,'the same world is saved');
  await page.reload();
  await page.locator('#load').click();
  // wait for the load to finish before reading the canvas (a slow runner drew the previous frame; PR #123)
  await page.waitForFunction(()=>document.getElementById('feedback').textContent.includes('保存された歴史を開きました'));
  assert.equal(await image(page),current);
- await rewind(page,4);
+ await rewind(page,first-1);
  assert.equal(await image(page),before);
- await rewind(page,5);
+ await rewind(page,first);
  assert.equal(await image(page),firstYear);
 });
-test('旧v3の住宅未記録期間は従来のCanvasと同じ。partialをゼロと決めつけない',async t=>{
- const page=await open(t),old=createCivilization(42);
- for(let i=0;i<12;i++){step(old);if(old.pending)chooseAutomatically(old);}
- await page.evaluate(([key,val])=>localStorage.setItem(key,val),
-  ['namonaki-story-v3',JSON.stringify(old)]);
- await page.locator('#load').click();
- await page.waitForFunction(()=>document.getElementById('feedback').textContent.includes('保存された歴史を開きました'));
- assert.match(await page.locator('#feedback').textContent(),/保存された歴史を開きました/);
- const y=old.observation.lastYear;
- const shown=await image(page);
- const expected=await page.evaluate(async ({state,y})=>{
-  const {drawScene}=await import('/scene/draw.js');
-  const {snapshotAt}=await import('/scene/model.js');
-  const canvas=document.createElement('canvas');
-  drawScene(canvas,snapshotAt(state,y,0),state.seed);
-  return canvas.toDataURL('image/png');
- },{state:old,y});
- assert.equal(shown,expected,'旧セーブの未記録住宅を表示に加えない');
- await page.locator('#save').click();
- await page.waitForFunction(()=>document.getElementById('feedback').textContent.includes('ブラウザに保存しました'));
- const after=(await decodeWorldSave(await page.evaluate(()=>localStorage.getItem('namonaki-story-v6')))).state;
- assert.equal(after.housing.legacyUntracked,true);
- assert.equal(after.housing.introducedYear,y+1);
- assert.deepEqual(after.housing.events,[]);
- assert.equal(housingAt(after.housing,y).status,'unknown');
- assert.equal(housingAt(after.housing,y+1).status,'partial');
- await page.reload();
- await page.locator('#load').click();
- assert.equal(await image(page),shown);
-});
+// D5-2a (§25): 'an old v3 save's untracked housing period draws as before' is removed with the v3 reader: earlier versions
+// are not opened (refusal: h2b-save-load, world-save-v11). The untracked/partial housing status stays checked in Node
+// (generated-housing-review, h3-housing-lifecycle).

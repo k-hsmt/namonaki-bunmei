@@ -15,20 +15,21 @@ import {EPISODE_ALL_D3E} from './episode-set.js';
 import {EXPERIENCE_WEIGHTS_POLICY_D3E_A} from './experience-weights.js';
 import {INDICATOR_SETTINGS_D4A} from './indicator-support.js';
 import {POPULATION_SETTINGS_D4B,POPULATION_CONTROLS_V2,type PopulationControlName} from './district-population.js';
-import {climateDeviation} from './climate-deviation.js';
+import {CIVILIZATION_RULE_V2_ID,CIVILIZATION_RULE_V2_READER} from './civilization-rule-id.js';
 import {RECOVERY_SETTINGS_D4C2} from './settlement-recovery.js';
 import {INSTITUTION_SETTINGS_D4C3} from './institution-rules.js';
 import {MEMORY_SETTINGS_D4C4} from './memory-rule.js';
 
-export const CIVILIZATION_RULE_V2_ID='civilization-rule-v2' as const;
+export {CIVILIZATION_RULE_V2_ID};
 /** The review policy name the D4 audits and the D4d gallery ran for the same rule (a record; nothing reads it). */
 export const CIVILIZATION_RULE_V2_REVIEW_NAME='hardship-linked+decisions-d2b+episodes-all-d3e+weights-d3e-a+population-d4b-p134-L1-up-C2+recovery-d4c2-rp-s1-hl1+institutions-d4c3-i3+memory-d4c4-r0' as const;
 /** The parts, as fixed values (never chosen). */
 export const CIVILIZATION_RULE_V2=Object.freeze({
  id:CIVILIZATION_RULE_V2_ID,setting:'hardship-linked' as const,decisions:true as const,episodes:EPISODE_ALL_D3E,weights:EXPERIENCE_WEIGHTS_POLICY_D3E_A,
- population:POPULATION_SETTINGS_D4B['p134-L1-up-C2'],indicators:INDICATOR_SETTINGS_D4A[POPULATION_SETTINGS_D4B['p134-L1-up-C2'].indicators],climateDeviation,
+ population:CIVILIZATION_RULE_V2_READER.population,indicators:INDICATOR_SETTINGS_D4A[CIVILIZATION_RULE_V2_READER.population.indicators],climateDeviation:CIVILIZATION_RULE_V2_READER.climateDeviation,
  recovery:RECOVERY_SETTINGS_D4C2['rp-s1-hl1'],institutions:INSTITUTION_SETTINGS_D4C3.i3,memory:MEMORY_SETTINGS_D4C4.r0,
 });
+if(CIVILIZATION_RULE_V2_READER.population!==POPULATION_SETTINGS_D4B['p134-L1-up-C2'])throw Error('civilization-rule-v2: the population setting is not p134-L1-up-C2');
 if(CIVILIZATION_RULE_V2.indicators!==INDICATOR_SETTINGS_D4A.xkc)throw Error('civilization-rule-v2: the indicator setting is not xkc');
 
 /**

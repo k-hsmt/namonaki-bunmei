@@ -9,7 +9,7 @@
  * A pixel two targets both claim is a conflict and is resolved by an explicit choice, never silently.
  * Read-only: the mask is a cache of the observation; nothing is drawn on the scene canvas and nothing is saved.
  */
-import {observeGeneratedWorldSession,worldStructurePainter,type ArchitectureGeneratedSession} from '../story/world-session.js';
+import {observeGeneratedWorldSession,worldStructurePainter,type ArchitectureGeneratedSession} from '../story/world-view.js';
 import {drawGeneratedSceneReview,projectScenePaint,withoutLandscapePlants,sceneStructureDrawer,drawClouds,drawPeople,type ScenePaintProjection} from './draw-generated-review.js';
 import {prepareSceneFlora} from './flora-draw.js';
 import type {GeneratedSceneObservation} from './generated-scene-review.js';

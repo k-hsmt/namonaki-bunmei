@@ -85,8 +85,8 @@ test('D2-c/D2-d: 本番の描画への差し替えは任意で、通常画面は
  assert.match(live,/\(painter\?\.residentialRoofs\?\?drawResidentialRoofs\)\(c,scene,depth\)/);
  assert.match(live,/if\(painter\?\.facility\?\.\(c,o,f,s\.year\)\)return;/);
  for(const f of ['src/main.ts','index.html'])assert.ok(!(await readFile(f,'utf8')).includes('architecture/'),f);
- // the session passes the recorded painter only for v9 sessions (D2-d)
- assert.match(await readFile('src/story/world-session.ts','utf8'),/architecture\(session\)\?painterOf\(session\.architecture\):undefined/);
+ // the session passes the recorded painter only for v9 sessions (D2-d; D5-2a S5: the session's drawing is in world-view.ts)
+ assert.match(await readFile('src/story/world-view.ts','utf8'),/architecture\(session\)\?painterOf\(session\.architecture\):undefined/);
 });
 
 // ---- D2-b2: air-space envelopes (Human decision A: only the excess over the minimal form counts) ----

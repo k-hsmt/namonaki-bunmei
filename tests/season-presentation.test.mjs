@@ -61,7 +61,7 @@ test('D1a: without a season the plant layer is exactly the B2d layer',()=>{
 test('D2: the season uses no random source and is not read by civilisation code (only the drawing glue passes it)',()=>{
  for(const f of readdirSync('src/season'))assert.doesNotMatch(readFileSync('src/season/'+f,'utf8'),/Math\.random|Date\.now|performance\.now|new Date/,f);
  const walk=d=>readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(d+'/'+e.name):[d+'/'+e.name]);
- for(const file of walk('src').filter(f=>/\/(story|irrigation|terrain|architecture|engine|environment|vegetation|climate|economy)\//.test(f)&&!f.endsWith('world-session.ts')))
+ for(const file of walk('src').filter(f=>/\/(story|irrigation|terrain|architecture|engine|environment|vegetation|climate|economy)\//.test(f)&&!/world-(session|view)\.ts$/.test(f)))
   assert.doesNotMatch(readFileSync(file,'utf8'),/season\/season-|season:/,file+' must not set or read a season (appearance only)');
 });
 
@@ -101,7 +101,7 @@ test('D2: seasons add nothing to the save',async()=>{
  const {createNewArchitectureWorld}=await import('../dist/story/new-world.js'),{advanceArchitectureWorld}=await import('../dist/architecture/production-v1.js');
  const S=await import('../dist/story/world-session.js');
  const session=S.architectureProductionSession(await advanceArchitectureWorld((await createNewArchitectureWorld(18)).architecture,130,'automatic'));
- const save=await S.prepareWorldSessionSave(session);
+ const save=await (await import('./helpers/world-save-v11.mjs')).saveSession(session);
  assert.deepEqual(Object.keys(save).sort(),['civilizationRule','derivedHashes','format','interaction','payloadHash','schemaVersion','version','world'],'D2 adds no save field (v11, D5-3a)');
  assert.equal(JSON.stringify(save).includes('season'),false,'nothing about seasons is saved');
 });

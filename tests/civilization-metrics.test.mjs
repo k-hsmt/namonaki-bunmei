@@ -1,15 +1,14 @@
 /** Issue #29 S1: the confirmed civilization-wide metric history and its single read contract (D0 §3, §4, §10 S1). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readWorldSaveV11,resealed} from './helpers/world-save-v11.mjs';
+import {readWorldSaveV11,resealed,saveSession,openSession} from './helpers/world-save-v11.mjs';
 import {createCivilization,advance,step,choose,chooseAutomatically,clone,lastObservedYear} from '../dist/story/engine.js';
 import {commitObservation,metricsAt,observationAt} from '../dist/story/observations.js';
 import {observeCivilizationMetrics,civilizationMetricKeys} from '../dist/story/civilization-metrics.js';
 import {validateGeneratedState} from '../dist/story/generated-state-review.js';
 import {createNewWorld,createNewArchitectureWorld} from '../dist/story/new-world.js';
 import {advanceGeneratedBridgeReview} from '../dist/story/generated-bridge-review.js';
-import {advanceWorldSessionAsync,chooseWorldSessionAsync,prepareWorldSessionSave,restoreWorldSession} from '../dist/story/world-session.js';
-import {parseWorldSaveAsync,serializeWorldSave} from '../dist/story/world-save.js';
+import {advanceWorldSessionAsync,chooseWorldSessionAsync} from '../dist/story/world-session.js';
 import {createHousingCivilization} from '../dist/story/housing-persistence.js';
 import {migrateLegacySave} from '../dist/story/legacy-terrain-save.js';
 import {decodeReviewSaveDraft} from '../dist/story/compressed-save-draft-review.js';
@@ -153,9 +152,9 @@ test('S1: the v11 save carries the history through save, restore and further yea
  assert.ok(world.state.pending,'saved while a choice is pending');
  assertConfirmedMetricHistory(world.state);
  assert.equal(world.state.observation.metrics.values.length,world.state.year,'the pending year has no row in the save');
- const packet=await prepareWorldSessionSave(world);
+ const packet=await saveSession(world);
  assert.equal(packet.version,11);assert.equal(packet.schemaVersion,1);
- const restored=restoreWorldSession(await parseWorldSaveAsync(serializeWorldSave(packet)));
+ const restored=await openSession(JSON.stringify(packet));
  assert.deepEqual(restored.state.observation.metrics,world.state.observation.metrics);
  const year=lastObservedYear(world.state);
  assert.deepEqual(observeCivilizationMetrics(restored.state,year),observeCivilizationMetrics(world.state,year));
@@ -164,16 +163,16 @@ test('S1: the v11 save carries the history through save, restore and further yea
  assert.deepEqual(b.state,a.state,'resuming from the save continues the same history');
  assertConfirmedMetricHistory(a.state);
  // Another schema version is not opened (no back-fill).
- const old=JSON.parse(serializeWorldSave(packet));old.schemaVersion=2;
+ const old=JSON.parse(JSON.stringify(packet));old.schemaVersion=2;
  await assert.rejects(readWorldSaveV11(old),/unknown contract/);
  // A save without the history is refused, also with the commitment recomputed.
  const strip=d=>{delete d.world.state.observation.metrics;};
- const stripped=JSON.parse(serializeWorldSave(packet));strip(stripped);
+ const stripped=JSON.parse(JSON.stringify(packet));strip(stripped);
  await assert.rejects(readWorldSaveV11(stripped),/commitment/);
  await assert.rejects(readWorldSaveV11(await resealed(packet,strip)),'a current save without the history is refused');
  // An earlier confirmed year changed to another in-range value is caught by the save's payload hash. The hash is an
  // integrity check, not a replay of the metrics (docs/issue29-s1-implementation.md §3.1).
- const tampered=JSON.parse(serializeWorldSave(packet));const m=tampered.world.state.observation.metrics;assert.ok(m.values.length>6);
+ const tampered=JSON.parse(JSON.stringify(packet));const m=tampered.world.state.observation.metrics;assert.ok(m.values.length>6);
  m.values[5][0]=m.values[5][0]===0?1:0;
  await assert.rejects(readWorldSaveV11(tampered),/commitment/);
 });

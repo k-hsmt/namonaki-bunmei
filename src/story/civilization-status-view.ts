@@ -5,7 +5,7 @@
  * year, never interpolated. Nothing here reads or changes the simulation's RNG or history. Display rounding is
  * applied to the text only; changes are computed from the unrounded values.
  */
-import {lastObservedYear,type CivilizationState,type RecordEntry} from './engine.js';
+import {lastObservedYear,type CivilizationState,type RecordEntry} from './civilization-state-read.js';
 import {observeCivilizationMetrics,confirmedMetricRange,civilizationMetricKeys,type CivilizationMetricKey,type CivilizationMetricObservation} from './civilization-metrics.js';
 
 export const CHANGE_SPAN_YEARS=20;

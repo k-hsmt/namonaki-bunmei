@@ -1,12 +1,12 @@
 import {assertProductionBoundary} from './trial-boundary.js';
 /** D4-B v5 generated envelope proposal. No localStorage or game activation. */
 import type {CivilizationState} from './engine.js';
-import {lastObservedYear} from './engine.js';
+import {lastObservedYear} from './civilization-state-read.js';
 import type {GeneratedBridgeReview} from './generated-bridge-review.js';
 import type {GeneratedFacilityReview,ReviewFacilityPlacement} from './generated-facility-review.js';
 import {validateGeneratedState,wireObject,sameWire,assertJsonWire} from './generated-state-review.js';
 import {validateGeneratedBridgeLedger,type SavedReviewBridge} from './generated-bridge-history-review.js';
-import {validateGeneratedPublicSpaceLedger} from './generated-public-space-review.js';
+import {validateGeneratedPublicSpaceLedger} from './generated-public-space-ledger.js';
 import {captureGeneratedLandFoundations,type GeneratedLandFoundationsReview} from './generated-land-foundations-review.js';
 import {validateTerrainRecord,type ValidatedTerrainRecord} from '../terrain/terrain-record.js';
 import {validateRiverReaches,type ValidatedRiverReaches} from '../terrain/river-reaches-review.js';
@@ -14,7 +14,7 @@ import {validateBridgeGeometry} from '../terrain/bridge-geometry-review.js';
 import {decodeRecordPhysics} from '../terrain/terrain-record-raster-v1.js';
 import {groundReviewLimits,reviewPhysicalPlot,groundWalkWindows,groundDistances,reviewGroundAccess,southEntrance,type GroundPlot,type GroundPurpose} from '../terrain/ground-access-review.js';
 import {fixedFacilityLotReservations,siteAt} from './settlement-history.js';
-import {reviewFacilityAnchor,type ReviewFacilityPlan,type ReservationReviewMode} from '../terrain/facility-plan-review.js';
+import {reviewFacilityAnchor,type ReviewFacilityPlan,type ReservationReviewMode} from '../terrain/facility-reservation-review.js';
 import type {RecordSite,RecordPoint} from '../terrain/terrain-record-types.js';
 import type {GrowthPattern} from '../terrain/organic-placement-v2.js';
 const sites:readonly RecordSite[]=['river-bank','hill-side','coast-inlet'];

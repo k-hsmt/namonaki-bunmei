@@ -1,7 +1,7 @@
 import {assertProductionBoundary} from '../story/trial-boundary.js';
 /** Production writer. Imported only by progression/new-world entry points. */
 import type {GeneratedBridgeReview} from '../story/generated-bridge-review.js';
-import {lastObservedYear} from '../story/engine.js';
+import {lastObservedYear} from '../story/civilization-state-read.js';
 import {validateEnvironment,validateCoupledVegetation,baseVegetation} from '../environment/history-v1.js';
 import {coupleVegetation,climateTarget,calmClimateTarget} from '../environment/progression-v1.js';
 import {landUseEvents,type CoupledVegetation} from '../environment/model-v1.js';

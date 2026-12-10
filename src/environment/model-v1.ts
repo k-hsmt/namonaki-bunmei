@@ -4,7 +4,7 @@ import type {GeneratedFacilityReview} from '../story/generated-facility-review.j
 import type {RecordSite} from '../terrain/terrain-record-types.js';
 import type {GroundPlot} from '../terrain/ground-access-review.js';
 import {readOwnedRecordPhysics} from '../terrain/owned-record-physics.js';
-import {lastObservedYear} from '../story/engine.js';
+import {lastObservedYear} from '../story/civilization-state-read.js';
 export type CoupledVegetation=Omit<VegetationHistory,'schemaVersion'|'ruleId'>&{readonly schemaVersion:2;readonly ruleId:'patch-environment-v2'};
 /** Growth in quarter-years, consecutive stress, soil debt, use/recovery clock. */
 export type PatchState=readonly [number,number,number,number];

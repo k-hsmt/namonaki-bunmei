@@ -1,13 +1,13 @@
 import {environmentLabel} from './environment/presentation-v1.js';
 import {SceneMotionPlayer} from './scene/motion-player.js';
-import {lastObservedYear,ensureMemory,legacyNames} from './story/engine.js';
+import {lastObservedYear,memoryOf,legacyNames} from './story/civilization-state-read.js';
 import {inspectWorldSlots,openWorldSaveText,prepareCheckedWorldSave,writeCheckedWorldSave,currentSlotOpens,rawSlotFile,deleteOldSlots,OldWorldSaveError,WorldSaveTooLargeError,WORLD_SAVE_V11_KEY} from './story/production-storage.js';
 import {restoreWorldSaveV11} from './story/world-save-v11.js';
 import {askSaveDialog,sizeLabel} from './ui/save-dialog.js';
-import {architectureProductionSession,enableWorldEconomicCoupling,enableWorldTerrainDevelopment,worldTerrainDevelopmentAtYear,enableWorldIrrigation,improveWorldGrowth,improveWorldEnvironment,slowWorldClimate,advanceWorldSessionAsync,chooseWorldSessionAsync,observeWorldSession,drawWorldSession,worldArchitectureChronicle,worldStreetscapeAt,type WorldSession} from './story/world-session.js';
+import {architectureProductionSession,worldTerrainDevelopmentAtYear,advanceWorldSessionAsync,chooseWorldSessionAsync,observeWorldSession,drawWorldSession,worldArchitectureChronicle,worldStreetscapeAt,type WorldSession} from './story/world-session.js';
 import type {RecordEntry} from './story/engine.js';
 import {siteAt} from './story/settlement-history.js';
-import {practiceNames} from './story/society.js';
+import {practiceNames} from './story/society-names.js';
 import {civilizationStatusView,metricSeries,seriesRuns,reduceSeries,metricScale,recordMarkers,graphWindow,yearAtFraction,formatMetricValue,metricLabels,type GraphRange} from './story/civilization-status-view.js';
 import {observeCivilizationMetrics,type CivilizationMetricKey} from './story/civilization-metrics.js';
 import {historicalSourceOf,historicalSubjectAt,historicalTargetsAt,historicalSiteIds,sameHistoricalTarget,type HistoricalTargetRef,type HistoricalSubject} from './story/historical-records.js';
@@ -373,17 +373,6 @@ canvas.addEventListener('pointerup',event=>{
 function render(){
  if(throttledRender!==null){clearTimeout(throttledRender);throttledRender=null;}
  const seasonTransition=stepTransition;stepTransition=0;lastStepRender=Date.now();
- const economicButton=el('enable-economic') as HTMLButtonElement,economicNote=el('economic-note');
- const economicEligible=world.mode==='generated'&&world.review.format==='generated-bridge-review'&&Boolean(world.review.irrigation)&&world.review.review.growthPattern==='organic-v3';
- economicButton.hidden=!economicEligible;economicButton.disabled=busy||Boolean(state.pending)||lastObservedYear(state)>=10000;
- economicNote.hidden=!economicEligible||(!state.pending&&lastObservedYear(state)<10000);economicNote.textContent=lastObservedYear(state)>=10000?'この文明は観測上限に達しています。':'現在の選択を終えると導入できます。';
- const terrainButton=el('enable-terrain') as HTMLButtonElement,terrainNote=el('terrain-note');
- const terrainEligible=world.mode==='generated'&&world.review.format==='irrigation-economic-production-world-v1';terrainButton.hidden=!terrainEligible;terrainButton.disabled=busy||Boolean(state.pending)||lastObservedYear(state)>=10000;
- terrainNote.hidden=!terrainEligible;terrainNote.textContent=lastObservedYear(state)>=10000?'この文明は観測上限に達しています。':state.pending?'現在の選択を終えると、丘陵の整地を始められます。':'過去の地形と暮らしを保ち、これからの丘陵で小さな平場を作ります。工事の直接収穫効果と追加負担は加えません。';
- const irrigationButton=el('enable-irrigation') as HTMLButtonElement;irrigationButton.hidden=world.mode!=='generated'||!world.review.environment||world.review.review.growthPattern!=='organic-v3'||Boolean(world.review.irrigation);irrigationButton.disabled=busy;
- const environmentButton=el('improve-environment') as HTMLButtonElement;environmentButton.hidden=world.mode!=='generated'||!world.review.environment||world.review.environmentAppearance==='landscape-v3';environmentButton.disabled=busy;
- const climateButton=el('slow-climate') as HTMLButtonElement;climateButton.hidden=world.mode!=='generated'||!world.review.environment||(world.review.environment.ruleId==='environment-coupled-v2'||world.review.environment.climateRule==='environment-coupled-v2');climateButton.disabled=busy||lastObservedYear(state)>=10000;
- const growthButton=el('improve-growth') as HTMLButtonElement;growthButton.hidden=world.mode!=='generated'||world.review.review.growthPattern==='organic-v3';growthButton.disabled=busy;
  const confirmedYear=lastObservedYear(state);
  const viewingPast=viewedYear!==null;
  const y=viewingPast?viewedYear!:confirmedYear;
@@ -449,7 +438,7 @@ function render(){
  el('play').toggleAttribute('disabled',busy);
  el('step').innerHTML=viewingPast?'現在に戻る <span>→</span>':'時を進める <span>→</span>';
  if(state.pending){el('question').textContent=state.pending.question;el('context').textContent=state.pending.context;el('options').replaceChildren();state.pending.options.forEach((o,i)=>{const b=document.createElement('button');b.className='option';const strong=document.createElement('strong');strong.textContent=o.label;const small=document.createElement('span');small.textContent=o.description;b.append(strong,small);b.disabled=busy;b.onclick=()=>void resolvePending(i);el('options').append(b);});}
- const memory=ensureMemory(state);
+ const memory=memoryOf(state);
  const list=el('legacies-list');list.replaceChildren();
  const visibleKinds=new Map<string,{strength:number;established:number}>();
  for(const m of (estimating?memory.log.slice(0,legacy.memoryCount):memory.log).filter(x=>x.year<=y)){
@@ -487,7 +476,7 @@ el('play').addEventListener('click',()=>{if(busy)return;if(viewedYear!==null){re
 el('return-now').addEventListener('click',returnLive);
 scrubber.addEventListener('input',()=>{stop();graphCandidate=null;const y=Number(scrubber.value);viewedYear=y===lastObservedYear(state)?null:y;graphEnd=viewedYear===null?null:graphEnd;active=[...state.history].reverse().find(e=>e.year<=y)??state.history[0]!;render();});
 el('toggle-all').addEventListener('click',()=>{expanded=!expanded;render();});
-function setBusy(value:boolean){busy=value;document.querySelectorAll<HTMLButtonElement>('#options button').forEach(b=>b.disabled=value);for(const id of ['save','load','export','import','old-saves','restart','random','step','play','improve-growth','improve-environment','slow-climate','enable-irrigation','enable-economic','enable-terrain'])(el(id) as HTMLButtonElement).disabled=value;}
+function setBusy(value:boolean){busy=value;document.querySelectorAll<HTMLButtonElement>('#options button').forEach(b=>b.disabled=value);for(const id of ['save','load','export','import','old-saves','restart','random','step','play'])(el(id) as HTMLButtonElement).disabled=value;}
 function adopt(candidate:WorldSession,keepObservation=false,keepArchive=false,deferRender=false){
  verifyWorldCandidate(candidate);graphCandidate=null;if(!keepObservation)graphEnd=null;const previous={world,state,viewedYear,expanded,active,input:input.value};
  if(!keepObservation){selected=null;candidates=[];hovered=null;pickNote='';pickCache=null;closeCompare();}
@@ -500,30 +489,6 @@ async function restart(seed:number){
  catch{if(ticket===operation)el('feedback').textContent='新しい文明を作れませんでした。現在の歴史はそのままです。';}
  finally{if(ticket===operation){setBusy(false);render();}}
 }
-el('enable-irrigation').addEventListener('click',async()=>{
- if(busy||world.mode!=='generated')return;stop();setBusy(true);const source=world,ticket=++operation;el('feedback').textContent='水路の記録を準備しています。';try{await paintFeedback();const candidate=enableWorldIrrigation(source);if(ticket!==operation||world!==source)return;adopt(candidate,true);el('feedback').textContent='これまでの風景を保ち、これからの水路を記録します。「この歴史を保存」で変更を残せます。';}catch{if(ticket===operation)el('feedback').textContent='水路の記録を始められませんでした。現在の歴史と保存はそのままです。';}finally{if(ticket===operation){setBusy(false);render();}}
-});
-el('enable-economic').addEventListener('click',async()=>{
- if(busy||world.mode!=='generated'||state.pending)return;stop();setBusy(true);const source=world,ticket=++operation;el('feedback').textContent='水路と暮らしの記録を準備しています。';
- try{await paintFeedback();const candidate=await enableWorldEconomicCoupling(source);if(ticket!==operation||world!==source)return;adopt(candidate,true);el('feedback').textContent='これからの収穫と維持の負担に、水路の状態を反映します。過去の歴史は変わりません。「この歴史を保存」で変更を残せます。';}
- catch{if(ticket===operation)el('feedback').textContent='水路を暮らしに反映できませんでした。現在の歴史と保存はそのままです。';}
- finally{if(ticket===operation){setBusy(false);render();}}
-});
-el('enable-terrain').addEventListener('click',async()=>{
- if(busy||world.mode!=='generated'||world.review.format!=='irrigation-economic-production-world-v1'||state.pending||lastObservedYear(state)>=10000)return;stop();setBusy(true);const source=world,ticket=++operation;el('feedback').textContent='丘陵の整地の記録を準備しています。';
- try{await paintFeedback();const candidate=await enableWorldTerrainDevelopment(source);if(ticket!==operation||world!==source)return;adopt(candidate,true);el('feedback').textContent='過去の地形と暮らしを保ち、これからの丘陵に整地を反映します。「この歴史を保存」で変更を残せます。';}
- catch{if(ticket===operation)el('feedback').textContent='丘陵の整地を始められませんでした。現在の歴史と保存はそのままです。';}
- finally{if(ticket===operation){setBusy(false);render();}}
-});
-el('slow-climate').addEventListener('click',()=>{
- if(busy||world.mode!=='generated'||!world.review.environment)return;stop();adopt(slowWorldClimate(world),true);el('feedback').textContent='これからの気候をゆったりした巡りにしました。過去の歴史と景観はそのままです。「この歴史を保存」で設定を残せます。';
-});
-el('improve-environment').addEventListener('click',()=>{
- if(busy||world.mode!=='generated'||!world.review.environment)return;stop();adopt(improveWorldEnvironment(world),true);el('feedback').textContent='環境の景観を詳しくしました。歴史と建物はそのままです。「この歴史を保存」で景観設定を残せます。';
-});
-el('improve-growth').addEventListener('click',()=>{
- if(busy||world.mode!=='generated')return;stop();adopt(improveWorldGrowth(world));el('feedback').textContent='今後の建設では橋の対岸にも広がります。過去の建物は移動しません。「この歴史を保存」で変更を保存できます。';
-});
 el('restart').addEventListener('click',()=>void restart(Number(input.value)||1));
 el('random').addEventListener('click',()=>{if(!busy)void restart(randomSeed());});
 el('save').addEventListener('click',async()=>{
@@ -631,7 +596,7 @@ async function manageStoredSaves(){
   if(sure==='delete'){deleteOldSlots(localStorage,[row.key]);el('feedback').textContent=`以前の版の保存データ ${row.key} を削除しました。`;}
  }
 }
-const bootControls=['scene-motion','step','play','save','load','export','import','old-saves','restart','random','improve-growth','improve-environment','slow-climate','enable-irrigation','enable-economic','enable-terrain'];
+const bootControls=['scene-motion','step','play','save','load','export','import','old-saves','restart','random'];
 let bootBusy=false;
 function startWorld(world:WorldSession){
  verifyWorldCandidate(world);

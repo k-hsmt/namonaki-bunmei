@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNewWorld} from '../dist/story/new-world.js';import {saveWorldSession,restoreWorldSession,advanceWorldSession,chooseWorldSession,generatedSession} from '../dist/story/world-session.js';
-import {productionPlacementPolicy,parseWorldSave,validateWorldSave,migrateOldWorld} from '../dist/story/world-save.js';import {encodeWorldSave,decodeWorldSave,findWorldSave,storeWorldSave} from '../dist/story/world-storage.js';
+import {productionPlacementPolicy,parseWorldSave,validateWorldSave,migrateOldWorld} from '../dist/story/world-save.js';import {encodeWorldSave,decodeWorldSave} from '../dist/story/world-storage.js';
 import {createCivilization,step,chooseAutomatically} from '../dist/story/engine.js';import {createHousingCivilization,parseHousingSave} from '../dist/story/housing-persistence.js';import {advanceGeneratedBridgeReview} from '../dist/story/generated-bridge-review.js';
 const initial=createNewWorld(42);
 test('new worlds freeze approved production policy and roundtrip through production gzip',async()=>{
@@ -20,8 +20,4 @@ test('automatic generated choices consume the same RNG and complete only the pen
  const original=JSON.stringify(pending),result=chooseWorldSession(generatedSession(pending),'random');chooseAutomatically(baseline);
  for(const key of ['year','rngState','population','food','cohesion','knowledge','culture','exchange','decisions'])assert.deepEqual(result.state[key],baseline[key],key);
  assert.equal(result.state.pending,null);assert.equal(JSON.stringify(pending),original);
-});
-test('current v5 corruption stops discovery and failed production writes preserve export data',async()=>{
- const reads=[];await assert.rejects(()=>findWorldSave(k=>{reads.push(k);return (k==='namonaki-story-v10'||k==='namonaki-story-v9'||k==='namonaki-story-v8'||k==='namonaki-story-v7'||k==='namonaki-story-v6')?null:k==='namonaki-story-v5'?'broken':JSON.stringify(createCivilization(42));}));assert.deepEqual(reads,['namonaki-story-v10','namonaki-story-v9','namonaki-story-v8','namonaki-story-v7','namonaki-story-v6','namonaki-story-v5']);
- const result=await storeWorldSave({setItem(){throw new DOMException('controlled','QuotaExceededError');}},saveWorldSession(initial));assert.equal(result.status,'not-saved');assert.deepEqual(restoreWorldSession(await decodeWorldSave(result.exportJson)).state,initial.state);
 });

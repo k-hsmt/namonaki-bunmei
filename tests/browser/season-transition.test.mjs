@@ -6,13 +6,13 @@ import {once} from 'node:events';
 import {chromium} from 'playwright';
 import {createNewArchitectureWorld} from '../../dist/story/new-world.js';
 import {advanceArchitectureWorld} from '../../dist/architecture/production-v1.js';
-import {architectureProductionSession,prepareWorldSessionSave} from '../../dist/story/world-session.js';
-import {encodeWorldSave} from '../../dist/story/world-storage.js';
+import {prepareCheckedWorldSave} from '../../dist/story/production-storage.js';
 
 const port=process.env.SEASON_TRANSITION_TEST_PORT??'5245',origin='http://127.0.0.1:'+port;
 let server,browser,json;
 test.before(async()=>{
- json=(await encodeWorldSave(await prepareWorldSessionSave(architectureProductionSession(await advanceArchitectureWorld((await createNewArchitectureWorld(6)).architecture,130,'automatic'))))).json;
+ // D5-2a (§25): the v11 slot value (the production save)
+ json=(await prepareCheckedWorldSave(await advanceArchitectureWorld((await createNewArchitectureWorld(6)).architecture,130,'automatic'))).stored;
  server=spawn(process.execPath,['scripts/serve.mjs'],{env:{...process.env,PORT:port},stdio:['ignore','pipe','inherit']});
  await once(server.stdout,'data',{signal:AbortSignal.timeout(10000)});
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
@@ -23,8 +23,8 @@ const playerPage=async(t,reducedMotion)=>{
  const p=await browser.newPage({reducedMotion});t.after(()=>p.close());const errors=[];p.on('pageerror',e=>errors.push(e.message));t.after(()=>assert.deepEqual(errors,[]));
  await p.route('**/season-test',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><title>season</title><canvas id="scene"></canvas><input id="motion" type="checkbox" checked>'}));
  await p.goto(origin+'/season-test');
- await p.evaluate(async json=>{const {decodeWorldSave}=await import('/story/world-storage.js'),{restoreWorldSession}=await import('/story/world-session.js'),{SceneMotionPlayer}=await import('/scene/motion-player.js');
-  window.world=restoreWorldSession(await decodeWorldSave(json));window.player=new SceneMotionPlayer(document.getElementById('scene'),document.getElementById('motion'));},json);
+ await p.evaluate(async json=>{const {openWorldSaveText}=await import('/story/production-storage.js'),{restoreWorldSaveV11}=await import('/story/world-save-v11.js'),{architectureProductionSession}=await import('/story/world-view.js'),{SceneMotionPlayer}=await import('/scene/motion-player.js');
+  window.world=architectureProductionSession(restoreWorldSaveV11(await openWorldSaveText(json)));window.player=new SceneMotionPlayer(document.getElementById('scene'),document.getElementById('motion'));},json);
  return p;
 };
 
@@ -46,7 +46,7 @@ test('D3: a step that changes the season phase blends it; same phase, past obser
 
 test('D3: at the rapid speed the scene and its year label are redrawn together at most every 1400 ms; stopping shows the latest year',async t=>{
  const p=await browser.newPage({reducedMotion:'no-preference'});t.after(()=>p.close());const errors=[];p.on('pageerror',e=>errors.push(e.message));t.after(()=>assert.deepEqual(errors,[]));
- await p.addInitScript(v=>{if(!sessionStorage.getItem('seeded')){localStorage.clear();localStorage.setItem('namonaki-story-v10',v);sessionStorage.setItem('seeded','1');}},json);
+ await p.addInitScript(v=>{if(!sessionStorage.getItem('seeded')){localStorage.clear();localStorage.setItem('namonaki-story-v11',v);sessionStorage.setItem('seeded','1');}},json);
  await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('save').disabled,{timeout:120000});
  await p.selectOption('#speed','rapid');await p.click('#play');
  const samples=await p.evaluate(async()=>{const out=[],t0=performance.now();while(performance.now()-t0<5600){out.push([Math.round(performance.now()-t0),document.getElementById('scene-year').textContent]);await new Promise(r=>setTimeout(r,40));}return out;});

@@ -8,7 +8,8 @@ import {generateClimateBaseline} from '../dist/climate/initial-climate-v1.js';
 import {createLocalFlora,describeFloraPatch,patchHabitat,FLORA_SITES,HABITAT_LIMITS,TRANSITION_PATCH_SHARE,PLANT_ARCHETYPES} from '../dist/flora/local-flora-v1.js';
 import {readOwnedRecordPhysics} from '../dist/terrain/owned-record-physics.js';
 import {createNewArchitectureWorld} from '../dist/story/new-world.js';
-import {advanceWorldSessionAsync,prepareWorldSessionSave} from '../dist/story/world-session.js';
+import {advanceWorldSessionAsync} from '../dist/story/world-session.js';
+import {saveSession} from './helpers/world-save-v11.mjs';
 
 const findSeed=test=>{for(let s=1;s<5000;s++)if(test(generateClimateBaseline(s)))return s;throw Error('no seed');};
 const seeds={desert:findSeed(c=>c.dominantBiome==='desert'&&!c.transition),tundra:findSeed(c=>c.dominantBiome==='tundra'&&!c.transition),
@@ -68,7 +69,7 @@ test('B2b: in a transition world some patches take the neighbouring biome, about
 // D5-3a (§21.2, Human review Q1): v11 does not store the flora; it stores its hash and rebuilds it. A save that claims
 // another flora (a changed or removed patch, another rule) is rejected, as is a missing or malformed hash.
 test('B2b: the rebuilt flora must match the saved hash; a changed flora is rejected',async()=>{
- const world=worlds.forest,packet=await prepareWorldSessionSave(world);
+ const world=worlds.forest,packet=await saveSession(world);
  assert.equal(world.flora.ruleId,'local-flora-v1');assert.equal(packet.flora,undefined);
  assert.equal(packet.derivedHashes.flora,await canonicalHashInternal(world.flora));
  assert.ok(await readWorldSaveV11(JSON.parse(JSON.stringify(packet))));
@@ -85,6 +86,6 @@ test('B2b: the flora module uses no random source and is not read by civilisatio
  const text=readFileSync(new URL('../src/flora/local-flora-v1.ts',import.meta.url),'utf8');
  assert.doesNotMatch(text,/Math\.random|Date\.now|performance\.now|new Date/);
  const walk=d=>readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(d+'/'+e.name):[d+'/'+e.name]);
- for(const file of walk('src').filter(f=>/\/(story|irrigation|terrain|architecture|engine)\//.test(f)&&!f.endsWith('world-session.ts')))
+ for(const file of walk('src').filter(f=>/\/(story|irrigation|terrain|architecture|engine)\//.test(f)&&!/world-(session|view)\.ts$/.test(f)))
   assert.doesNotMatch(readFileSync(file,'utf8'),/flora\/local-flora-v1/,file+' must not read the flora (B2b changes no history)');
 });

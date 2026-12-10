@@ -25,18 +25,10 @@ import { commitObservation, createMetricLedger, observationAt, type ConfirmedMet
 import { createRegionalEconomy, regionalHarvestFactors, tradeYearsFor, updateRegionalEconomy, type RegionalEconomy } from './regional-economy.js';
 import { createSociety, practiceNames, siteNames, updateSociety, type Society } from './society.js';
 import { createSettlementHistory, updateSettlements, siteAt } from './settlement-history.js';
-export type Trait = '川沿いの農耕'|'高原の放牧'|'沿岸の漁撈'|'森林の採集';
-export type Dimension = 'population'|'food'|'cohesion'|'knowledge'|'exchange'|'culture';
-export interface RecordEntry { id:string; year:number; tag:string; title:string; body:string; causes:string[]; kind?:string; buildingId?:string; publicSpaceId?:string; relatedIds?:string[]; important?:boolean; }
-export interface Choice { label:string; description:string; impacts:Partial<Record<Dimension,number>>; consequence:string; }
-export interface Decision { id:string; year:number; question:string; context:string; options:Choice[];
- /** Issue #40 D2b: the issue-based branch's receipt (story/civilization-decisions), under civilization-rule-v2. */
- review?:import('./civilization-decisions.js').ReviewDecision; }
-export type LegacyKind = 'granary'|'waterworks'|'trade_network'|'archive'|'council'|'care'|'migration'|'fracture';
-export interface Legacy {kind:LegacyKind; established:number; strength:number; lastChanged:number; origin:string;}
-export type MemoryLog = {year:number;kind:LegacyKind;action:'formed'|'strengthened'|'weakened'|'lost';reason:string;strength:number;established:number};
-export interface CivilizationMemory {legacies:Partial<Record<LegacyKind,Legacy>>;log:MemoryLog[];}
-export interface CivilizationState { version:2|3|4; publicSpaces?:PublicSpaceHistory; housing?:HousingHistory & {readonly schemaVersion:1}; observation?:ObservationLedger; economy?:RegionalEconomy; society?:Society; memory?:CivilizationMemory; seed:number; rngState:number; year:number; name:string; homeland:string; trait:Trait; population:number; food:number; cohesion:number; knowledge:number; exchange:number; culture:number; drought:number; epidemic:number; lastKind:Record<string,number>; history:RecordEntry[]; pending:Decision|null; decisions:{year:number;label:string;templateId?:string;actionId?:string;chooser?:'people'|'observer'}[]; samples:{year:number;population:number}[]; lastDecisionId?:number; episodes?:import('./episodes.js').EpisodeStore; }
+import {lastObservedYear,legacyNames as descriptions,type Trait,type Dimension,type RecordEntry,type Choice,type Decision,type LegacyKind,type Legacy,type MemoryLog,type CivilizationMemory,type CivilizationState} from './civilization-state-read.js';
+// The state's types and readers live in story/civilization-state-read (D5-2a S1); re-exported for the generation side.
+export {lastObservedYear,memoryOf,legacyNames,legacyStrength,legacySummary} from './civilization-state-read.js';
+export type {Trait,Dimension,RecordEntry,Choice,Decision,LegacyKind,Legacy,MemoryLog,CivilizationMemory,CivilizationState} from './civilization-state-read.js';
 /** Explicit land-only extension for independent generated-world trials.
  * Omitted by every existing game/legacy caller. Never inferred from a save version.
  */
@@ -152,7 +144,7 @@ function finishYear(s:CivilizationState,land?:ReviewLandProgression):void {
  const sources:Partial<Record<keyof typeof practiceNames,string>>={};
  for(const kind of Object.keys(practiceNames) as (keyof typeof practiceNames)[]){
   const origin=yearRecords.find(event=>event.kind===`legacy-formed-${kind}`);
-  if(origin&&legacyStrength(s,kind)>0)sources[kind]=origin.id;
+  if(origin&&strengthOf(s,kind)>0)sources[kind]=origin.id;
  }
  const coverage=s.economy.districts.map(district=>district.coverage.at(-1)??1);
  s.society??=createSociety();
@@ -308,22 +300,14 @@ function finishYear(s:CivilizationState,land?:ReviewLandProgression):void {
  // Issue #40 D2c: the rule's episodes are committed once, after the year's ledgers (the legacy modes have none).
  const episodes=land?.eventPolicyInternal?.episodes;if(episodes!==undefined)commitEpisodeYear(s,episodes);
 }
-export function lastObservedYear(s:CivilizationState):number {
- return s.observation?.lastYear??s.observation?.legacy?.year??s.year;
-}
 // Institutions and shared practices persist beyond the event that created them.
 // Their strength changes slowly, affects later outcomes and can disappear.
 export function ensureMemory(s:CivilizationState):CivilizationMemory {
  if(!s.memory||!s.memory.legacies||!Array.isArray(s.memory.log))s.memory={legacies:{},log:[]};
  return s.memory;
 }
-const descriptions:Record<LegacyKind,string>={
- granary:'共同の穀物庫',waterworks:'水路と堤の管理',trade_network:'継続した交易網',
- archive:'記録の習慣',council:'寄り合いの制度',care:'看病と衛生の知恵',
- migration:'移住者との共生',fracture:'分かれた共同体の記憶'
-};
-export {descriptions as legacyNames};
-export function legacyStrength(s:CivilizationState,k:LegacyKind):number{return ensureMemory(s).legacies[k]?.strength??0;}
+// The generation side's strength (fills a missing memory as ensureMemory always has; readers use legacyStrength).
+function strengthOf(s:CivilizationState,k:LegacyKind):number{return ensureMemory(s).legacies[k]?.strength??0;}
 // Issue #40 D4c-3 (I3): set for the year's step or the choice by the rule's institutions setting; off without a rule
 let linkReformation=false;
 // Issue #40 D4c-4 (review-only R0): `keepUnchanged` leaves the memory as it was when an existing institution's strength
@@ -343,7 +327,7 @@ function recordLegacy(s:CivilizationState,kind:string,title:string){
  const mapping:Record<string,LegacyKind>={first_granary:'granary',first_port:'trade_network',first_archive:'archive',first_confederation:'council',first_fragment:'fracture',irrigation:'waterworks',dike:'waterworks',healing:'care',arrival:'migration',trade:'trade_network',council:'council',split:'fracture',writing:'archive',well:'waterworks',bridge_repair:'waterworks',ferry:'trade_network',midwife:'care',tax:'council'};
  const k=mapping[kind];if(!k)return;
  const initial={granary:45,waterworks:28,trade_network:30,archive:36,council:32,care:25,migration:22,fracture:32}[k];
- const existing=legacyStrength(s,k);
+ const existing=strengthOf(s,k);
  // Repeated practice reinforces existing institutions but not indefinitely.
  if(existing>0&&existing>=90)return;
  remember(s,k,existing?Math.min(9,100-existing):initial,`${title}。この経験が後の世代へ受け継がれた。`);
@@ -363,9 +347,6 @@ function ageLegacies(s:CivilizationState,rng:SeededRng,details?:AgeingDetail[]){
    if(next===0){delete m.legacies[k];m.log.push({year:s.year,kind:k,action:'lost',reason:`維持する人々が減り、${descriptions[k]}は次第に使われなくなった。`,strength:0,established:legacy.established});entry(s,'継承',`${descriptions[k]}が失われる`,'かつて受け継がれていた習慣や施設は、いまでは見られなくなった。',['維持する条件の変化'],true);}
   }
  }
-}
-export function legacySummary(s:CivilizationState):{kind:LegacyKind;name:string;strength:number;established:number}[]{
- return Object.values(ensureMemory(s).legacies).map(x=>({kind:x.kind,name:descriptions[x.kind],strength:x.strength,established:x.established})).sort((a,b)=>a.established-b.established);
 }
 export function chooseAutomatically(s:CivilizationState,land?:ReviewLandProgression):number {
  if(!s.pending)throw Error('No choice pending');
@@ -490,10 +471,10 @@ export function step(s:CivilizationState,land?:ReviewLandProgression){migrateCiv
  if(policy?.observeIndicators)indicatorTap={source:'annual',changes:[]};
  const rain=(rng.next()+rng.next()+rng.next())/3;const scarcity=rain<.29?1:0;s.drought=scarcity?s.drought+1:Math.max(0,s.drought-1);s.epidemic=Math.max(0,s.epidemic-1);
  ageLegacies(s,rng,ageing);
- const reserve=legacyStrength(s,'granary')/100;
- const waterways=legacyStrength(s,'waterworks')/100;
- const trade=legacyStrength(s,'trade_network')/100;
- const care=legacyStrength(s,'care')/100;
+ const reserve=strengthOf(s,'granary')/100;
+ const waterways=strengthOf(s,'waterworks')/100;
+ const trade=strengthOf(s,'trade_network')/100;
+ const care=strengthOf(s,'care')/100;
  const carrying=14000+s.knowledge*560+s.exchange*220+waterways*5500+trade*2500;const pressure=clamp((s.population-carrying)/Math.max(1,carrying),0,2); // the terms are named once (the same operations in the same order as one expression) so that a review copy of the
  // engine that patches one of them (D1b) finds it exactly once, and the D4b observer reads the same values
  const rainFood=(rain-.5)*9*(1-waterways*.26),knowledgeFood=(s.knowledge-35)*.025,pressureFood=pressure*2.6;
@@ -516,7 +497,7 @@ export function step(s:CivilizationState,land?:ReviewLandProgression){migrateCiv
  }else setPopulation(s,Math.max(60,Math.round(s.population*(1+clamp(g,-.025,.012)))));
  {const before=s.cohesion,d=(s.food<30?-.25:.035)-(s.population>50000?.035:0);s.cohesion=clamp(s.cohesion+d,0,100);tapChange('annual','cohesion',d,before,s.cohesion);}
  // Issue #40 D4a (Human review Q4): a setting without the archive's bonus keeps the same single draw against .018.
- if(rng.next()<.018+(indicators&&!indicators.archiveBonus?0:legacyStrength(s,'archive')/5000)){const before=s.knowledge;s.knowledge=clamp(s.knowledge+.55,0,100);tapChange('annual','knowledge',.55,before,s.knowledge);}
+ if(rng.next()<.018+(indicators&&!indicators.archiveBonus?0:strengthOf(s,'archive')/5000)){const before=s.knowledge;s.knowledge=clamp(s.knowledge+.55,0,100);tapChange('annual','knowledge',.55,before,s.knowledge);}
  if(rng.next()<.016){const before=s.exchange;s.exchange=clamp(s.exchange+.4,0,100);tapChange('annual','exchange',.4,before,s.exchange);}
  // Issue #40 D4a: above its support an indicator falls by r × (value − support), once a year, here; no RNG.
  if(indicators)for(const k of ['exchange','knowledge','culture'] as const){const sup=support[k];if(sup===undefined)continue;

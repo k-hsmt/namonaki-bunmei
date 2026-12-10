@@ -2,9 +2,12 @@
 import type {GeneratedWorldSave} from '../story/world-save.js';
 import {environmentStateAt} from '../environment/history-v1.js';
 import {irrigationEnvironmentRunner,type EnvironmentState,type IrrigationPatchEffects} from '../environment/model-v1.js';
-import {irrigationSources,type IrrigationSources} from './sources-v1.js';
+import {irrigationSources} from './sources-save-v1.js';
+import type {IrrigationSources} from './sources-v1.js';
 import {channelLifecycle,type NewChannelDecision} from './lifecycle-v1.js';
 import {channelPatches,irrigationEffects} from './ecology-v1.js';
+import {channelStateAt} from './channel-state-v1.js';
+export {channelStateAt};
 import type {ChannelEvent,ChannelState,ChannelSystem,IrrigationControl,IrrigationCheckpoint,IrrigationReview} from './review-types-v1.js';
 export function initialIrrigationState(source:IrrigationSources,year:number):IrrigationCheckpoint {return {year,channel:null,environment:environmentStateAt(source.environment,source.vegetation,source.world.review,year)};}
 export function replayIrrigation(base:GeneratedWorldSave,introducedYear:number,controls:readonly IrrigationControl[],decide:NewChannelDecision,previous?:IrrigationReview){
@@ -29,7 +32,6 @@ export function replayIrrigation(base:GeneratedWorldSave,introducedYear:number,c
  current={year:source.environment.confirmedThrough,channel:lifecycle.channel,environment:runner?.snapshot()??baselineAt(source.environment.confirmedThrough)};
  return {systems:lifecycle.systems,events:lifecycle.events,attempts:lifecycle.attempts,checkpoints,current};
 }
-export function channelStateAt(events:readonly ChannelEvent[],year:number):ChannelState|null {let lo=0,hi=events.length;while(lo<hi){const m=(lo+hi)>>1;if(events[m]!.year<=year)lo=m+1;else hi=m;}return lo?events[lo-1]!.after:null;}
 export function irrigationEnvironmentAt(source:IrrigationSources,trial:IrrigationReview,year:number):EnvironmentState {
  if(year<trial.introducedYear)return environmentStateAt(source.environment,source.vegetation,source.world.review,year);
  if(year===trial.confirmedThrough)return trial.current.environment;

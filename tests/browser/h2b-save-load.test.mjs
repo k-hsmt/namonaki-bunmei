@@ -4,11 +4,14 @@ import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {chromium} from 'playwright';
 import {createNewArchitectureWorld as createNewWorld} from '../../dist/story/new-world.js';
-import {prepareWorldSessionSave} from '../../dist/story/world-session.js';
-import {decodeWorldSave} from '../../dist/story/world-storage.js';
+import {prepareCheckedWorldSave,openWorldSaveText} from '../../dist/story/production-storage.js';
+import {restoreWorldSaveV11} from '../../dist/story/world-save-v11.js';
 import {createCivilization,step,chooseAutomatically} from '../../dist/story/engine.js';
 const port=process.env.H2B_TEST_PORT??'5198',origin='http://127.0.0.1:'+port;
-const KEY='namonaki-story-v10',BASELINE_KEY='namonaki-story-v6',OLD='namonaki-story-v3';
+// D5-2a (§25): the current slot is v11; an earlier-version slot (here v3) is refused and kept as it is.
+const KEY='namonaki-story-v11',OLD='namonaki-story-v3';
+const nodeStored=async seed=>(await prepareCheckedWorldSave((await createNewWorld(seed)).architecture)).stored;
+const settled=page=>page.waitForFunction(()=>/保存された歴史を開きました|開けませんでした|以前の版/.test(document.getElementById('feedback').textContent));
 let server,browser;
 test.before(async()=>{
  server=spawn(process.execPath,['scripts/serve.mjs'],{env:{...process.env,PORT:port},stdio:['ignore','pipe','inherit']});
@@ -22,43 +25,37 @@ const pageFor=async t=>{
  t.after(()=>assert.deepEqual(errors,[]));
  await page.goto(origin);return page;
 };
-test('新規ゲームは生成v10（建築の記録と気候つき）とknownの住宅記録を保存し、再読込でも同一',async t=>{
+test('新規ゲームは v11（建築の記録と気候の hash つき）とknownの住宅記録を保存し、再読込でも同一',async t=>{
  const page=await pageFor(t);
  await page.locator('#save').click();
  await page.waitForFunction(()=>document.getElementById('feedback').textContent.includes('ブラウザに保存しました'));
- const saved=await decodeWorldSave(await page.evaluate(k=>localStorage.getItem(k),KEY));
- assert.equal(saved.version,10);assert.equal(saved.world.world.initialTerrain.mode,'generated');
- assert.equal(saved.climate.ruleId,'initial-climate-v1');
- assert.deepEqual(saved,await prepareWorldSessionSave(await createNewWorld(Number(await page.locator('#seed').inputValue()))),'browser and Node produce the same complete seeded world');
- assert.deepEqual(saved.world.world.state.housing,{schemaVersion:1,introducedYear:0,legacyUntracked:false,events:[]});
+ const text=await page.evaluate(k=>localStorage.getItem(k),KEY),saved=await openWorldSaveText(text);
+ assert.equal(saved.version,11);assert.equal(saved.world.initialTerrain.mode,'generated');assert.match(saved.derivedHashes.climate,/^[0-9a-f]{64}$/);
+ assert.equal(text,await nodeStored(Number(await page.locator('#seed').inputValue())),'browser and Node produce the same complete seeded world');
+ assert.deepEqual(restoreWorldSaveV11(saved).terrain.review.state.housing,{schemaVersion:1,introducedYear:0,legacyUntracked:false,events:[]});
  const pixels=await page.locator('#scene').evaluate(e=>e.toDataURL());
  await page.reload();
  await page.locator('#load').click();
- await page.waitForFunction(()=>document.getElementById('feedback').textContent.includes('保存された歴史を開きました')||document.getElementById('feedback').textContent.includes('読み込めませんでした'));
+ await settled(page);
  assert.match(await page.locator('#feedback').textContent(),/保存された歴史を開きました/);
  assert.equal(await page.locator('#scene').evaluate(e=>e.toDataURL()),pixels);
- const unchanged=await decodeWorldSave(await page.evaluate(k=>localStorage.getItem(k),KEY));
- assert.deepEqual(unchanged,saved);
+ assert.equal(await page.evaluate(k=>localStorage.getItem(k),KEY),text);
 });
-test('旧v3読み込みは元キー不変、明示保存して初めてlegacy-fixed v5になる',async t=>{
+// D5-2a (§25): formerly 'an old v3 load keeps its key and becomes legacy-fixed v5 on an explicit save'. Earlier versions are no
+// longer opened or converted (§21, Human review Q2); what stays is that the old value is reported, kept and never rewritten.
+test('旧v3の保存は開かず、理由を示し、元キーの値を変えない',async t=>{
  const page=await pageFor(t),old=createCivilization(42);
  for(let i=0;i<15;i++){step(old);if(old.pending)chooseAutomatically(old);}
  const raw=JSON.stringify(old);
+ await page.waitForFunction(()=>!document.getElementById('load').disabled);
+ const pixels=await page.locator('#scene').evaluate(e=>e.toDataURL());
  await page.evaluate(([key,value])=>localStorage.setItem(key,value),[OLD,raw]);
  await page.locator('#load').click();
- await page.waitForFunction(()=>document.getElementById('feedback').textContent.includes('保存された歴史を開きました')||document.getElementById('feedback').textContent.includes('読み込めませんでした'));
- assert.match(await page.locator('#feedback').textContent(),/保存された歴史を開きました/);
+ await settled(page);
+ assert.match(await page.locator('#feedback').textContent(),/以前の版の保存データです.*この版では開けません.*保存データはそのまま残しています/);
+ assert.equal(await page.locator('#scene').evaluate(e=>e.toDataURL()),pixels,'the shown world is kept');
  assert.equal(await page.evaluate(k=>localStorage.getItem(k),OLD),raw);
  assert.equal(await page.evaluate(k=>localStorage.getItem(k),KEY),null);
- await page.locator('#save').click();
- await page.waitForFunction(()=>document.getElementById('feedback').textContent.includes('ブラウザに保存しました'));
- const envelope=await decodeWorldSave(await page.evaluate(k=>localStorage.getItem(k),BASELINE_KEY));assert.equal(envelope.initialTerrain.mode,'legacy-fixed');const migrated=envelope.state;
- assert.equal(migrated.version,4);
- assert.equal(migrated.housing.legacyUntracked,true);
- assert.equal(migrated.housing.introducedYear,old.observation.lastYear+1);
- assert.equal(migrated.rngState,old.rngState);
- assert.deepEqual(migrated.observation,old.observation);
- assert.equal(await page.evaluate(k=>localStorage.getItem(k),OLD),raw);
 });
 test('破損現行キーは旧キーを選ばず、表示中の文明と保存値を維持',async t=>{
  const page=await pageFor(t);
@@ -70,8 +67,8 @@ test('破損現行キーは旧キーを選ばず、表示中の文明と保存�
   localStorage.setItem(key,val);localStorage.setItem(oldKey,oldVal);
  },[KEY,'{ broken',OLD,old]);
  await page.locator('#load').click();
- await page.waitForFunction(()=>document.getElementById('feedback').textContent.includes('保存された歴史を開きました')||document.getElementById('feedback').textContent.includes('読み込めませんでした'));
- assert.match(await page.locator('#feedback').textContent(),/読み込めませんでした/);
+ await settled(page);
+ assert.match(await page.locator('#feedback').textContent(),/保存された歴史を開けませんでした/);
  assert.equal(await page.locator('#scene').evaluate(e=>e.toDataURL()),baseline);
  assert.equal(await page.evaluate(k=>localStorage.getItem(k),KEY),'{ broken');
  assert.equal(await page.evaluate(k=>localStorage.getItem(k),OLD),old);
@@ -86,7 +83,7 @@ test('fresh starts choose a new random seed, while explicit seeds and saved worl
  await page.locator('#random').click();await ready();assert.equal(await page.locator('#seed').inputValue(),'6');
  await page.locator('#seed').fill('42');await page.locator('#restart').click();await ready();assert.equal(await page.locator('#seed').inputValue(),'42','the explicitly labelled same-seed restart stays available');
  await page.locator('#save').click();await page.waitForFunction(()=>document.getElementById('feedback').textContent.includes('ブラウザに保存しました'));
- const saved=await decodeWorldSave(await page.evaluate(k=>localStorage.getItem(k),KEY));assert.deepEqual(saved,await prepareWorldSessionSave(await createNewWorld(42)));
+ const saved=await page.evaluate(k=>localStorage.getItem(k),KEY);assert.equal(saved,await nodeStored(42));
  await page.reload();await ready();assert.equal(await page.locator('#seed').inputValue(),'42','a saved history takes priority over random creation');
- assert.deepEqual(await decodeWorldSave(await page.evaluate(k=>localStorage.getItem(k),KEY)),saved);
+ assert.equal(await page.evaluate(k=>localStorage.getItem(k),KEY),saved);
 });

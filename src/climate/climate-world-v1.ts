@@ -19,7 +19,8 @@ import {sameWire} from '../story/generated-state-review.js';
 import {generateClimateBaseline,type WorldClimateBaseline} from './initial-climate-v1.js';
 import {createLocalFlora,type LocalFlora} from '../flora/local-flora-v1.js';
 
-export const CLIMATE_WORLD_SAVE_KEY='namonaki-story-v10';
+import {CLIMATE_WORLD_SAVE_KEY} from '../story/save-slot-keys.js';
+export {CLIMATE_WORLD_SAVE_KEY};
 export interface ClimateWorldSave {
  readonly format:'namonaki-world-save';readonly version:10;readonly schemaVersion:3;
  readonly world:ArchitectureProductionSave;readonly climate:WorldClimateBaseline;readonly flora:LocalFlora;

@@ -3,7 +3,7 @@ import {ownCoupledReview as own,knownCoupledReview as known} from './coupled-own
 import {captureCoupledOrigin,coupledSourceCursors} from './coupled-origin-v1.js';
 /** Independent carried economics. No production save, session, or owner cache. */
 import {validateWorldSave,restoreGeneratedWorld,type GeneratedWorldSave} from '../story/world-save.js';
-import {lastObservedYear} from '../story/engine.js';
+import {lastObservedYear} from '../story/civilization-state-read.js';
 import {createRegionalEconomy} from '../story/regional-economy.js';
 import {regions} from '../story/population.js';
 import {coupledChoiceBinding} from '../story/coupled-choice-binding-internal.js';

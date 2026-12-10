@@ -1,6 +1,6 @@
 /** Flat normal v8 world. No trial packet, origin dialect or ownership is promoted. */
 import {captureGeneratedLandFoundations} from '../story/generated-land-foundations-review.js';
-import {productionPlacementPolicy} from '../story/world-save.js';
+import {productionPlacementPolicy} from './placement-policy-v1.js';
 import {terrainProductionBoundary} from '../story/trial-boundary.js';
 import {economicTuplesInternal} from '../irrigation/economic-tuples-internal.js';
 import {knownTerrainProductionWorldInternal} from './terrain-production-owned-internal.js';

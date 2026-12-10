@@ -1,5 +1,5 @@
 /** Production terrain progression never calls a public trial runner, factory or codec. */
-import {lastObservedYear} from '../story/engine.js';
+import {lastObservedYear} from '../story/civilization-state-read.js';
 import {coupledChoiceBinding} from '../story/coupled-choice-binding-internal.js';
 import {terrainProductionBoundary} from '../story/trial-boundary.js';
 import {prepareEconomicProductionSave} from '../irrigation/economic-production-storage-v1.js';

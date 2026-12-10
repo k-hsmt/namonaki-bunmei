@@ -23,6 +23,7 @@
  *
  * D5-1b: the other demand forms (R1, Rc), builds (B1, B2) and growth counts (S2, S3) were not adopted and were removed.
  */
+import {GROWTH} from './civilization-rule-id.js';
 export const RECOVERY_D4C2_ID='recovery-d4c2-review' as const;
 export interface RecoverySettingD4c2 {readonly id:string;readonly reoccupy:'rp';readonly growth:'s1';readonly links:'hl1'}
 /** civilization-rule-v2's recovery setting (D4c-2 comparison review §12; the only one kept by D5-1b). */
@@ -32,7 +33,7 @@ export const RECOVERY_SETTINGS_D4C2=Object.freeze({
 export type RecoverySettingName=keyof typeof RECOVERY_SETTINGS_D4C2;
 export const isRecoverySetting=(x:unknown):x is RecoverySettingD4c2=>Object.values(RECOVERY_SETTINGS_D4C2).includes(x as RecoverySettingD4c2);
 export const REOCCUPY=Object.freeze({elapsed:8,coverage:.92,population:900});
-export const GROWTH=Object.freeze({rise:22,coverage:.9});
+export {GROWTH};
 
 /** The demand condition of a reoccupation, Rp (pure). */
 export function reoccupyDemand(P:number,O:number,Pe:number,Oe:number):boolean {

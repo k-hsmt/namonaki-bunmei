@@ -3,11 +3,11 @@ import type {GeneratedFacilityReview} from './generated-facility-review.js';
 import {siteAt} from './settlement-history.js';
 import {housingAt} from './housing-history.js';
 import {publicSpacesAt} from './public-space-history.js';
-import {lastObservedYear} from './engine.js';
+import {lastObservedYear} from './civilization-state-read.js';
 import {validateRiverReaches,type ValidatedRiverReaches} from '../terrain/river-reaches-review.js';
 import {validateBridgeGeometry,bridgeOccupancy,bridgeCrossing,proposeBridgeGeometry,type ValidatedBridgeGeometry} from '../terrain/bridge-geometry-review.js';
 import {southEntrance,type GroundReviewContext} from '../terrain/ground-access-review.js';
-import {selectReviewReservations} from '../terrain/facility-plan-review.js';
+import {selectReviewReservations} from '../terrain/facility-reservation-review.js';
 export interface SavedReviewBridge {
  readonly geometry:ValidatedBridgeGeometry;readonly builtYear:number;readonly sourceRecordId:string;
 }

@@ -6,7 +6,7 @@ import {observeIrrigationReview} from '../dist/irrigation/history-v1.js';
 import {projectProductionEnvironment} from '../dist/irrigation/production-history-v1.js';
 import {generatedSession,enableWorldIrrigation,saveWorldSession,restoreWorldSession,slowWorldClimate,improveWorldEnvironment} from '../dist/story/world-session.js';
 import {parseWorldSaveAsync,serializeWorldSave} from '../dist/story/world-save.js';
-import {encodeWorldSave,decodeWorldSave,storeWorldSave,findWorldSave} from '../dist/story/world-storage.js';
+import {encodeWorldSave,decodeWorldSave} from '../dist/story/world-storage.js';
 import {observeGeneratedSceneReview} from '../dist/scene/generated-scene-review.js';
 const advance=(s,y,mode='automatic')=>advanceGeneratedBridgeReview(s,y,mode);
 const base=createNewWorld(42).review,production=createNewIrrigatedWorld(42).review;
@@ -29,7 +29,4 @@ test('pending choices never advance canals or ecology until the year is confirme
 test('v6 reader rejects mixed versions, controlled input, foreign geometry and altered snapshots',async()=>{
  const save=saveWorldSession(generatedSession(advance(production,700)));for(const mutate of [s=>s.version=5,s=>s.rendererId='generated-scene-v5',s=>s.irrigation.controls=[],s=>s.irrigation.events[0].cause={kind:'controlled-input',inputId:'fake'},s=>s.irrigation.systems[0].geometry.source.seed++,s=>s.environment.current.patches['river-bank'][0][0]++,s=>s.irrigation.introducedYear=99,s=>s.environment.checkpoints[0].channel={id:'fake'},s=>s.irrigation.events.push(s.irrigation.events[0])]){const bad=structuredClone(save);mutate(bad);await assert.rejects(()=>parseWorldSaveAsync(JSON.stringify(bad)));}
  const outer=JSON.parse((await encodeWorldSave(save)).json);outer.version=5;await assert.rejects(()=>decodeWorldSave(JSON.stringify(outer)));
-});
-test('new storage priority stops on corruption and explicit old saves supersede stale v6 without changing format',async()=>{
- const old=saveWorldSession(generatedSession(base)),current=saveWorldSession(generatedSession(production)),values=new Map([['namonaki-story-v5',serializeWorldSave(old)],['namonaki-story-v6',serializeWorldSave(current)]]);await storeWorldSave({setItem:(k,v)=>values.set(k,v)},old);const found=await findWorldSave(k=>values.get(k)??null);assert.equal(found.version,5);assert.equal(values.get('namonaki-story-v5'),serializeWorldSave(old));values.set('namonaki-story-v6','broken');const reads=[];await assert.rejects(()=>findWorldSave(k=>{reads.push(k);return values.get(k)??null;}));assert.deepEqual(reads,['namonaki-story-v10','namonaki-story-v9','namonaki-story-v8','namonaki-story-v7','namonaki-story-v6']);
 });

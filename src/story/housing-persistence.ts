@@ -2,8 +2,8 @@
 import {createCivilization} from './engine.js';
 import {prepareHousingSave,validateHousingSave,type HousingSaveState} from './housing-save.js';
 
-export const CURRENT_SAVE_KEY='namonaki-story-v4';
-export const LEGACY_SAVE_KEYS=['namonaki-story-v3','namonaki-story-v2'] as const;
+import {CURRENT_SAVE_KEY,LEGACY_SAVE_KEYS} from './save-slot-keys.js';
+export {CURRENT_SAVE_KEY,LEGACY_SAVE_KEYS};
 
 /**
  * 新しく始めた文明は年0から住宅履歴の追跡対象。

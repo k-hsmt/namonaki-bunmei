@@ -2,7 +2,7 @@
 import {advanceGeneratedBridgeReview,chooseGeneratedBridgeReview,chooseAutomaticallyGeneratedBridgeReview,type GeneratedBridgeReview} from '../story/generated-bridge-review.js';
 import {createGeneratedWorldSave,restoreGeneratedWorld} from '../story/world-save.js';
 import {createRegionalEconomy} from '../story/regional-economy.js';
-import {lastObservedYear} from '../story/engine.js';
+import {lastObservedYear} from '../story/civilization-state-read.js';
 import type {EconomyCapture} from '../story/economy-observer.js';
 import {regions} from '../story/population.js';
 import {sameWire} from '../story/generated-state-review.js';

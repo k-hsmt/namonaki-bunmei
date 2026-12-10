@@ -175,3 +175,8 @@ test('v11: a controlled world (an emptied district) has no production save; its 
  await assert.rejects(prepareCheckedWorldSave(w),WorldSaveCheckError);
  await assert.rejects(readWorldSaveV11(JSON.parse(JSON.stringify(await prepareWorldSaveV11(w)))));
 });
+
+test('D5-2a (§24.2): a slot that is not a text is reported as such, not as an oversized world',async()=>{
+ for(const value of [null,undefined,42,{}])await assert.rejects(decodeWorldSaveText(value),e=>/not a text/.test(e.message)&&!/16MiB/.test(e.message),String(value));
+ await assert.rejects(decodeWorldSaveText('x'.repeat(16*1024*1024+1)),/exceeds 16MiB/);
+});

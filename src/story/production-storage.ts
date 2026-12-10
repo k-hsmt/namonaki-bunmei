@@ -10,10 +10,9 @@
  *    slot as they were.
  *  - A file to export is the plain packet (≤16MiB), checked the same way; nothing else is offered as a restorable file.
  */
-import {CLIMATE_WORLD_SAVE_KEY,ARCHITECTURE_WORLD_SAVE_KEY,TERRAIN_WORLD_SAVE_KEY,ECONOMIC_WORLD_SAVE_KEY,IRRIGATED_WORLD_SAVE_KEY,WORLD_SAVE_KEY} from './world-save.js';
-import {CURRENT_SAVE_KEY,LEGACY_SAVE_KEYS} from './housing-persistence.js';
-import {encodeWorldSave,decodeWorldSaveText,StoredWorldTooLargeError} from './world-storage.js';
-import {WORLD_SAVE_V11_KEY,WORLD_SAVE_V11_MAX_BYTES,prepareWorldSaveV11,readWorldSaveV11,restoreWorldSaveV11,compareRestoredWorldInternal,WorldSaveTooLargeError,type WorldSaveV11} from './world-save-v11.js';
+import {CLIMATE_WORLD_SAVE_KEY,ARCHITECTURE_WORLD_SAVE_KEY,TERRAIN_WORLD_SAVE_KEY,ECONOMIC_WORLD_SAVE_KEY,IRRIGATED_WORLD_SAVE_KEY,WORLD_SAVE_KEY,CURRENT_SAVE_KEY,LEGACY_SAVE_KEYS,WORLD_SAVE_V11_KEY} from './save-slot-keys.js';
+import {encodeWorldSaveV11,decodeWorldSaveText,StoredWorldTooLargeError} from './world-save-envelope.js';
+import {WORLD_SAVE_V11_MAX_BYTES,prepareWorldSaveV11,readWorldSaveV11,restoreWorldSaveV11,compareRestoredWorldInternal,WorldSaveTooLargeError,type WorldSaveV11} from './world-save-v11.js';
 
 export {WORLD_SAVE_V11_KEY,WorldSaveTooLargeError,StoredWorldTooLargeError};
 /** Every slot an earlier version may have written (never opened as a world). */
@@ -58,7 +57,7 @@ export interface CheckedWorldSave {
 export async function prepareCheckedWorldSave(world:Parameters<typeof prepareWorldSaveV11>[0]):Promise<CheckedWorldSave>{
  const packet=await prepareWorldSaveV11(world);
  let stored:string|null,file:string;
- try{const encoded=await encodeWorldSave(packet);stored=encoded.json;file=encoded.plain;}
+ try{const encoded=await encodeWorldSaveV11(packet);stored=encoded.json;file=encoded.plain;}
  catch(error){if(!(error instanceof StoredWorldTooLargeError))throw error;stored=null;file=JSON.stringify(packet);}
  if(bytesOf(file)>WORLD_SAVE_V11_MAX_BYTES)throw new WorldSaveTooLargeError(bytesOf(file));
  try{

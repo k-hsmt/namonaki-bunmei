@@ -66,5 +66,5 @@ test('D1c: a body fits only where its mirrored feet fit too',()=>{
 
 test('D2: the live game loads src/fauna only through the world session',()=>{
  const walk=d=>readdirSync(d).flatMap(f=>{const p=join(d,f);return statSync(p).isDirectory()?walk(p):[p];});
- assert.deepEqual(walk('src').filter(f=>!f.startsWith(join('src','fauna'))&&/fauna\//.test(readFileSync(f,'utf8'))),[join('src','story','world-session.ts')]);
+ assert.deepEqual(walk('src').filter(f=>!f.startsWith(join('src','fauna'))&&/fauna\//.test(readFileSync(f,'utf8'))),[join('src','story','world-view.ts')]); // D5-2a S5: the session's drawing moved to world-view.ts
 });

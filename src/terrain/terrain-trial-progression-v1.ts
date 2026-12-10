@@ -1,5 +1,5 @@
 /** Independent trial entry points retain their own world and packet ownership. */
-import {lastObservedYear} from '../story/engine.js';
+import {lastObservedYear} from '../story/civilization-state-read.js';
 import {coupledChoiceBinding} from '../story/coupled-choice-binding-internal.js';
 import {terrainChangeTrialBoundary} from '../story/trial-boundary.js';
 import {prepareEconomicProductionSave} from '../irrigation/economic-production-storage-v1.js';

@@ -1582,3 +1582,115 @@ v11 の単一の包みと規則の ID。derivedHashes による気候・植生�
 
 - 今回：S1〜S6 の分離、S7 の共通の処理としての維持と非干渉の確認、不要な旧い経路の整理、不要な旧い世界向けの操作の削除、ブラウザの試験の移し替えと実行の環境の整理、各回帰の基準の照合。
 - 生成の規則・係数・保存の形式・記録された識別子は変えない。E1 の本番の UI、年代記・選択肢の文言の変更、#164 の修正、Web Worker の実装はしない。#164 は未解決のまま。main へのマージ・公開はしない。D5-2a の完了の報告で区切る。
+
+## 25. D5-2a の実施（読み手と生成側の分離・旧い経路の整理・ブラウザの試験の移し替え）
+
+§24 の指示どおりに実施した。生成の規則・係数・保存の形式・記録された識別子は変えていない（検証は §25.8）。保存の形式は変わらないので、既存の v11 の保存データへの影響はない。
+
+### 25.1 分離（S1〜S6）：移したもの・残したもの
+
+| 段 | 新しいモジュール（移したもの） | 元のモジュールに残したもの | 依存 |
+|---|---|---|---|
+| S1 | `story/civilization-state-read.ts`：状態の型（Trait〜CivilizationState）、`lastObservedYear`、`memoryOf`、`legacyNames`・`legacyStrength`・`legacySummary` | `engine.ts`：1年の進行・選択・`ensureMemory`（生成側）。読み取り関数は再輸出 | 約 31 のモジュールが型と `lastObservedYear` を新しいモジュールから読む |
+| S1 | `story/state-header-review.ts`（`checkStateHeader` ほか）、`story/housing-history-review.ts`（`validateHousingHistory` ほか）、`story/society-names.ts`（`practiceNames`・`siteNames`） | `legacy-terrain-save.ts`・`housing-save.ts`・`society.ts`（再輸出） | 読み手が旧い保存・社会の規則のモジュールを読まなくなった |
+| S1/Q5 | `story/production-origin-v6.ts`（経済の起点の v6 の作り直し：`parseProductionV6Async` ほか。WeakMap は1つ） | `world-save.ts`（v6 の非同期の分岐はここへ委譲） | 中身・契約は不変（Q5） |
+| S2 | `memoryOf`（書かない。無い・壊れた memory は例外） | `ensureMemory` は生成側（engine の `strengthOf` が使う） | `legacyStrength`・`legacySummary` は `ensureMemory` に依存しない |
+| S3 | `story/civilization-rule-id.ts`：`CIVILIZATION_RULE_V2_ID`、`GROWTH`、`CIVILIZATION_RULE_V2_READER`（id・人口の設定・気候の偏差） | `civilization-rule.ts`：規則の本体は READER の値から組み立て、同一性を assert。`settlement-recovery.ts` は `GROWTH` を再輸出 | 値・係数・ID は同じオブジェクトを共有（重複なし） |
+| S4 | `story/civilization-decision-catalog.ts`：`DECISION_POLICY_D2B_ID`、`DECISION_CATALOG`、`ACTION_TENDENCY`、`autonomousWeights`、`weightedIndex`、`checkDecisionCatalog` | `civilization-decisions.ts`：`DECISION_TIMING`・`decisionIssueAt`・`proposeReviewDecision`（再輸出あり）。乱数の消費と適用は元から `engine.ts` | 順序・式・効果は不変（関数本体を移しただけ） |
+| S5 | `story/world-view.ts`：セッションの型と判定、セッションの組み立て、観測・描画・年代記・街並み・植物・廃墟・painter・地形の整地の表示 | `world-session.ts`：進行・選択・保存・opt-in（world-view を再輸出） | `historical-pick-mask`・`motion-player`・`historical-records` は world-view を読む。progression と save への依存が無くなった |
+| S6 | `terrain/facility-reservation-review.ts`：予約の選択（純粋）、`terrain/placement-policy-v1.ts`：配置の方針、`story/generated-public-space-ledger.ts`：公共空間の台帳の読み取りと検証 | `facility-plan-review.ts`：配置の探索（`planFacilitySitesReview`）、`generated-public-space-review.ts`：生成 | 配置・履歴は不変 |
+| 保存の部品 | `story/save-slot-keys.ts`（全版の枠の鍵）、`story/world-save-envelope.ts`（封筒の符号化・復号、v11 の符号化）、`story/save-bytes.ts`、`irrigation/sources-save-v1.ts`・`attempt-review-v1.ts`・`channel-state-v1.ts` | 元のモジュールは再輸出 | 読み手が旧い保存・用水の進行のモジュールを読まなくなった |
+
+S4・S6 は純粋な分離に収まった（生成の規則・保存の契約に触れる変更は無かった）ので、Human に問わずに進めた（§24 の手順）。
+
+**閉包（事実。`import` の静的・動的な閉包。型だけの import は数えない）**：
+
+| モジュール | 分離の前（§23.2） | 後（静的 / 動的） |
+|---|---|---|
+| `historical-records` | 29 | 3 / 3 |
+| `civilization-status-view` | — | 7 / 7 |
+| `civilization-metrics` | — | 6 / 6 |
+| `civilization-state-v2` | — | 25 / 25 |
+| `world-save-v11` | 128 | 108 / 144 |
+| `world-view` | （新設） | 132 / 179 |
+| `historical-pick-mask` | 188 | 133 / 180 |
+| `production-storage` | — | 111 / 147 |
+| `main` | — | 202 / 211 |
+
+- v11 の閉包で動的になるのは `architecture/production-v1.ts` の進行の遅延読み込みだけ（進めるときにだけ動く）。
+- v11 の静的な閉包に残るもの（事実）：`engine/rng.ts`（hash と記録された抽選の照合。`next()` は使わない。下の試験で禁止して確かめた）、`irrigation/route-search-v1.ts`（`spend` などの部品。探索の関数は読み手では呼ばれない：ブラウザの試験 irrigation-production が確かめる）、`episode-*`（検証の作り直し）、`population`。
+
+### 25.2 memory（S2）と非干渉（S7）
+
+- 新しい世界・1年の進行（400年）・保存からの復帰のどれでも memory があることを試験で確かめた。読み取り（`memoryOf`・`legacyStrength`・`legacySummary`）は状態を変えず、memory が無い・壊れた状態では例外を出し、補わない。`validateGeneratedState` は memory の無い状態を拒否する。
+- 読み手の非干渉：保存・過去の観測・状態・グラフ・場面を読んだ前後で、状態の JSON・乱数の状態・記録・選択の件数が変わらない。
+- **生成側のモジュールの読み込みを禁止した環境**（Node の `registerHooks`：engine・規則・出来事・選択・セッション・旧い保存・バッチ・進行・探索・society・settlement-recovery などの解決を拒否し、`engine/rng.js` の `next()` を呼ぶと例外）で、v11 のファイルを開き、過去の観測（4つの年の対象・主題・状態・指標・場面・植物・動物・街並み・系列・印・memory・年代記）が通常の環境と一致する。同じ hook が `world-session.js` の読み込みと `next()` を実際に拒否することも対照として確かめた（禁止が空振りしていないこと）。
+- S7（環境の模型）は共通の決定的な処理のまま。上の試験で、乱数・記録・状態を変えないことを確かめた。
+- 試験：`tests/reader-isolation-d5-2a.test.mjs`（4件）。
+
+### 25.3 旧い名前の保存の入口（Q2）
+
+- 現行の仕様の Node の試験（world-climate・architecture-release・terrain-session・terrain-production-storage・flora-growth・local-flora・season-presentation・civilization-metrics・historical-records）を v11 の入口（`prepareWorldSaveV11`・`openWorldSaveText`・`restoreWorldSaveV11`・`validateWorldSaveV11`、補助 `saveSession`・`openSession`）へ移した。v11 の符号化は `encodeWorldSaveV11`。
+- 消した入口：`world-storage` の `findWorldSave`・`storeWorldSave`・`higherPriorityWorldSaveKeys`（本番・現行の試験・検証から使われていないことを確かめた）。
+- **消していない入口（事実と理由）**：`prepareWorldSessionSave`・`restoreWorldSession`・`decodeWorldSave` は、旧い世界（v5〜v8）の下位の層の Node の試験（vegetation・terrain-session の v7・irrigation-* など）と、過去の監査・プレビューのスクリプト（Node の試験・スクリプトで 12・21・38 本前後。うち 13 本は過去の Issue の監査で v11 の世界にも使う）が使う。これらを消すと、下位の層の試験と過去の監査の再現を失うので、今回は残した。v11 の世界をこれらで扱う試験は無くなった。残りを消すか（試験と監査の書き換え・廃止）は Human の判断（§25.9）。
+- §23.4 の「本番の画面から届かないモジュール」（旧い保存の形式・試行・旧い描画・旧い engine）の削除は、使う試験が多く（8〜11 本）、性質の対応表を作る作業が大きいので、今回はしていない（未実施。§25.9）。
+- `decodeWorldSaveText` は、文字列でない値に「Stored world is not a text」を返す（容量超過の誤りと分けた）。試験を追加した。
+- `scripts/audit-generated-longrun.mjs`：`storeWorldSave`・`findWorldSave` の代わりに v5 の保存を枠へ直接書いて読む形にした（**実行していない**。1万年の長い監査のため）。
+
+| 消した・移した Node の試験 | 元の目的 | 今の対応先 |
+|---|---|---|
+| irrigation-economic-production-storage「versioned discovery stops on corrupt v7…」 | v7 の枠の探索・書き込み | 枠の探索は廃止。v7 の封筒の拒否は同じファイルの「the v7 envelope rejects…」。現行の枠：world-save-v11・terrain-production-storage（壊れた枠を消さない・旧い枠を残す・書き込み失敗で値を変えない） |
+| world-session「current v5 corruption stops discovery…」 | v5 の枠の探索・書き込み失敗 | 同上（現行の枠の試験） |
+| irrigation-production「new storage priority stops on corruption…」 | v5/v6 の枠の優先順 | 同上 |
+| 構造の試験（architecture-prototype・architecture-scene・fauna-scene・fauna-sprites・flora-growth・flora-scene・local-flora・reclamation-access・ruin-weathering・season-presentation） | 描画・季節・植物・廃墟を読むのは世界の接続部だけ | 目的は同じ。接続部が `world-view.ts` に移ったので、許可する場所を `world-view.ts` に変えた |
+
+### 25.4 v2 で効かない操作（Q3）
+
+- 事実（`scratchpad` の確認、Node）：v2 の世界（新規 seed 7、300年進めた世界、保存から戻した世界）で、6つの操作の関数はどれも同じセッションを返し（世界を変えない）、6つのボタンはどれも表示されていなかった。
+- 本番の画面から消した：`enable-irrigation`・`enable-economic`（と `economic-note`）・`enable-terrain`（と `terrain-note`）・`improve-environment`・`improve-growth`・`slow-climate`（`</html>` の後に置かれていたもの）。`main.ts` の import・表示の条件・イベント・busy の一覧・起動時の一覧から外した。`worldTerrainDevelopmentAtYear`（整地の表示）は残した。
+- 機能（`enableWorldIrrigation` など）は消していない。Node の試験（irrigation-economic-session・irrigation-production・terrain-session・landscape-detail・climate-seasons・cross-river-growth・irrigation-coupled）が引き続き確かめる。
+
+### 25.5 ブラウザの試験（M・R・F・E）
+
+- 実行の環境：`CHROMIUM_PATH=/opt/pw-browsers/chromium`。Playwright 1.62.1（lock どおり）。
+- `music.test.mjs`：Chromium を他の試験と同じ `executablePath` で起動し、ブラウザごとに準備を分けた（一方が起動できなくても他方は動く）。起動できないブラウザの試験は「not run」の理由つきで skip と報告し、合格として数えない。
+- **WebKit**：この環境に、Playwright 1.62.1 が求める `webkit-2336` が無い（`/opt/pw-browsers` は chromium-1243・headless shell だけ）。入れるには Playwright のブラウザの取得が要り、環境の方針で行わない。**WebKit の 6 件は未実施**。D5-3c・D5-4 へ申し送る（Safari 系は公開までに確認）。`Pixel 7` は Chromium のスマートフォン相当の設定で、実機の確認ではない。
+- 共通の補助：`tests/browser/helpers/v11-world.mjs`（v11 の枠の値・ファイルを作る。ページ側は本番の読み手で開く）。
+
+| ファイル | 分類 | 内容 |
+|---|---|---|
+| architecture-release | M・R | v11 の枠で描画・painter・建て直しの年代記・街並みを確かめる。v8 との比較は廃止（v8 は開かない）。v9 の枠の拒否は現行の文言で確かめる（v9 の書き手は D5-1b で止めたので、宣言した版だけを持つ値を使う） |
+| climate-seasons | F | slow-climate の UI の試験を削除。機能は Node の climate-seasons |
+| environment | M | 冷えた起動で生成側を読み込まない（要求の有無を記録して確かめる）・気候の共有・過去と保存、1万年の保存・容量不足・書き出しを v11 で |
+| flora-scene・structure-order・season-transition | M | 本番の読み手（v11）と world-view で開く。中身は同じ |
+| h2b-save-load | M・R | 新規の保存は Node と同じ v11 の文字列。v3 の枠は開かず、値を残す（旧「明示保存で v5 になる」は廃止）。壊れた枠・seed の試験は v11 で |
+| h2c-housing-canvas | M・R | 記録された住宅（seed 42・300年、川辺で 60年に最初の街区）で、年・地点・巻き戻し・保存・再読込の決定性。旧「手で足した街区」は v11 では作れない（記録が検証される）ので、記録された街区で同じ性質を確かめる。v3 の未記録期間の試験は v3 の読み手とともに廃止（Node の generated-housing-review・h3-housing-lifecycle が未記録・partial を確かめる） |
+| historical-inspector | M（対象の選び直し） | 下の表 |
+| irrigation-economic-ui | F・R・M | 経済の採用の UI（2件）と容量不足（v7）を削除。壊れた現行の枠から、生成側なしでファイルで回復する試験と、動く表示が世界を変えない試験を v11 で |
+| irrigation-production | F・M | 用水の opt-in の UI を削除。冷えた起動で水路を表示し、壊れた枠で止まる試験を v11 で（seed 42：138年に築造、178年に損傷、238年に埋め戻し） |
+| landscape-detail | F | 表示の切り替えボタンの試験を削除。機能は同じファイルの下位の試験と Node の landscape-detail |
+| observations | M・R | 選択待ち（seed 42 は 10年で最初の選択）・地域の出来事の原因（seed 7・54年：54-22 の原因 46-20）・同じ年と地点の画素・1万年の保存を v11 で。v0.5 の fixture の移行の試験は廃止 |
+| scene-motion | M | 動く表示と停止が保存された世界を変えないことを v11 で |
+| terrain-production | R | 削除。v7/v8 の書き手（D5-1b で停止）で fixture を作る、旧い v8 の世界の画素と採用の試験。現行の世界の画素は参照 A・B・C・D1a-v2 が固定する |
+| terrain-ui | F・R・M | 地形の opt-in・観測上限（2件）を削除。容量不足は world-save-v11、壊れた枠からの回復は irrigation-economic-ui と重なるので削除。整地の表示（v2 でも 99・100・101・700年の数は同じ）、選択の一度だけの確定（`chooseArchitectureWorld` に guard を入れる）、壊れた・以前の版のファイルを開かないことを v11 で |
+| world-activation | M・F | 冷えた起動・失敗した生成と壊れたファイル・容量不足を v11 で。壊れた枠からの回復は irrigation-economic-ui と重なるので削除。成長の opt-in は削除（機能は Node） |
+
+**historical-inspector の対象の選び直し（事実と理由）**：seed 42 は残した。v2 の seed 42（1200年）には後から変化する橋（seed 1〜24 のどれにも無い）と大きな共同会堂が無い。同じ性質を持つ対象として、
+
+- 橋（777年建設・1135年損傷）→ 住宅街区「川辺の住宅街区（60年建設）」：60年建設、645年・1011年に損傷、変化ごとに年代記の項目がある。建設前（50年）の名前・状態、損傷の年の状態、変化の年への移動を確かめる。
+- 大きな共同会堂（800年建設）→「川辺の仕事場（104年建設）」：川辺で 100年より後に建った唯一の仕事場。比較の既定の年（最初の記録）・建設の前年・その年の状態を確かめる。
+- 覆われた住宅街区（入り江・1000年）→ 丘陵・800年の住宅街区（780年建設）：500〜1200年を調べ、描かれていて全部が覆われた対象は 800年の川辺と丘陵の街区だけだった。
+- 試験の失敗に合わせて期待を緩めたものは無い（年と名前と状態の文言を、v2 の記録から確かめた値に変えた）。
+
+### 25.6 被覆の調査（§24.7）
+
+- `scripts/survey-issue40-d5-2a-coverage.mjs`：パスをスクリプトの位置からの参照にした。各段で操作の完了を確かめる（巻き戻しの年の表示、地点の選択と地名、調べるで対象が選ばれたこと、現在への復帰、保存の文言、ファイルを開いた文言、年が進んだこと）。待機の失敗は例外で止まり、成功として記録しない。ページの誤りがあれば非 0 で終わる。追加した段：ファイルの読み込み、その後の過去の観測。
+- 結果：§25.8。
+- していないこと：選択待ちの保存・復帰（ブラウザの試験 observations・historical-inspector が確かめる）、E1 の単独の読み取り、過去の景観・画素の判定（ブラウザの試験 h2c・observations・historical-inspector が確かめる）は被覆の調査には入れていない。
+
+### 25.7 D5-3c への申し送り
+
+- **WeakMap・WeakSet の所有の制約（重要）**：所有と検証済みの印は WeakMap・WeakSet で持つ（S1 で経済の起点の印は1つにまとめた）。ワーカーからメインスレッドへ送った世界は構造化複製で、印を持たない。**検証済みの印を付け直すだけの経路は作らない**（検証を迂回する口になる）。比べる案：(a) 世界をワーカーに置いたまま観測と描画の材料だけを送る、(b) 検証の処理を年ごとに区切ってメインスレッドに制御を返す、(c) 保存の処理の重複（書く前の読み直しと derivedHashes の二重の計算）を減らす。
+- 処理ごとの時間はまだ測っていない。被覆の呼び出しの回数から原因を断定しない。
+- 分離の後の読み手の閉包（§25.1）は、ワーカーの設計の入力になる。
+- WebKit・Safari 系の確認（未実施）。

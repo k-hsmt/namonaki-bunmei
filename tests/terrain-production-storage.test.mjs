@@ -11,8 +11,8 @@ import {createNewArchitectureWorld} from '../dist/story/new-world.js';
 import {advanceArchitectureWorld} from '../dist/architecture/production-v1.js';
 import {terrainRevisionHash} from '../dist/terrain/terrain-revision-wire-v1.js';
 import {prepareWorldSaveV11,readWorldSaveV11,restoreWorldSaveV11} from '../dist/story/world-save-v11.js';
-import {parseWorldSaveAsync,validateWorldSave,ECONOMIC_WORLD_SAVE_KEY,TERRAIN_WORLD_SAVE_KEY} from '../dist/story/world-save.js';
-import {encodeWorldSave,decodeWorldSave} from '../dist/story/world-storage.js';
+import {validateWorldSave,ECONOMIC_WORLD_SAVE_KEY,TERRAIN_WORLD_SAVE_KEY} from '../dist/story/world-save.js';
+import {encodeWorldSaveV11} from '../dist/story/world-save-envelope.js';
 import {WORLD_SAVE_V11_KEY,inspectWorldSlots,prepareCheckedWorldSave,writeCheckedWorldSave,openWorldSaveText,OldWorldSaveError} from '../dist/story/production-storage.js';
 import {resealed} from './helpers/world-save-v11.mjs';
 const world=await advanceArchitectureWorld((await createNewArchitectureWorld(42)).architecture,101,'automatic');
@@ -25,10 +25,10 @@ test('normal writer operates with every public terrain trial module unavailable'
 
 test('normal v11 plain/gzip dispatch retains the complete recorded world and rejects mixed contracts',async()=>{
  assert.equal(validateWorldSave(packet),packet);assert.throws(()=>validateWorldSave(JSON.parse(text)),/asynchronous/);
- assert.deepEqual(await parseWorldSaveAsync(text),packet);const encoded=await encodeWorldSave(packet);assert.equal(JSON.parse(encoded.json).version,11);assert.deepEqual(await decodeWorldSave(encoded.json),packet);
- const loaded=restoreWorldSaveV11(await decodeWorldSave(encoded.json));assert.deepEqual(await prepareWorldSaveV11(loaded),packet);
- for(const mutate of [e=>e.version=10,e=>e.version=12,e=>e.mode='legacy-fixed',e=>e.uncompressedBytes--]){const e=JSON.parse(encoded.json);mutate(e);await assert.rejects(()=>decodeWorldSave(JSON.stringify(e)));await assert.rejects(()=>openWorldSaveText(JSON.stringify(e)));}
- const over=JSON.parse(encoded.json);over.data='x'.repeat(4*1024*1024);await assert.rejects(()=>decodeWorldSave(JSON.stringify(over)),/oversized|4MiB|too large/i);
+ assert.deepEqual(await openWorldSaveText(text),packet);const encoded=await encodeWorldSaveV11(packet);assert.equal(JSON.parse(encoded.json).version,11);assert.deepEqual(await openWorldSaveText(encoded.json),packet);
+ const loaded=restoreWorldSaveV11(await openWorldSaveText(encoded.json));assert.deepEqual(await prepareWorldSaveV11(loaded),packet);
+ for(const mutate of [e=>e.version=10,e=>e.version=12,e=>e.mode='legacy-fixed',e=>e.uncompressedBytes--]){const e=JSON.parse(encoded.json);mutate(e);await assert.rejects(()=>openWorldSaveText(JSON.stringify(e)));}
+ const over=JSON.parse(encoded.json);over.data='x'.repeat(4*1024*1024);await assert.rejects(()=>openWorldSaveText(JSON.stringify(over)),/oversized|4MiB|16MiB|too large|exceeds/i);
 });
 
 test('native proof detaches before the first hash yield and recomputed hashes cannot hide illegal revisions or policies',async()=>{
@@ -54,7 +54,7 @@ test('v11 slot is the only one opened, keeps earlier bytes and leaves everything
 });
 
 test('native v11 read/rewrite blocks trial APIs, all progress/new search and RNG advancement',async()=>{
- const dir=await mkdtemp(join(tmpdir(),'terrain-production-native-')),file=join(dir,'world.json');await writeFile(file,(await encodeWorldSave(packet)).json);
+ const dir=await mkdtemp(join(tmpdir(),'terrain-production-native-')),file=join(dir,'world.json');await writeFile(file,(await encodeWorldSaveV11(packet)).json);
  try{
   const code=String.raw`import{registerHooks}from'node:module';import{readFileSync}from'node:fs';
   registerHooks({resolve(s,c,n){const r=n(s,c);if(/(terrain-trial-(progression|storage|history|owned)-[^/]+|terrain-production-progression-v1|terrain-evolution-progression-internal|terrain-cut-(policy-v1|selection-internal)|economic-production-progression-v1|coupled-progression-v1|annual-baseline-internal|environment\/progression-v1|vegetation\/initial-v1|terrain\/world-prototype|story\/new-world|story\/civilization-rule-v2)\.js$/.test(r.url))throw Error('blocked producer/trial '+r.url);return r;},load(u,c,n){const r=n(u,c);let s=typeof r.source==='string'?r.source:Buffer.from(r.source).toString('utf8'),m=s;

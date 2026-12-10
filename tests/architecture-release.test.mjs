@@ -7,9 +7,10 @@ import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createNewArchitectureWorld,createNewTerrainWorld} from '../dist/story/new-world.js';
-import {advanceWorldSession,advanceWorldSessionAsync,chooseWorldSessionAsync,prepareWorldSessionSave,restoreWorldSession,improveWorldEnvironment,slowWorldClimate,enableWorldTerrainDevelopment,worldTerrainDevelopmentAtYear,observeGeneratedWorldSession} from '../dist/story/world-session.js';
-import {parseWorldSaveAsync,validateWorldSave} from '../dist/story/world-save.js';
-import {encodeWorldSave,decodeWorldSave} from '../dist/story/world-storage.js';
+import {advanceWorldSession,advanceWorldSessionAsync,chooseWorldSessionAsync,improveWorldEnvironment,slowWorldClimate,enableWorldTerrainDevelopment,worldTerrainDevelopmentAtYear,observeGeneratedWorldSession} from '../dist/story/world-session.js';
+import {validateWorldSave} from '../dist/story/world-save.js';
+import {encodeWorldSaveV11} from '../dist/story/world-save-envelope.js';
+import {saveSession,openSession,validateWorldSaveV11} from './helpers/world-save-v11.mjs';
 import {WORLD_SAVE_V11_KEY,OLD_WORLD_SAVE_KEYS,inspectWorldSlots,prepareCheckedWorldSave,writeCheckedWorldSave,openWorldSaveText,declaredWorldSaveVersion,OldWorldSaveError,UnreadableWorldSaveError} from '../dist/story/production-storage.js';
 
 const v9=await createNewArchitectureWorld(42),v8=await createNewTerrainWorld(42);
@@ -41,12 +42,12 @@ test('release: v9の進行と選択はv9のまま、v8と同じ歴史をたど�
 // D5-3a (§21): the current save is the single v11 packet, in its own slot. It is read back from the stored (compressed)
 // text and from the JSON file; writing it never touches an earlier-version slot.
 test('release: 現行の保存（v11）は専用の場所に入り、圧縮しても元に戻り、以前の版の保存には触れない',async()=>{
- const packet=await prepareWorldSessionSave(v9);
- assert.equal(packet.version,11);assert.equal(packet.civilizationRule,'civilization-rule-v2');assert.equal(validateWorldSave(packet),packet);
+ const packet=await saveSession(v9);
+ assert.equal(packet.version,11);assert.equal(packet.civilizationRule,'civilization-rule-v2');assert.deepEqual(await validateWorldSaveV11(JSON.parse(JSON.stringify(packet))),packet);
  const checked=await prepareCheckedWorldSave(v9.architecture);assert.ok(checked.stored);assert.notEqual(checked.stored,checked.file,'compressed');
- const back=restoreWorldSession(await decodeWorldSave(checked.stored));assert.ok(back.architecture);
- assert.deepEqual(await prepareWorldSessionSave(back),packet);
- assert.deepEqual(await prepareWorldSessionSave(restoreWorldSession(await parseWorldSaveAsync(checked.file))),packet,'JSON export / file import');
+ const back=await openSession(checked.stored);assert.ok(back.architecture);
+ assert.deepEqual(await saveSession(back),packet);
+ assert.deepEqual(await saveSession(await openSession(checked.file)),packet,'JSON export / file import');
  const data=new Map(OLD_WORLD_SAVE_KEYS.map(k=>[k,'old '+k]));
  assert.equal(writeCheckedWorldSave({setItem:(k,v)=>data.set(k,v)},checked),'saved');
  assert.equal(data.get(WORLD_SAVE_V11_KEY),checked.stored);
@@ -75,8 +76,8 @@ test('release: 通常画面は新しい世界をv9で作り、版（v0.9）と�
 });
 
 test('release: 現行の保存（v11）は、歴史を進めるコードを読み込まずに読める',async()=>{
- const world=await advanceWorldSessionAsync(v9),packet=await prepareWorldSessionSave(world),dir=await mkdtemp(join(tmpdir(),'architecture-native-')),file=join(dir,'world.json');
- await writeFile(file,(await encodeWorldSave(packet)).json);
+ const world=await advanceWorldSessionAsync(v9),packet=await saveSession(world),dir=await mkdtemp(join(tmpdir(),'architecture-native-')),file=join(dir,'world.json');
+ await writeFile(file,(await encodeWorldSaveV11(packet)).json);
  try{
   const code=String.raw`import{registerHooks}from'node:module';import{readFileSync}from'node:fs';
   registerHooks({resolve(s,c,n){const r=n(s,c);if(/(terrain-production-progression-v1|terrain-evolution-progression-internal|economic-production-progression-v1|annual-baseline-internal|environment\/progression-v1|vegetation\/initial-v1|terrain\/world-prototype|story\/new-world|story\/civilization-rule-v2)\.js$/.test(r.url))throw Error('blocked producer '+r.url);return r;}});

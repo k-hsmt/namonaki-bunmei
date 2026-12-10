@@ -17,12 +17,12 @@
 import {validateGeneratedState,wireObject} from './generated-state-review.js';
 import {checkEpisodeHistory,EPISODE_FRAMEWORK_D2C_ID} from './episodes.js';
 import {EPISODE_ALL_D3E} from './episode-set.js';
-import {GROWTH} from './settlement-recovery.js';
-import {DECISION_CATALOG,DECISION_POLICY_D2B_ID,autonomousWeights} from './civilization-decisions.js';
+import {GROWTH} from './civilization-rule-id.js';
+import {DECISION_CATALOG,DECISION_POLICY_D2B_ID,autonomousWeights} from './civilization-decision-catalog.js';
 import {decisionTemplatesV1} from './decision-templates-v1.js';
 import {sameWire} from './generated-state-review.js';
 import type {CivilizationState} from './engine.js';
-import {siteNames} from './society.js';
+import {siteNames} from './society-names.js';
 
 const fail=(message:string):never=>{throw Error('Invalid civilization-rule-v2 state: '+message);};
 const nat=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0;

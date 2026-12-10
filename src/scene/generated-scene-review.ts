@@ -4,8 +4,8 @@ import {environmentProjection,validateEnvironment,validateCoupledVegetation} fro
 import {vegetationAt,validateVegetationHistory} from '../vegetation/history-v1.js';
 import type {GeneratedBridgeReview} from '../story/generated-bridge-review.js';
 import {validateGeneratedBridgeLedger} from '../story/generated-bridge-history-review.js';
-import {validateGeneratedPublicSpaceLedger} from '../story/generated-public-space-review.js';
-import {lastObservedYear} from '../story/engine.js';
+import {validateGeneratedPublicSpaceLedger} from '../story/generated-public-space-ledger.js';
+import {lastObservedYear} from '../story/civilization-state-read.js';
 import {readOwnedTerrainRecord} from '../terrain/terrain-record.js';
 import {snapshotAt,type SiteSnapshot} from './model.js';
 import type {SceneComposition} from './composition.js';

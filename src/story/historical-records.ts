@@ -12,10 +12,10 @@
  * - `presence` is D1's part of the D0 §3 vocabulary. Whether a recorded target can be picked in the landscape
  *   (`visible` / `recorded-hidden`) needs the drawn pixels and is decided in D2, not here.
  */
-import {lastObservedYear,type RecordEntry} from './engine.js';
+import {lastObservedYear,type RecordEntry} from './civilization-state-read.js';
 import {housingAt,type HousingHistory,type HousingEventKind,type ResidentialBlock} from './housing-history.js';
 import type {ChannelEvent,ChannelEventKind,ChannelStatus} from '../irrigation/review-types-v1.js';
-import type {ArchitectureGeneratedSession} from './world-session.js';
+import type {ArchitectureGeneratedSession} from './world-view.js';
 
 export type HistoricalSiteId='river-bank'|'hill-side'|'coast-inlet';
 export const historicalSiteIds:readonly HistoricalSiteId[]=Object.freeze(['river-bank','hill-side','coast-inlet']);
