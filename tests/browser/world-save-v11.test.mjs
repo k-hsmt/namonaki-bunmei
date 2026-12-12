@@ -4,7 +4,7 @@
 // Set SAVE_SHOTS=<dir> to keep a screenshot of each message and dialog.
 import test from 'node:test';import assert from 'node:assert/strict';import {spawn} from 'node:child_process';import {once} from 'node:events';import {readFile,mkdir} from 'node:fs/promises';import {chromium} from 'playwright';
 import {createNewArchitectureWorld} from '../../dist/story/new-world.js';import {advanceWorldSessionAsync,architectureProductionSession} from '../../dist/story/world-session.js';
-import {prepareWorldSaveV11,readWorldSaveV11,restoreWorldSaveV11} from '../../dist/story/world-save-v11.js';import {encodeWorldSave} from '../../dist/story/world-storage.js';
+import {prepareWorldSaveV11,readWorldSaveV11,restoreWorldSaveV11} from '../../dist/story/world-save-v11.js';import {encodeWorldSaveV11} from '../../dist/story/world-save-envelope.js';
 import {WORLD_SAVE_V11_KEY} from '../../dist/story/production-storage.js';
 
 const V10_KEY='namonaki-story-v10';
@@ -12,7 +12,7 @@ const V10_KEY='namonaki-story-v10';
 const oldValue=JSON.stringify({format:'namonaki-world-save-gzip',version:10,schemaVersion:1,mode:'generated',encoding:'gzip-base64-v1',uncompressedBytes:12,data:'H4sIAAAAAAAAA6tWSixKUbJSMDIwVKoFAH2X9QsRAAAA'});
 let world=await createNewArchitectureWorld(11);world=await advanceWorldSessionAsync(world,40);
 const savedYear=new RegExp(`(^|\\D)${world.state.year}(\\D|$)`);
-const packet=await prepareWorldSaveV11(world.architecture),stored=(await encodeWorldSave(packet)).json,plain=JSON.stringify(packet);
+const packet=await prepareWorldSaveV11(world.architecture),stored=(await encodeWorldSaveV11(packet)).json,plain=JSON.stringify(packet);
 const shots=process.env.SAVE_SHOTS;if(shots)await mkdir(shots,{recursive:true});
 let server,browser,origin;
 test.before(async()=>{server=spawn(process.execPath,['scripts/serve.mjs'],{env:{...process.env,PORT:'5341'},stdio:['ignore','pipe','inherit']});await once(server.stdout,'data',{signal:AbortSignal.timeout(10000)});origin='http://127.0.0.1:5341/';browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});});

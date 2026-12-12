@@ -1,7 +1,7 @@
 /**
  * Issue #40 D5-3a (docs/issue40-d5-design.md §21): helpers for the tests of the v11 world save.
  *
- * - `saveText(world)` is what the browser slot would hold (gzip envelope or plain) and `fileText(world)` the exported file.
+ * - `fileText(world)` is the exported file.
  * - `readText(text)` reads a slot or file the way the production UI does (no cached packet is reused).
  * - `resealed(packet, change)` applies `change` to a copy and recomputes `payloadHash`, so the test reaches the checks
  *   behind the commitment (the proofs and the derived hashes) instead of stopping at the hash.
@@ -11,12 +11,10 @@
 import assert from 'node:assert/strict';
 import {prepareWorldSaveV11,readWorldSaveV11,validateWorldSaveV11,restoreWorldSaveV11,canonicalHashInternal,compareRestoredWorldInternal} from '../../dist/story/world-save-v11.js';
 import {openWorldSaveText,prepareCheckedWorldSave} from '../../dist/story/production-storage.js';
-import {encodeWorldSave} from '../../dist/story/world-storage.js';
 import {terrainRevisionHash} from '../../dist/terrain/terrain-revision-wire-v1.js';
 import {architectureProductionSession} from '../../dist/story/world-view.js';
 
 export const fileText=async world=>JSON.stringify(await prepareWorldSaveV11(world));
-export const saveText=async world=>(await encodeWorldSave(await prepareWorldSaveV11(world))).json;
 export const readText=async text=>restoreWorldSaveV11(await openWorldSaveText(text));
 /** Issue #40 D5-2a (§24.2): a session's v11 packet, and a session opened from a save text (the production path). */
 export const saveSession=session=>prepareWorldSaveV11(session.architecture);

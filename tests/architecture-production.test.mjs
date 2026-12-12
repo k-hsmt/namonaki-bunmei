@@ -5,7 +5,6 @@ import {terrainDigest,checkArchitectureInMemory} from './helpers/save-unavailabl
 import {prepareWorldSaveV11,readWorldSaveV11,restoreWorldSaveV11,resealed,savedClaiming} from './helpers/world-save-v11.mjs';
 import {createNewTerrainWorld} from '../dist/story/new-world.js';
 import {advanceTerrainProductionWorld} from '../dist/terrain/terrain-production-progression-v1.js';
-import {prepareTerrainProductionSave} from '../dist/terrain/terrain-production-storage-v1.js';
 import * as P from '../dist/architecture/production-v1.js';
 
 const SEED=7,YEARS=900;

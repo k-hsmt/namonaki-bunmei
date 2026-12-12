@@ -200,4 +200,74 @@ a2-5 で消せないものが残った場合（規則が固定地形の入力で
 
 ## 6. a2-2 以降の結果
 
-（a2-2 から a2-5 で追記する）
+### 6.1 a2-2：移した試験（Node）
+
+粒度は試験（`test(...)`）。「移した」は、同じ性質を v2 の世界（`createCivilizationV2World` ほか）と v11 の保存で確かめ直したもの。「廃」は理由を書く。旧い試験の本体（旧い入口と旧い保存）は、新しい試験が通った後にこの工程で書き換えた（旧い試験を並行して残すと、a2-4 で消すコードを試験が読み続けるため）。旧い入口のコードは a2-4 で消す。
+
+| 試験 | 数（前→後） | 移した性質 | 廃した主張と理由 | 統合で確かめる範囲 |
+|---|---|---|---|---|
+| environment | 6→5 | 環境の記録は文明の横に置かれ、読んでも世界が変わらない／一括と分割（v11 を挟む）・過去の再構成が一致／選択待ちで進めない／`stepPatch` の規則（合成）／v11 の読み手が気候・出典・checkpoint・現在値の改竄を拒否 | 植生の有無・旧い植生・配置の方針の組合せ（方針は固定、旧い世界は開かない）。「植生の有無で文明が同じ」は比較の主張なので廃し、「読んでも変わらない」と参照 C で代える | 参照 C・`world-save-v11` |
+| vegetation | 8→6 | 成長段階と上限（`vegetationStage` の単体）／v2 の世界で記録された開墾が覆う区画だけを、その年から戻す（それ以前の観測は不変）／一括と分割（v11 を挟む）／選択待ち／v11 の読み手の拒否／根と上限（24・36、landscape-v3） | v1（patch-succession-v1）の解析的再構成（`vegetationAt`）の試験2つ（v2 は記録した植生を読む）。「植生が文明の乱数を使わない」は比較の主張なので参照 C に代える | 参照 C |
+| scene-motion | 6→6 | 実在の家と施設を結ぶ・壊れた橋を渡らない・未建設の施設を目的地にしない・時刻の標本（seed 1・21・42） | 旧い配置の方針 | — |
+| irrigation-context | 3→3 | as-of の文脈と経路案が後の進行・v11 の往復で一致 | — | — |
+| landscape-detail | 2→1 | 根と成長段階の表示の規則 | landscape の opt-in（§26.1） | — |
+| climate-seasons | 4→3 | 500年の区切りの気候（`climateDeviation` の系列）／v11 の読み手が気候の方針の境の改竄を拒否／季節の表現 | 既存の世界の opt-in と旧い継続（§26.1）。世界の側の気候は `climate-productivity-s2` が v2 の世界で確かめる | `climate-productivity-s2` |
+| cross-river-growth | 4→2 | seed 42：橋（66年）の後に対岸に家が建つ（120年〜）／対岸の探索が全探索と一致（100年の世界） | v5 の完全な状態の固定値・旧い世界の更新 | — |
+| irrigation-production | 5→1 | 選択待ちで用水が進まない | A3 の寿命・D2 の文明の保持（試行との一致）・v6 の保存・opt-in・v6 の読み手 | 参照 C |
+| irrigation-economic-production | 3→1 | 手動と自動の選択の効果が1回だけ入る（v2 では選択は乱数を引かない：抽選 0） | C2 との一致（試行）・導入の拒否（中間の段階） | `economy-tap` |
+| coupled-baseline | 5→3 | 記録した抽選の照合（`boundedRngDraws`、合成）／確定年ごとに1回、RNG が途切れずにつながる／選択待ちは記録しない、選択は抽選なしで1件 | 中立の世界が B と一致・導入と分割（試行） | 参照 A・B・C |
+| annual-baseline | 6→2 | 年ごとの読み取りのカーソル（v2 の5つの世界）／不正な入力の拒否 | B との一致・導入の起点・opt-in（試行と中間の段階） | 参照 A・B・C |
+| observations | 4→2 | 確定した年と checkpoint が後の進行と v11 で変わらない／選択待ちの保存 | v0.5 の移行の2件（旧い保存） | `browser/observations` |
+| terrain-session | 4→3 | 本番のセッションの v11 の往復・非同期の進行・v11 の枠だけに書く | v7 の明示のセッション | `world-save-v11` |
+| world-session | 3→2 | 人々の選択は選択待ちの年だけを終え、入力を変えない／UI の進行は次の記録で止まり、選択待ちを越えない | 固定地形の世界の継続・v5 の往復 | `civilization-rule-v2` |
+| terrain-production | 5→3 | 地形の本番の規則（terrain-cut-v1 だけ）／承認した地形は Y+1 に1回だけ切り替わる、選択待ちで止まる | v7 からの導入・起点の違い・気候の更新（中間の段階、§28 Q1） | 参照 C |
+| civilization-metrics | 8→7 | S1 の7主張（状態の読み手は `validateCivilizationV2State`） | 固定地形の読み手（T2：a2-5） | — |
+| generated-scene-review | 5→5 | v2 seed 6・2000年。過去の投影に未来の橋を含めない（建設年で） | 「後の修繕を含めない」（seed 6 は損傷しない。修繕の通行は `generated-bridge-review` が seed 11 で確かめる）・「木が固定」（v2 の植生は記録で変わる。根の規則に替える） | — |
+| generated-facility-review | 5→2 | 2000年の合法な配置と出典／HOLD の規則（合成） | 固定地形の engine との比較・試行の分割・選択待ち（それぞれ参照 C、`civilization-rule-v2` の一括と分割、`terrain-production` の選択待ちで確かめる） | 参照 C・D1a-v2 |
+| generated-housing-review | 5→3 | replay の単体／3地区の住宅（年ごとの地面の物理で）／v11 が「追跡していない住宅」を含む保存を拒否 | 固定地形の engine との比較・試行の選択待ち | 参照 C |
+| generated-civic-review | 3→3 | 各地区の検証（足場を動かすと拒否）／seed 11・400年の自然な civic（出典・旧い敷地） | `legacy-fixed` の既定値の主張（T2：a2-5） | — |
+| generated-public-space-review | 5→5 | 各地区の広場／seed 11・3000年の自然な広場（出典、建つ前は無い） | `legacy-fixed` の既定値の主張 | — |
+| generated-bridge-review | 6→6 | seed 11・1700年：橋1つ・建設・損傷（1653）・修繕（1661）の過去の通行／v11 と分割／改竄（`validateGeneratedBridgeLedger` を写しに）／記録の境の一括／HOLD の再利用 | なし。放棄（ruined）は seed 1〜42 の 3000年に起きないので、台帳の写しに合成の放棄（1690）を入れて確かめる（統合では未確認） | 参照 C |
+
+### 6.2 a2-2：K′ の箇所
+
+| 試験 | 直したこと |
+|---|---|
+| architecture-production | 使っていない v8 の書き手の import を削除（比較は既に内容の digest） |
+| architecture-release | 「同じ seed の v8 と同じ」と opt-in の3主張を廃（中間の段階の単独の作成を廃するため）。v9 の世界が v9 のまま進み、建築の記録が確定年に追いつき、読み手の再計算と一致することを確かめる。v10 以前を開かないことは宣言した版だけの値で維持（変更なし） |
+| civilization-rule-v2 | v10 以下の書き手が拒否する主張を廃。v11 で保存・復元できることは維持 |
+| event-policy-d2a | v9 の書き手が拒否する主張を廃。観測の tap が世界を変えないことは維持 |
+| helpers/world-save-v11.mjs | 使われていない `saveText`（`encodeWorldSave`）を削除 |
+| browser/world-save-v11 | v11 の枠の値を `encodeWorldSaveV11` で作る |
+| 地形の試作の試験（Q5） | コードの廃止と一緒に a2-5 で直す |
+
+### 6.3 a2-2：移した試験（ブラウザ）
+
+| 試験 | 数（前→後） | 移したこと | 廃と理由 |
+|---|---|---|---|
+| browser/environment | 3→3 | 1件目を v11（seed 42・300年）の場面に | — |
+| browser/climate-seasons | 1→1 | v11（seed 42・237年）。雪と冬枯れの経路に届くよう、場面は従来どおり landscape-v3・-40度に置き換える | — |
+| browser/vegetation | 2→1 | v11（seed 42・0年と300年）で、年・再読み込み・タブをまたいで決定的、生成側のコードを要求しない | 「植生なしの世界と画素が違う」（植生なしの方針は無い）。10,000年の保存は `browser/environment` の 10,000年の試験と同じ確認なので重ねない |
+| browser/landscape-detail | 3→1 | 見た目の鍵と画素の量子化・水を塗り替えない・若木の根（v11、seed 42・300年） | 旧い描画（generated-scene-v3/v4）の RGBA 基準値2件と fixture（`environment-v3/v4-static-reference.json`）。旧い世界の描画のためだけにある（§26.1：旧い描画の分岐は残さない） |
+| browser/scene-motion | 7→6 | v11（seed 42・1000年と1020年、seed 1・1000年） | 旧い世界（配置の方針 v3、植生の有無）の静止画の RGBA 基準値と fixture（`scene-motion-static-reference-v1.json`）。理由は同上 |
+| browser/irrigation-production | 3→3 | v11（seed 42・300年）で用水の状態の列 none→active→active→damaged→abandoned→retired→retired（年 137・138・150・178・218・238・300）／鏡像の地区は seed 1・100年（記録の mirrorX が true） | 壊れた枠の場合の旧い枠の値は、版5を宣言するだけの値に替えた |
+| browser/generated-scene-review | 1→1 | v11（seed 6・2000年、seed 1・0年、seed 11・1700年）。壊れた橋の水は seed 11（年 74・75・1653・1660・1661）で、各年の記録の橋の状態と画素が一致することも確かめる | — |
+
+### 6.4 再分類（理由つき）
+
+| 対象 | 変更 | 理由 |
+|---|---|---|
+| `organic-growth.test`・fixture `generated-progression-reference-v1.json` | M→D | 方針 v1 と v2 の比較だけ。fixture は旧いスクリプト（`audit-generated-longrun`・`benchmark-generated-progression`・`audit-organic-growth`）も読むので、a2-3・a2-4 で一緒に消す |
+| `browser/landscape-detail` の RGBA 基準値2件・`browser/scene-motion` の静止画の RGBA 基準値 | M→D | 6.3 のとおり |
+| `browser/vegetation` の 10,000年の保存 | M→D（重複） | `browser/environment` と同じ確認 |
+
+### 6.5 試験を移して分かったこと（未解決として残す）
+
+- **場面の層の再利用（scene-motion）**：現行の世界では、`motion-player.ts` の層は年が変わるたびに作り直される。
+  - 確かめたこと（事実）：seed 42 の 1000〜1199年の 3地区で、`observation.ground.terrain` は観測ごとに別のオブジェクトだった。player は `this.terrain!==observation.ground.terrain` で層を捨てるので、見た目の鍵が同じ年でも再利用しない。再利用は地形の記録が1つに固定された v5 の世界でだけ起きていた。
+  - 影響（推測）：表示は正しいが、年を進めるたびに層を作り直すぶん重くなる。
+  - この工程では本番のコードを変えていない（描画の性能の変更は D5-2a-2 の範囲外）。試験は、成り立つ部分（鍵が同じ年は同じ画素、要求した年を表示、建物と植物の変化で鍵が変わる）を確かめ、再利用の主張は外した。扱いは Human の判断に回す。
+- **川と海の流れの線（scene-motion）**：現行の世界には用水路があり、その流れ（`canalPath`）は用水路のセルを動かす。用水路は川・海の面ではない。
+  - 試験は「川と海の線は見える水だけを変える」主張を保つため、他の動く層と同じく用水路の流れを外して確かめる。
+  - 用水路の流れが稼働中の水路の中に収まることは `browser/irrigation-production` が確かめる。
+- **静止画の固定の画素**：v2 の世界の静止画には、固定した RGBA の基準値が無い。旧い基準値は旧い世界のものだったので、この工程では作っていない。決定性（同じ入力で同じ画素）は各試験で確かめている。

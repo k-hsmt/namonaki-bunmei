@@ -1,42 +1,39 @@
 /** Issue #35 D2-d/D3 release (v0.7): the normal new world is v9. Issue #40 D5-3a: its save is v11; earlier saves are not opened. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {terrainDigest} from './helpers/save-unavailable.mjs';
+import {checkArchitectureInMemory} from './helpers/save-unavailable.mjs';
 import {readFile,writeFile,mkdtemp,rm} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {createNewArchitectureWorld,createNewTerrainWorld} from '../dist/story/new-world.js';
-import {advanceWorldSession,advanceWorldSessionAsync,chooseWorldSessionAsync,improveWorldEnvironment,slowWorldClimate,enableWorldTerrainDevelopment,worldTerrainDevelopmentAtYear,observeGeneratedWorldSession} from '../dist/story/world-session.js';
+import {createNewArchitectureWorld} from '../dist/story/new-world.js';
+import {advanceWorldSession,advanceWorldSessionAsync,chooseWorldSessionAsync,observeGeneratedWorldSession} from '../dist/story/world-session.js';
 import {validateWorldSave} from '../dist/story/world-save.js';
 import {encodeWorldSaveV11} from '../dist/story/world-save-envelope.js';
 import {saveSession,openSession,validateWorldSaveV11} from './helpers/world-save-v11.mjs';
 import {WORLD_SAVE_V11_KEY,OLD_WORLD_SAVE_KEYS,inspectWorldSlots,prepareCheckedWorldSave,writeCheckedWorldSave,openWorldSaveText,declaredWorldSaveVersion,OldWorldSaveError,UnreadableWorldSaveError} from '../dist/story/production-storage.js';
 
-const v9=await createNewArchitectureWorld(42),v8=await createNewTerrainWorld(42);
+const v9=await createNewArchitectureWorld(42);
 
-test('release: 新しい世界はv9で、同じseedのv8と社会・地形が同じ',async()=>{
+// D5-2a-2 (§28 Q1): the intermediate worlds (v8 and below) are no longer created on their own, so the comparison with
+// "the v8 world of the same seed" and the opt-ins (which did nothing to a v9 world) are gone. That the architecture
+// layer leaves the terrain history unchanged is checked in architecture-production.test (D2-b1) and by reference C.
+test('release: 新しい世界はv9で、年0の場面を観測できる',async()=>{
  assert.equal(v9.architecture.format,'architecture-production-world-v1');
  assert.equal(v9.review,v9.architecture.terrain);assert.equal(v9.state,v9.review.review.state);
- assert.equal(terrainDigest(v9.review),terrainDigest(v8.review));// D5-1b: content digest
- for(let site=0;site<3;site++)assert.deepEqual(observeGeneratedWorldSession(v9,0,site).snapshot,observeGeneratedWorldSession(v8,0,site).snapshot);
- assert.deepEqual(worldTerrainDevelopmentAtYear(v9,0),worldTerrainDevelopmentAtYear(v8,0));
- // explicit opt-ins never drop the architecture record
- for(const f of [improveWorldEnvironment,slowWorldClimate])assert.equal(f(v9),v9);
- assert.equal(await enableWorldTerrainDevelopment(v9),v9);
+ for(let site=0;site<3;site++)assert.equal(observeGeneratedWorldSession(v9,0,site).snapshot.year,0);
 });
 
-test('release: v9の進行と選択はv9のまま、v8と同じ歴史をたどる',async()=>{
+test('release: v9の進行と選択はv9のまま進み、建築の記録が確定年に追いつく',async()=>{
  assert.throws(()=>advanceWorldSession(v9),/asynchronous/);
- let a=v9,b=v8;
+ let a=v9;
  for(let i=0;i<40;i++){
-  if(a.state.pending){a=await chooseWorldSessionAsync(a,'random');b=await chooseWorldSessionAsync(b,'random');}
-  else{a=await advanceWorldSessionAsync(a);b=await advanceWorldSessionAsync(b);}
-  assert.ok(a.architecture,'still v9');assert.equal(a.state.year,b.state.year);
+  a=a.state.pending?await chooseWorldSessionAsync(a,'random'):await advanceWorldSessionAsync(a);
+  assert.ok(a.architecture,'still v9');
  }
  assert.ok(a.state.year>0);
- assert.equal(terrainDigest(a.review),terrainDigest(b.review));
  assert.equal(a.architecture.architecture.interaction.confirmedThrough>=a.state.year-1,true);
+ checkArchitectureInMemory(a.architecture);
 });
 
 // D5-3a (§21): the current save is the single v11 packet, in its own slot. It is read back from the stored (compressed)

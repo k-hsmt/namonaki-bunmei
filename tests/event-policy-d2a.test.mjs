@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNewArchitectureWorld} from '../dist/story/new-world.js';
-import {advanceArchitectureWorld,prepareArchitectureSave} from '../dist/architecture/production-v1.js';
+import {advanceArchitectureWorld} from '../dist/architecture/production-v1.js';
 import {civilizationEventKindsInternal} from '../dist/story/engine.js';
 import {EVENT_REQUIREMENTS,SUSPENDED_EVENTS,REQUIREMENT_SOURCES,LEDGER_REQUIREMENTS,DRAW_PROBABILITY,hardship,ledgerEventFactsAt,meetsRequirement,confirmedEventFacts} from '../dist/story/civilization-events.js';
 import {civilizationRuleInternal} from '../dist/story/civilization-rule.js';
@@ -43,13 +43,12 @@ test('event policy: the added and suspended requirements (D2a Human review Q2)',
 });
 
 // D5-1b: the review-only world (its mark, refusal and continuation rules) was removed with the variable policy; what stays is
-// that the rule's taps never change the world and that saving waits for v11.
-test('event policy: the rule\'s taps change nothing; the production world refuses saving until v11', async () => {
+// that the rule's taps never change the world. D5-2a-2 (§28): the v9 writer is removed, so its refusal is not asserted.
+test('event policy: the rule\'s taps change nothing', async () => {
  const created=(await createNewArchitectureWorld(6)).architecture,receipts=[];
  const plain=await advanceArchitectureWorld(created,60,'automatic');
  const tapped=await advanceArchitectureWorld(created,60,'automatic',{},undefined,{draw:r=>receipts.push(r)});
  assert.equal(receipts.length,60);assert.equal(architectureDigest(tapped),architectureDigest(plain));
- await assert.rejects(prepareArchitectureSave(plain),/until save format v11/);
 });
 
 test('event policy: one receipt per year; every event was eligible on the facts of its draw and on the ledger', async () => {
