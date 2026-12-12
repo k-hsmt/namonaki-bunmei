@@ -11,7 +11,11 @@ let server,origin;const browsers={},launchErrors={};
 const launchers={chromium:()=>chromium.launch({executablePath:process.env.CHROMIUM_PATH}),webkit:()=>webkit.launch({executablePath:process.env.WEBKIT_EXECUTABLE_PATH})};
 async function browserFor(t,engine){
  if(!(engine in browsers)&&!(engine in launchErrors))try{browsers[engine]=await launchers[engine]();}catch(error){launchErrors[engine]=error;}
- if(launchErrors[engine]){t.skip(`not run: ${engine} could not start here (${String(launchErrors[engine].message).split('\n')[0]})`);return null;}
+ // D5-2a-2 (§28 Q2): where CI requires a browser (REQUIRED_BROWSERS=chromium,webkit), a browser that cannot start fails the
+ // test as a browser launch failure; it is never skipped there, so a missing browser cannot pass as a success.
+ if(launchErrors[engine]){const reason=String(launchErrors[engine].message).split('\n')[0];
+  if((process.env.REQUIRED_BROWSERS??'').split(',').includes(engine))assert.fail(`browser launch failure (not an application failure): ${engine} could not start (${reason})`);
+  t.skip(`not run: ${engine} could not start here (${reason})`);return null;}
  return browsers[engine];
 }
 test.before(async()=>{

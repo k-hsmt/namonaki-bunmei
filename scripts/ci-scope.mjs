@@ -1,24 +1,17 @@
 /**
  * Conservative PR CI routing. Unknown or mixed changes run the FULL suite.
- * docs: explanatory files only; prototype: Issue #35 D1 only; full: otherwise.
+ * docs: explanatory files only; full: otherwise (the whole current regression of .github/workflows/ci.yml).
  * Full suite runs on all main pushes and workflow_dispatch.
+ * D5-2a-2 (docs/issue40-d5-design.md §28 Q2): the 'prototype' scope (Issue #35 D1 gallery only) is removed with the
+ * gallery, so no change to code, tests, fixtures or scripts can leave out the current regression.
  */
 import {spawnSync} from 'node:child_process';
 import {appendFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
 const DOC_EXTENSIONS=new Set(['.md','.markdown','.txt','.png','.jpg','.jpeg','.webp','.svg']);
-// Issue #35 gallery-only files. They read dist/architecture, so prototype CI builds first.
-// src/architecture itself is production code and always runs full.
-const PROTOTYPE_FILES=new Set([
-  'scripts/preview-architecture.mjs',
-  'scripts/lib/architecture-samples.mjs',
-  'tests/architecture-prototype.test.mjs',
-  'tests/fixtures/architecture35-d1-png-sha256.json',
-]);
 const ext=(path)=>{const i=path.lastIndexOf('.');return i===-1?'':path.slice(i).toLowerCase();};
 const isDoc=(path)=>path==='README.md'||(path.startsWith('docs/')&&DOC_EXTENSIONS.has(ext(path)));
-const isPrototype=(path)=>PROTOTYPE_FILES.has(path);
 
 /** Pure; exercised independently by tests/ci-scope.test.mjs. */
 export function chooseCiScope(files,{event='pull_request',forceFull=false}={}){
@@ -27,7 +20,6 @@ export function chooseCiScope(files,{event='pull_request',forceFull=false}={}){
  // Invalid paths cannot reduce the scope.
  if(files.some(p=>typeof p!=='string'||!p||p.startsWith('/')||p.includes('\\')||p.includes('\n')||p.includes('..')))return 'full';
  if(files.every(isDoc))return 'docs';
- if(files.every(p=>isDoc(p)||isPrototype(p))&&files.some(isPrototype))return 'prototype';
  return 'full';
 }
 
@@ -54,8 +46,7 @@ function main(){
    '## CI execution scope: '+mode+'\n\n'+
    '| Scope | Verification |\n|---|---|\n'+
    '| docs | Classifier and classifier tests only |\n'+
-   '| prototype | Build, architecture sample tests and 320×180 gallery |\n'+
-   '| full | All existing CI jobs and matrices |\n\n'+
+   '| full | Type check, build, all Node tests, browser tests (Chromium, WebKit), reference C and the save base; on a manual full run also references A and B and D1a-v2 |\n\n'+
    'Event: '+event+'; changed paths: '+files.length+'; forced full: '+forceFull+'\n\n'+
    '<details><summary>Changed paths</summary>\n\n'+escaped+'\n</details>\n');
  }

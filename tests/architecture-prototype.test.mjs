@@ -108,12 +108,13 @@ test('D2-a: 制約表は未確定の軸を含む部分指定でも、確定し�
 });
 
 test('D2-a/D2-d: 描画は src/architecture の1実装だけで、本編とは決まった3つの入口からだけ接続する',async()=>{
- const samples=await readFile('scripts/lib/architecture-samples.mjs','utf8'),gallery=await readFile('scripts/preview-architecture.mjs','utf8');
- for(const m of (samples+gallery).matchAll(/from\s+'([^']+)'/g))
-  assert.ok(!/\/(src|dist)\//.test(m[1])||/^\.\.\/\.\.\/dist\/architecture\//.test(m[1]),'gallery may import only dist/architecture: '+m[1]);
+ // D5-2a-2 (§28 Q3): the D1 gallery (scripts/preview-architecture.mjs) is retired; the samples module stays (this test reads it).
+ const samples=await readFile('scripts/lib/architecture-samples.mjs','utf8');
+ for(const m of samples.matchAll(/from\s+'([^']+)'/g))
+  assert.ok(!/\/(src|dist)\//.test(m[1])||/^\.\.\/\.\.\/dist\/architecture\//.test(m[1]),'the samples may import only dist/architecture: '+m[1]);
  assert.ok(!/drawBuilding\s*\(g,input|function drawBuilding\(g,input/.test(samples),'the D1 drawing copy must be removed');
  await assert.rejects(readFile('scripts/lib/architecture-prototype.mjs'),'prototype drawing removed after the port');
- assert.ok(!/Math\.random|Date\.now/.test(samples+gallery));
+ assert.ok(!/Math\.random|Date\.now/.test(samples));
  const walk=async dir=>(await Promise.all((await readdir(dir,{withFileTypes:true})).map(e=>e.isDirectory()?walk(dir+'/'+e.name):[dir+'/'+e.name]))).flat();
  for(const file of await walk('src')){
   const text=await readFile(file,'utf8');

@@ -60,7 +60,8 @@ test('B1c: desert and tundra stay within the 8–14% warning band on 1000 sequen
 });
 
 test('B1c: the prototype is independent of the game code and of any random source',()=>{
- for(const f of ['../scripts/lib/climate-prototype.mjs','../scripts/audit-climate-distribution.mjs','../scripts/calibrate-climate-b1c.mjs']){
+ // D5-2a-2 (§28 Q3): scripts/audit-climate-distribution.mjs is retired (docs/issue40-d5-2a2-retired-scripts.md).
+ for(const f of ['../scripts/lib/climate-prototype.mjs','../scripts/calibrate-climate-b1c.mjs']){
   const text=readFileSync(new URL(f,import.meta.url),'utf8');
   assert.doesNotMatch(text,/from\s+['"][^'"]*(?:\/src\/|\/dist\/)/,f);
   assert.doesNotMatch(text,/Math\.random\s*\(|Date\.now\s*\(|new Date\s*\(/,f);
