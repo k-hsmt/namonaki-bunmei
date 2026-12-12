@@ -1,23 +1,22 @@
+/**
+ * The production session's choice: the people's own choice completes only the pending year and leaves the input unchanged;
+ * the UI advance stops at the next record.
+ * Issue #40 D5-2a-2 (docs/issue40-d5-2a2-tests.md §4.3): moved from the generated v5 session (compared with the land-less
+ * engine) to the production session. The v5 round trip and the fixed-terrain session were dropped with those formats.
+ */
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNewWorld} from '../dist/story/new-world.js';import {saveWorldSession,restoreWorldSession,advanceWorldSession,chooseWorldSession,generatedSession} from '../dist/story/world-session.js';
-import {productionPlacementPolicy,parseWorldSave,validateWorldSave,migrateOldWorld} from '../dist/story/world-save.js';import {encodeWorldSave,decodeWorldSave} from '../dist/story/world-storage.js';
-import {createCivilization,step,chooseAutomatically} from '../dist/story/engine.js';import {createHousingCivilization,parseHousingSave} from '../dist/story/housing-persistence.js';import {advanceGeneratedBridgeReview} from '../dist/story/generated-bridge-review.js';
-const initial=createNewWorld(42);
-test('new worlds freeze approved production policy and roundtrip through production gzip',async()=>{
- const save=saveWorldSession(initial),encoded=await encodeWorldSave(save),loaded=await decodeWorldSave(encoded.json),restored=restoreWorldSession(loaded);
- assert.equal(save.format,'namonaki-world-save');assert.equal(save.version,5);assert.equal(save.initialTerrain.mode,'generated');assert.deepEqual(save.progressionPolicy,productionPlacementPolicy);assert.equal(save.progressionPolicy.reservationMode,'field-only');
- assert.deepEqual(restored.state,initial.state);assert.deepEqual(advanceWorldSession(restored).state,advanceWorldSession(initial).state);
- const wrong=structuredClone(save);wrong.progressionPolicy.reservationMode='none';assert.throws(()=>validateWorldSave(wrong));
- const unknown=structuredClone(save);unknown.rendererId='future';assert.throws(()=>validateWorldSave(unknown));
+import {createCivilizationV2World,advanceCivilizationV2World,chooseCivilizationV2World} from '../dist/story/civilization-rule-v2.js';
+import {architectureProductionSession,advanceWorldSessionAsync,chooseWorldSessionAsync} from '../dist/story/world-session.js';
+import {lastObservedYear} from '../dist/story/engine.js';
+const world=await createCivilizationV2World(42);
+test('the people\'s choice completes only the pending year and leaves the input unchanged',async()=>{
+ const pending=architectureProductionSession(await advanceCivilizationV2World(world,1000,'stop')),original=JSON.stringify(pending.architecture),year=pending.state.year;assert.ok(pending.state.pending);
+ const result=await chooseWorldSessionAsync(pending,'random');
+ assert.equal(result.state.pending,null);assert.equal(result.state.year,year);assert.equal(lastObservedYear(result.state),year);assert.equal(JSON.stringify(pending.architecture),original);
+ assert.deepEqual(result.state,(await chooseCivilizationV2World(pending.architecture,'random')).terrain.review.state);
 });
-test('old worlds stay legacy-fixed and continue exactly through the original engine',()=>{
- const old=createCivilization(42);for(let i=0;i<12;i++){step(old);if(old.pending)chooseAutomatically(old);}const raw=JSON.stringify(old),session=restoreWorldSession(parseWorldSave(raw)),baseline=parseHousingSave(raw),length=baseline.history.length;
- for(let i=0;i<36&&!baseline.pending;i++){step(baseline);if(baseline.history.length>length)break;}
- assert.equal(session.mode,'legacy-fixed');assert.deepEqual(advanceWorldSession(session).state,baseline);const saved=saveWorldSession(session);assert.equal(saved.initialTerrain.mode,'legacy-fixed');assert.equal(saved.origin.saveVersion,3);assert.equal(JSON.stringify(old),raw);
-});
-test('automatic generated choices consume the same RNG and complete only the pending year',()=>{
- const pending=advanceGeneratedBridgeReview(initial.review,1000,'stop'),baseline=createHousingCivilization(42);while(!baseline.pending)step(baseline);assert.equal(pending.review.state.year,baseline.year);
- const original=JSON.stringify(pending),result=chooseWorldSession(generatedSession(pending),'random');chooseAutomatically(baseline);
- for(const key of ['year','rngState','population','food','cohesion','knowledge','culture','exchange','decisions'])assert.deepEqual(result.state[key],baseline[key],key);
- assert.equal(result.state.pending,null);assert.equal(JSON.stringify(pending),original);
+test('the UI advance stops at the next record and never past a pending choice',async()=>{
+ const session=architectureProductionSession(world),next=await advanceWorldSessionAsync(session,36),s=next.state;
+ assert.ok(s.year>0&&s.year<=36);assert.ok(s.pending||s.history.some(r=>r.year===s.year),'it stops at a choice or at the year of a new record');
+ if(s.pending)assert.equal(await advanceWorldSessionAsync(next,36).then(n=>n.state.year),s.year);
 });

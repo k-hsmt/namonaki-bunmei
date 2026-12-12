@@ -5,13 +5,10 @@ import {readWorldSaveV11,resealed,saveSession,openSession} from './helpers/world
 import {createCivilization,advance,step,choose,chooseAutomatically,clone,lastObservedYear} from '../dist/story/engine.js';
 import {commitObservation,metricsAt,observationAt} from '../dist/story/observations.js';
 import {observeCivilizationMetrics,civilizationMetricKeys} from '../dist/story/civilization-metrics.js';
-import {validateGeneratedState} from '../dist/story/generated-state-review.js';
-import {createNewWorld,createNewArchitectureWorld} from '../dist/story/new-world.js';
-import {advanceGeneratedBridgeReview} from '../dist/story/generated-bridge-review.js';
+import {validateCivilizationV2State} from '../dist/story/civilization-state-v2.js';
+import {createNewArchitectureWorld} from '../dist/story/new-world.js';
+import {createCivilizationV2World,advanceCivilizationV2World} from '../dist/story/civilization-rule-v2.js';
 import {advanceWorldSessionAsync,chooseWorldSessionAsync} from '../dist/story/world-session.js';
-import {createHousingCivilization} from '../dist/story/housing-persistence.js';
-import {migrateLegacySave} from '../dist/story/legacy-terrain-save.js';
-import {decodeReviewSaveDraft} from '../dist/story/compressed-save-draft-review.js';
 import {assertConfirmedMetricHistory} from './helpers/civilization-metrics.mjs';
 
 const values=s=>[s.food,s.cohesion,s.knowledge,s.culture];
@@ -102,10 +99,11 @@ test('S1: commitObservation checks the year and the four values before writing a
  assert.deepEqual(ledger.metrics.values.at(-1),good);assert.equal(ledger.lastYear,1);
 });
 
-test('S1: the generated state reader requires the complete history and rejects every malformed or inconsistent form',()=>{
- const review=advanceGeneratedBridgeReview(createNewWorld(42).review,120,'automatic').review,state=review.state,seed=state.seed;
+// D5-2a-2: the state of the v2 world (the inner review of world.terrain) in place of the standalone baseline world
+test('S1: the state reader of the v2 world requires the complete history and rejects every malformed or inconsistent form',async()=>{
+ const review=(await advanceCivilizationV2World(await createCivilizationV2World(42),120,'automatic')).terrain.review,state=review.state,seed=state.seed;
  assertConfirmedMetricHistory(state);
- const valid=validateGeneratedState(JSON.parse(JSON.stringify(state)),seed);
+ const valid=validateCivilizationV2State(JSON.parse(JSON.stringify(state)),seed);
  assert.deepEqual(valid.observation.metrics,state.observation.metrics);
  const last=state.observation.metrics.values.length-1;
  const variants={
@@ -133,16 +131,16 @@ test('S1: the generated state reader requires the complete history and rejects e
  assert.equal(state.pending,null,'the agreement check applies to a confirmed state');
  for(const [name,change] of Object.entries(disagreements)){
   const raw=JSON.parse(JSON.stringify(state));change(raw);
-  assert.throws(()=>validateGeneratedState(raw,seed),/Confirmed metrics disagree/,name);
+  assert.throws(()=>validateCivilizationV2State(raw,seed),/Confirmed metrics disagree/,name);
  }
  for(const [name,change] of Object.entries(variants)){
   const raw=JSON.parse(JSON.stringify(state));change(raw);
-  assert.throws(()=>validateGeneratedState(raw,seed),Error,name);
+  assert.throws(()=>validateCivilizationV2State(raw,seed),Error,name);
  }
  // This layer checks shape and the last confirmed year only: an earlier row edited to another in-range value passes
  // here unchanged (never repaired). No replay recomputes these values (see docs/issue29-s1-implementation.md §3.1).
  const edited=JSON.parse(JSON.stringify(state));edited.observation.metrics.values[5][0]=edited.observation.metrics.values[5][0]===0?1:0;
- assert.deepEqual(validateGeneratedState(edited,seed).observation.metrics.values[5],edited.observation.metrics.values[5]);
+ assert.deepEqual(validateCivilizationV2State(edited,seed).observation.metrics.values[5],edited.observation.metrics.values[5]);
 });
 
 // D5-3a (§21): the v11 save, read back from its JSON text like a file.
@@ -175,21 +173,4 @@ test('S1: the v11 save carries the history through save, restore and further yea
  const tampered=JSON.parse(JSON.stringify(packet));const m=tampered.world.state.observation.metrics;assert.ok(m.values.length>6);
  m.values[5][0]=m.values[5][0]===0?1:0;
  await assert.rejects(readWorldSaveV11(tampered),/commitment/);
-});
-
-test('S1: the legacy-fixed reader checks a recorded metric history the same way and never invents one',async()=>{
- const draft=migrateLegacySave(createHousingCivilization(42));
- assertConfirmedMetricHistory(draft.state);
- assert.deepEqual((await decodeReviewSaveDraft(JSON.stringify(draft))).state.observation.metrics,draft.state.observation.metrics);
- const variants={
-  rule:m=>{m.ruleId='x';},
-  futureRow:m=>{m.values.push([1,1,1,1]);},
-  empty:m=>{m.values=[];},
-  aboveRange:m=>{m.values[0][0]=101;},
-  disagrees:m=>{m.values[0][3]=m.values[0][3]>=50?m.values[0][3]-1:m.values[0][3]+1;},
- };
- for(const [name,change] of Object.entries(variants)){
-  const raw=JSON.parse(JSON.stringify(draft));change(raw.state.observation.metrics);
-  await assert.rejects(decodeReviewSaveDraft(JSON.stringify(raw)),Error,name);
- }
 });

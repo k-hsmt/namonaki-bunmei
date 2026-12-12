@@ -5,7 +5,8 @@ import {reviewFacilityAnchor} from '../dist/terrain/facility-plan-review.js';
 import {southEntrance,reviewGroundAccess} from '../dist/terrain/ground-access-review.js';
 import {createRegionalEconomy} from '../dist/story/regional-economy.js';
 import {publicSpacesAt,validatePublicSpace} from '../dist/story/public-space-history.js';
-import {createGeneratedPublicSpaceReview,advanceGeneratedPublicSpaceReview,proposeGeneratedPublicSpace,validateGeneratedPublicSpaceLedger} from '../dist/story/generated-public-space-review.js';
+import {createGeneratedPublicSpaceReview,proposeGeneratedPublicSpace,validateGeneratedPublicSpaceLedger} from '../dist/story/generated-public-space-review.js';
+import {createCivilizationV2World,advanceCivilizationV2World} from '../dist/story/civilization-rule-v2.js';
 const sites=['river-bank','hill-side','coast-inlet'];
 const terrain=parseTerrainRecord(readFileSync(new URL('./fixtures/terrain-record-v1-seed42.json',import.meta.url),'utf8'));
 const source=(id,year,kind,extra={})=>({id,year,kind,tag:'fixture',title:'controlled fixture only',body:'not natural progression',causes:[],...extra});
@@ -42,14 +43,13 @@ function fixture(coastWidePatch=true){
  }
  return x;
 }
-test('all generated districts can establish grounded assembly spaces; legacy defaults still reject foreign sites',()=>{
+test('all generated districts can establish grounded assembly spaces',()=>{
  for(let i=0;i<3;i++){
   const x=fixture(),s=x.review.state,p=proposeGeneratedPublicSpace(x.review,i);assert.equal(p.status,'established',sites[i]+' '+p.reason);
-  assert.ok(validatePublicSpace(p.space,'generated-review-only'));assert.equal(validatePublicSpace(p.space),i===0);
+  assert.ok(validatePublicSpace(p.space,'generated-review-only'));
   const event={year:40,seq:0,kind:'established',spaceId:p.space.id,after:p.space,causeRecordId:p.space.foundationRecordId};
   s.history.push(source(event.causeRecordId,40,'public-space-established',{publicSpaceId:event.spaceId}));s.publicSpaces={...s.publicSpaces,events:[event]};
   validateGeneratedPublicSpaceLedger(x.review,40);
-  if(i>0)assert.throws(()=>publicSpacesAt(s.publicSpaces,40));
   s.publicSpaces.events[0].after.footprint.x++;
   assert.throws(()=>validateGeneratedPublicSpaceLedger(x.review,40));
  }
@@ -87,10 +87,12 @@ test('public space prefix replay preserves overgrowth/reuse footprints across di
  assert.equal(publicSpacesAt(h,80,'generated-review-only').spaces.find(p=>p.siteId==='hill-side').condition,'used');
  h.events.at(-1).after.footprint={...after.footprint,x:32};assert.throws(()=>publicSpacesAt(h,80,'generated-review-only'));
 });
-test('natural public-space stage retains deterministic split progression and old observation',()=>{
- const initial=createGeneratedPublicSpaceReview(terrain,'field-only'),before=JSON.stringify(initial);
- const whole=advanceGeneratedPublicSpaceReview(initial,500,'automatic');
- const split=advanceGeneratedPublicSpaceReview(advanceGeneratedPublicSpaceReview(initial,250,'automatic'),250,'automatic');
- assert.deepEqual(split,whole);assert.equal(JSON.stringify(initial),before);
- assert.deepEqual(publicSpacesAt(whole.review.state.publicSpaces,0,'generated-review-only').spaces,[]);
+// D5-2a-2: the natural stage on a v2 world (seed 11 establishes a public space) in place of the standalone public-space trial;
+// split progression is checked on the v2 world elsewhere (environment, observations).
+test('a natural public space of a v2 world is recorded with its source and absent before its year',async()=>{
+ const initial=await createCivilizationV2World(11),before=JSON.stringify(initial),whole=(await advanceCivilizationV2World(initial,3000,'automatic')).terrain.review,h=whole.state.publicSpaces;
+ assert.equal(JSON.stringify(initial),before);assert.ok(h.events.length>0);validateGeneratedPublicSpaceLedger(whole,3000);
+ for(const e of h.events)assert.ok(whole.state.history.some(r=>r.id===e.causeRecordId&&r.year===e.year));
+ const first=h.events[0];assert.equal(publicSpacesAt(h,first.year-1,'generated-review-only').spaces.some(p=>p.id===first.spaceId),false);assert.ok(publicSpacesAt(h,first.year,'generated-review-only').spaces.some(p=>p.id===first.spaceId));
+ assert.deepEqual(publicSpacesAt(h,0,'generated-review-only').spaces,[]);
 });

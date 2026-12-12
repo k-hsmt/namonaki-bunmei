@@ -1,101 +1,45 @@
+/**
+ * Confirmed observations of the current world (civilization-rule-v2): non-sample years and checkpoints survive later play and
+ * the v11 save; a pending choice saved and resumed commits its year once.
+ * Issue #40 D5-2a-2 (docs/issue40-d5-2a2-tests.md §4.3): moved from the fixed-terrain world (land-less `engine.step`) to the
+ * v2 world and the v11 save. The two migration tests of v0.5 states (fixtures v05-*) were dropped with the migration.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { choose, chooseAutomatically, createCivilization, lastObservedYear, migrateCivilization, step } from '../dist/story/engine.js';
-import { observationAt } from '../dist/story/observations.js';
-import { populationAt, snapshotAt } from '../dist/scene/model.js';
+import {lastObservedYear} from '../dist/story/engine.js';
+import {observationAt} from '../dist/story/observations.js';
+import {createCivilizationV2World,advanceCivilizationV2World,chooseCivilizationV2World} from '../dist/story/civilization-rule-v2.js';
+import {architectureProductionSession,observeWorldSession} from '../dist/story/world-view.js';
+import {roundTrip} from './helpers/world-save-v11.mjs';
 
-const loadFixture = name => JSON.parse(readFileSync(new URL('./fixtures/'+name+'.json', import.meta.url), 'utf8'));
-const reload = state => migrateCivilization(JSON.parse(JSON.stringify(state)));
-
-function playTo(state, targetYear) {
-  while (state.year < targetYear) {
-    step(state);
-    if (state.pending) chooseAutomatically(state);
-    const observation = observationAt(state.observation, state.year);
-    assert.equal(observation.population, state.population);
-    assert.equal(observation.residents.reduce((sum, resident) => sum + resident.population, 0), state.population);
-  }
+const scene=(w,year,site=0)=>observeWorldSession(architectureProductionSession(w),year,site);
+async function playTo(world,year){
+ while(world.terrain.review.state.year<year||world.terrain.review.state.pending){const s=world.terrain.review.state;world=s.pending?await chooseCivilizationV2World(world,'random'):await advanceCivilizationV2World(world,year-s.year,'automatic');}
+ return world;
 }
+const residentsAgree=(state,from,to)=>{for(let y=from;y<=to;y++){const o=observationAt(state.observation,y);assert.equal(o.residents.reduce((sum,r)=>sum+r.population,0),o.population,`year ${y}`);}};
 
-test('confirmed non-sample years and checkpoints survive later play and save restoration', () => {
-  const world = createCivilization(42);
-  playTo(world, 473);
-  const scene473 = snapshotAt(world, 473);
-  assert.equal(scene473.population, world.population);
-  playTo(world, 500);
-  const observation500 = observationAt(world.observation, 500);
-  const scene500 = snapshotAt(world, 500);
-  assert.equal(observation500.residents.filter(row => row.settlementId && row.population > 0).length, 3);
-  playTo(world, 1500);
-  const restored = reload(world);
-  for (const state of [world, restored]) {
-    assert.deepEqual(snapshotAt(state, 473), scene473);
-    assert.deepEqual(snapshotAt(state, 500), scene500);
-    assert.deepEqual(observationAt(state.observation, 500), observation500);
-  }
+test('confirmed non-sample years and checkpoints survive later play and a v11 save',async()=>{
+ let world=await playTo(await createCivilizationV2World(42),473);
+ const s473=world.terrain.review.state;assert.equal(observationAt(s473.observation,473).population,s473.population);residentsAgree(s473,0,473);
+ const scene473=scene(world,473);assert.equal(scene473.population,s473.population);
+ world=await playTo(world,500);const observation500=observationAt(world.terrain.review.state.observation,500),scene500=scene(world,500);
+ world=await playTo(world,1500);residentsAgree(world.terrain.review.state,474,1500);
+ const {restored}=await roundTrip(world);
+ for(const w of [world,restored]){assert.deepEqual(scene(w,473),scene473);assert.deepEqual(scene(w,500),scene500);assert.deepEqual(observationAt(w.terrain.review.state.observation,500),observation500);}
 });
 
-test('saving a pending choice commits that year once after resuming', () => {
-  const world = createCivilization(42);
-  let option;
-  while (world.year < 2000) {
-    step(world);
-    if (!world.pending) continue;
-    option = world.pending.options.findIndex(choice => choice.impacts.population);
-    if (option >= 0) break;
-    chooseAutomatically(world);
-  }
-  assert.ok(world.pending && option >= 0);
-  const year = world.year;
-  assert.equal(lastObservedYear(world), year - 1);
-  assert.equal(observationAt(world.observation, year), null);
-  assert.throws(() => snapshotAt(world, year));
-  const prior = snapshotAt(world, year - 1);
-  const before = world.population;
-  const restored = reload(world);
-  choose(world, option);
-  choose(restored, option);
-  assert.notEqual(world.population, before);
-  assert.deepEqual(restored, world);
-  assert.equal(lastObservedYear(world), year);
-  assert.equal(observationAt(world.observation, year).population, world.population);
-  assert.throws(() => choose(world, option));
-  step(world);
-  assert.deepEqual(snapshotAt(world, year - 1), prior);
-});
-
-test('legacy migration leaves old scenes stable and the entire legacy population unlocated', () => {
-  const old = loadFixture('v05-seed42-year473');
-  const total = old.population;
-  assert.ok(total > 70000);
-  const scenes = [465, 472, 473].map(year => snapshotAt(old, year));
-  const world = reload(old);
-  assert.equal(old.version, 2);
-  assert.equal(world.version, 3);
-  assert.equal(world.population, total);
-  assert.deepEqual(world.observation.people, [0, 0, 0, total]);
-  assert.equal(observationAt(world.observation, 473), null);
-  assert.deepEqual(world.history, old.history);
-  assert.deepEqual(world.memory, old.memory);
-  playTo(world, 800);
-  const restored = reload(world);
-  assert.equal(populationAt(restored, 473), total);
-  for (const scene of scenes) assert.deepEqual(snapshotAt(restored, scene.year), scene);
-  const first = observationAt(restored.observation, 474);
-  assert.equal(first.residents.find(row => !row.settlementId).population, first.population);
-});
-
-test('a pending legacy choice survives migration without rewriting the migration-year scene', () => {
-  const old = loadFixture('v05-seed82-pending');
-  assert.ok(old.pending);
-  const scene = snapshotAt(old, old.year);
-  const world = reload(old);
-  assert.deepEqual(world.pending, old.pending);
-  choose(world, 0);
-  assert.equal(observationAt(world.observation, old.year), null);
-  assert.deepEqual(snapshotAt(world, old.year), scene);
-  step(world);
-  assert.ok(observationAt(world.observation, old.year + 1));
-  assert.deepEqual(snapshotAt(reload(world), old.year), scene);
+test('saving a pending choice commits that year once after resuming',async()=>{
+ let world=await createCivilizationV2World(42),option=-1;
+ while(world.terrain.review.state.year<2000){
+  world=await advanceCivilizationV2World(world,2000-world.terrain.review.state.year,'stop');const s=world.terrain.review.state;
+  if(!s.pending)break;option=s.pending.options.findIndex(choice=>choice.impacts.population);if(option>=0)break;world=await chooseCivilizationV2World(world,'random');
+ }
+ const s=world.terrain.review.state;assert.ok(s.pending&&option>=0,'a choice that changes the population');
+ const year=s.year;assert.equal(lastObservedYear(s),year-1);assert.equal(observationAt(s.observation,year),null);assert.throws(()=>scene(world,year));
+ const prior=scene(world,year-1),before=s.population,{restored}=await roundTrip(world);
+ const a=await chooseCivilizationV2World(world,option),b=await chooseCivilizationV2World(restored,option),t=a.terrain.review.state;
+ assert.notEqual(t.population,before);assert.deepEqual(b.terrain.review.state,t);assert.equal(lastObservedYear(t),year);assert.equal(observationAt(t.observation,year).population,t.population);
+ await assert.rejects(chooseCivilizationV2World(a,option));
+ assert.deepEqual(scene(await advanceCivilizationV2World(a,1,'automatic'),year-1),prior);
 });

@@ -1,51 +1,30 @@
+/**
+ * Ordinary facilities of the current world (civilization-rule-v2) and the facility HOLD rule of the engine.
+ * Issue #40 D5-2a-2 (docs/issue40-d5-2a2-tests.md §4.4): the 2,000-year check moved from the standalone facility trial to
+ * the v2 world. The comparison with the land-less engine was dropped with that path (the civilization values are fixed by
+ * references A/B/C); split progression and pending choices are checked on the v2 world by environment, observations and
+ * terrain-session. The HOLD rule keeps its synthetic land input (a rule unit test of `engine.step`).
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {parseTerrainRecord} from '../dist/terrain/terrain-record.js';
 import {decodeRecordPhysics} from '../dist/terrain/terrain-record-raster-v1.js';
 import {reviewPhysicalPlot} from '../dist/terrain/ground-access-review.js';
-import {createGeneratedFacilityReview,advanceGeneratedFacilityReview,chooseGeneratedFacilityReview} from '../dist/story/generated-facility-review.js';
 import {createHousingCivilization} from '../dist/story/housing-persistence.js';
 import {step,chooseAutomatically,lastObservedYear} from '../dist/story/engine.js';
 import {siteAt} from '../dist/story/settlement-history.js';
-const terrain=parseTerrainRecord(readFileSync(new URL('./fixtures/terrain-record-v1-seed42.json',import.meta.url),'utf8'));
-const start=mode=>{const x=createGeneratedFacilityReview(terrain,mode);assert.equal(x.status,'review-only');return x;};
-test('generated ordinary facilities use legal saved plots and source records through 2,000 years',()=>{
- const initial=start('field-only'),before=JSON.stringify(initial),past=['river-bank','hill-side','coast-inlet'].map((_,i)=>siteAt(initial.state.observation.sites,i,0));
- const result=advanceGeneratedFacilityReview(initial,2000,'automatic');assert.equal(result.state.year,2000);assert.equal(lastObservedYear(result.state),2000);
- assert.equal(JSON.stringify(initial),before);assert.ok(result.placements.length>initial.placements.length);
+import {createCivilizationV2World,advanceCivilizationV2World} from '../dist/story/civilization-rule-v2.js';
+test('ordinary facilities use legal saved plots and source records through 2,000 years',async()=>{
+ const v2=await createCivilizationV2World(42),initial=v2.terrain.review,before=JSON.stringify(v2),past=[0,1,2].map(i=>siteAt(initial.state.observation.sites,i,0));
+ const result=(await advanceCivilizationV2World(v2,2000,'automatic')).terrain.review,terrain=result.terrain;assert.equal(result.state.year,2000);assert.equal(lastObservedYear(result.state),2000);
+ assert.equal(JSON.stringify(v2),before);assert.ok(result.placements.length>initial.placements.length);
  const ids=new Set();
  for(const p of result.placements){
   assert.ok(!ids.has(p.objectId));ids.add(p.objectId);
-  assert.equal(reviewPhysicalPlot(decodeRecordPhysics(terrain.sites[p.site].physics),p.kind,p.plot).status,'clear');
+  assert.equal(reviewPhysicalPlot(decodeRecordPhysics(terrain.sites[p.site].physics),p.kind,p.plot).status,'clear',p.objectId);
   assert.ok(result.state.history.some(r=>r.id===p.sourceRecordId&&r.year===p.builtYear));
   for(const q of result.placements)if(q!==p&&q.site===p.site)assert.ok(!(p.plot.x<q.plot.x+q.plot.width&&p.plot.x+p.plot.width>q.plot.x&&p.plot.y<q.plot.y+q.plot.depth&&p.plot.y+p.plot.depth>q.plot.y));
  }
  for(let i=0;i<3;i++)assert.deepEqual(siteAt(result.state.observation.sites,i,0),past[i]);
- assert.deepEqual(result.state.housing.events,[]);assert.deepEqual(result.state.publicSpaces.events,[]);
-});
-test('land proposals do not change direct civilization values, RNG or hazard series',()=>{
- const generated=advanceGeneratedFacilityReview(start('none'),500,'automatic'),baseline=createHousingCivilization(terrain.source.seed);
- while(baseline.year<500){step(baseline);if(baseline.pending)chooseAutomatically(baseline);}
- for(const key of ['rngState','population','food','cohesion','knowledge','exchange','culture','drought','epidemic'])assert.equal(generated.state[key],baseline[key],key);
- assert.deepEqual(generated.state.decisions,baseline.decisions);
- const hazards=s=>s.history.filter(r=>['flood','fire','storm','earthquake'].includes(r.kind)).map(r=>[r.year,r.kind,r.title]);
- assert.deepEqual(hazards(generated.state),hazards(baseline));
-});
-test('splitting a trial at a save-like copy keeps progression, placements and diagnostics exact',()=>{
- const initial=start('wide'),one=advanceGeneratedFacilityReview(initial,500,'automatic');
- const midpoint=advanceGeneratedFacilityReview(initial,250,'automatic');
- const resumed=advanceGeneratedFacilityReview(structuredClone(midpoint),250,'automatic');assert.deepEqual(resumed,one);
- assert.deepEqual(advanceGeneratedFacilityReview(initial,0,'automatic'),initial);
-});
-test('pending trials stop at the confirmed boundary and manual choices commit the same year once',()=>{
- const pending=advanceGeneratedFacilityReview(start('field-only'),300,'stop');assert.ok(pending.state.pending);
- const year=pending.state.year,confirmed=lastObservedYear(pending.state);
- assert.equal(confirmed,year-1);assert.deepEqual(advanceGeneratedFacilityReview(pending,20,'stop'),pending);
- assert.deepEqual(advanceGeneratedFacilityReview(pending,0,'automatic'),pending);
- const chosen=chooseGeneratedFacilityReview(pending,0);assert.equal(chosen.state.year,year);assert.equal(lastObservedYear(chosen.state),year);assert.equal(chosen.state.pending,null);
- assert.equal(pending.state.pending.year,year);
- assert.throws(()=>chooseGeneratedFacilityReview(pending,999));
 });
 test('a land HOLD keeps the logical head slot and retries without consuming lastWork',()=>{
  const state=createHousingCivilization(42),attempts=[];
