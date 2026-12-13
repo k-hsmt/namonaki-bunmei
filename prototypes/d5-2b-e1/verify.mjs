@@ -33,6 +33,17 @@ const restored=await open(saveBefore);
 for(const Y of [377,1788,3000])check(`E1 at ${Y} after v11 save/restore`,isDeepStrictEqual(associationsE1(restored,Y),associationsE1(s,Y)));
 check('E1 is not in the save (no E1 field in the v11 file)',!/"uncitedSamePeriod"|"laterUncited"|"citingCounts"/.test((await prepareCheckedWorldSave(w3000)).file));
 
+// 3b. the entry decision without deriving E1: a record has a background iff it is a shortage record, or it names a
+// shortage record (every shortage record of year ≤ Y is in some series). Checked against E1 itself.
+const SHORT=/^(川辺|丘陵|入り江)の食糧不足が続く$/;
+const cheap=(st,r)=>{const by=new Map(st.history.map(x=>[x.id,x]));return SHORT.test(r.title)||(r.relatedIds??[]).some(id=>{const q=by.get(id);return q&&q.year<=r.year&&SHORT.test(q.title);});};
+for(const [seed,label] of [[3,'desert'],[4,'tundra'],[6,'temperate_forest']]){
+ const st=seed===SEED?s:stateOf(await advanceCivilizationV2World(await createCivilizationV2World(seed),3000,'automatic'));
+ const v=associationsE1(st,3000);let bad=0,n=0;for(const r of st.history){n++;if(cheap(st,r)!==rel(v,r.id))bad++;}
+ // at each record's own year (the chronicle entry), for every 7th record
+ let bad2=0,n2=0;for(const r of st.history.filter((_,i)=>i%7===0)){n2++;if(cheap(st,r)!==rel(associationsE1(st,r.year),r.id))bad2++;}
+ check(`entry decision without E1 = E1 relation (${label}, Y=3000: ${n} records; own years: ${n2})`,bad===0&&bad2===0,{bad,bad2});
+}
 // 4. timings
 const time=(f,n=1)=>{const t=performance.now();let r;for(let i=0;i<n;i++)r=f();return {ms:(performance.now()-t)/n,r};};
 for(const [years,text] of [[3000,saveBefore],[10000,await slotText(SEED,10000)]]){
