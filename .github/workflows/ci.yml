@@ -76,7 +76,7 @@ jobs:
     if: needs.scope.outputs.mode == 'full'
     # Keep Chromium/WebKit dependencies stable across ubuntu-latest image rollouts.
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 50
     env:
       REQUIRED_BROWSERS: chromium,webkit
     steps:
@@ -100,7 +100,7 @@ jobs:
       # A browser that cannot start fails here too (REQUIRED_BROWSERS): it is never skipped as a success.
       - name: Browser tests (Chromium, WebKit)
         run: node --test tests/browser/*.test.mjs
-        timeout-minutes: 50
+        timeout-minutes: 30
 
   reference-c:
     needs: scope
