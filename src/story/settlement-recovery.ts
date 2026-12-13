@@ -30,7 +30,6 @@ export interface RecoverySettingD4c2 {readonly id:string;readonly reoccupy:'rp';
 export const RECOVERY_SETTINGS_D4C2=Object.freeze({
  'rp-s1-hl1':Object.freeze({id:'rp-s1-hl1',reoccupy:'rp',growth:'s1',links:'hl1'}) as RecoverySettingD4c2,
 });
-export type RecoverySettingName=keyof typeof RECOVERY_SETTINGS_D4C2;
 export const isRecoverySetting=(x:unknown):x is RecoverySettingD4c2=>Object.values(RECOVERY_SETTINGS_D4C2).includes(x as RecoverySettingD4c2);
 export const REOCCUPY=Object.freeze({elapsed:8,coverage:.92,population:900});
 export {GROWTH};

@@ -38,7 +38,6 @@ export interface InstitutionSettingD4c3 {readonly id:string;readonly links:'i3'}
 export const INSTITUTION_SETTINGS_D4C3=Object.freeze({
  'i3':Object.freeze({id:'i3',links:'i3'}) as InstitutionSettingD4c3,
 });
-export type InstitutionSettingName=keyof typeof INSTITUTION_SETTINGS_D4C3;
 export const isInstitutionSetting=(x:unknown):x is InstitutionSettingD4c3=>Object.values(INSTITUTION_SETTINGS_D4C3).includes(x as InstitutionSettingD4c3);
 
 /** What the carriers and the D4c-3 supports read, from the state confirmed at the end of the previous year. */

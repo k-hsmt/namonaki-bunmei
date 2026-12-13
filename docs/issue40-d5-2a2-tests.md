@@ -316,3 +316,64 @@ a2-5 で消せないものが残った場合（規則が固定地形の入力で
 - Node 全件：661件、合格661・失敗0（403秒）。
 - ブラウザ（Chromium）：84件、合格78・失敗0・スキップ6（WebKit なし）。消したブラウザ試験4本の分だけ減った。
 - 参照C：7世界 ok・失敗0、マージの照合も一致（作業ツリーがきれいな状態）。保存の基準：21/21 PASSED。
+
+## 8. a2-5：固定地形の世界（T2）・試作の比較・残りの宣言
+
+### 8.1 調べて分かったこと（§5 の前提の訂正）
+
+事実：
+
+- §3.4・§5 は、T2 の試験が「現行の規則」（住宅・公共建築・公共空地）を固定地形の世界で確かめている、と書いた。調べ直すと、その一部は誤りだった。
+  - `civic-progression`（`proposeCivicConstruction`）・`public-space-progression`（`proposePublicSpaceProgression`）・`housing-progression`（`proposeHousingConstruction`）は、`engine.ts` の land を渡さない v4 の分岐だけが呼んでいた。本番（生成世界）は `generated-civic-review`・`generated-public-space-review`・`generated-housing-review` が建て、これらを呼ばない。
+  - 固定地形の描画（`scene/draw.ts` の `drawScene` とその部品、`streetscape`、`civic-approach`、`composeScene`、固定の川の多角形による敷地検査）も本番から届かない（a2-4 後の調査で未到達）。本番の描画は `draw-generated-review` が共有の描画部品（`drawBuildingSprite`・`drawCivicArchitecture`・`drawConfirmedPublicSpaces`・`drawHousingPlotSurface`・`drawResidentialRoofs`）を使う。
+- したがって、これらを確かめていた T2 の試験は本番の振る舞いを確かめていなかった。v2 の世界はこの経路を走らないので「v2 の世界へ移す」こともできない。規則ごと消し、試験も消した（§3.2 の条件に従い、本番の対応する性質は下の表の試験が確かめていることを確認した）。
+- 共有している部分（`housing-lifecycle`、台帳の読み手 `publicSpacesAt`・`validatePublicSpace`・`validateCivicLedger`・`validateCivicBuilding`、`existingGround`、`settlement-history` の台帳、共有の描画部品）は残し、単体の試験も残した。
+
+### 8.2 消したもの（src）
+
+| 消したもの | 理由 |
+|---|---|
+| `engine.ts` の land を渡さない v4 の分岐（住宅・公共建築・公共空地の提案、住宅の寿命の追記）と `canBuild` の門 | 本番は land を必ず渡す。land があるときは通らない分岐なので、本番の結果は変わらない |
+| `story/civic-progression`・`public-space-progression`・`housing-progression` | 上の分岐だけが使っていた |
+| `story/housing-save`（v4 の保存の検証）、`housing-persistence` の `parseHousingSave`・`serializeHousingSave`・`findSavedHousing` と枠の鍵の再輸出 | 本番から未到達（v11 が唯一の保存）。`createHousingCivilization` と型 `HousingSaveState` は生成世界の初期状態が使うので残した |
+| `civic-architecture` の `reviewCivicConstruction`・`appendConfirmedCivicConstruction`、`public-space-history` の `reviewPublicSpaceFoundation`・`appendConfirmedPublicSpace(Use)`・`overlapsPublicSpace`・`validatePublicSpaceLedger` | 固定地形の門・追記・v4 の台帳の検証。上の分岐と v4 の保存だけが使っていた |
+| `scene/housing-ground` の `findHousingGroundConflicts`・`facilityHousingConflicts`・`facilityCivicConflicts`・`isUnoccupiedGround`（固定の川の多角形） | 固定地形の敷地検査。`existingGround` だけ残した |
+| `scene/draw.ts` の `drawScene` と専用の部品、`scene/streetscape`、`scene/civic-approach`、`composition.composeScene` | 固定地形の描画。本番は未到達 |
+| `composition.projectSceneComposition` の固定地形の検査の分岐、`projectHousingBlock` の `generated` 引数 | 呼び手は生成世界の地表（`generatedGround`）を必ず渡す。生成世界の分岐の式だけを残した（結果は同じ） |
+| `snapshotAt`・`publicSpacesAt`・`validatePublicSpace`・`validateCivicLedger` の `legacy-fixed` 方式と既定値 | 本番の呼び手は全て `'generated-review-only'` を明示していた。方式の引数は必須にし、未知の方式は従来どおり拒否する |
+| 地形の試作の比較・ラベル・下見（Q5）：`river-prototype` の `legacyRiverReference`・`riverPrototypeExamples`・`reviewPrototypePlot`・ラベル、`coast` の `coastLabels`・`reviewCoastPlot`、`hill`・`mountain` のラベル、`drawMountainProjection`、`world-prototype` の `compatiblePrototypeVariants`・`displayedPlot`・`displayedPoint`、`draw-world/river/coast-prototype`、`draw-hill-prototype` の描画（`projectHillMiddle` は地形の記録の取り込みが使うので残した）、`engine/rng` の `smooth`・`valueNoise` | Q5。`generateWorldPrototype` と生成が使うものは残した |
+| 試験も本番も読まない宣言：`grammar` の `deriveBirthFeatures`・`envelopeVocabulary`、`isOwnedEconomicProductionWorldInternal`、`economicRowsInternal`、`IrrigationEconomyReview`（と専用の型2つ）、`productionEnvironmentStateAt`、`IrrigationReview`（と `IrrigationCheckpoint`）、各規則の `*SettingName` 型5つ、`drawTerrainRevision`、`generatedPlacementSearchMetrics`、`TerrainProductionSave`、`terrainInitialRecord`、`TerrainTrialWorld`、再輸出4つ（`airspace` の `ArchitectureSpec`、`geometry` の型の一括再輸出、`civilization-status-view` の型2つ、`world-save-v11` の `WORLD_SAVE_V11_KEY`・`knownWorldSaveV11`） | 未到達で、試験・スクリプトも読まない |
+
+保存形式・検証の約束（v11）は変えていない（`world-save-v11` は再輸出2つを外しただけ。封筒の `legacy-fixed` の受け入れも変えていない）。
+
+### 8.3 試験の扱い
+
+| 試験 | 扱い | 理由・本番での対応 |
+|---|---|---|
+| `bridge-history` | v2 の世界（seed 11、2000年：75年に建ち、1653年に損傷、1661年に修繕）へ移した | 橋の建設・損傷・修繕の記録。場面は3種類の出来事が揃う世界として選んだ |
+| `h3-housing-lifecycle` 試験5 | v2 の世界（seed 42、750年を2回）と v11 の往復へ移した | 住宅の建設の記録・決定性・保存と再開・過去の観測。試験1〜4（合成）はそのまま |
+| `h3-land-use` | 試験6（同じ年の共同体の変更を HOLD でも確定する、`settlement-history`）だけ残した。1〜2（`housing-progression`）・3（`facilityHousingConflicts`）・4（固定地形の自然建設）・5（旧 v3 の規則）は消した | 4 の性質（建設の記録・決定性・再開）は `h3-housing-lifecycle` 試験5 が v2 で確かめる |
+| `h4d4a-civic-ledger` | `validateCivicBuilding` と `existingGround` の主張を残した。門・追記・v4 の保存の主張は消した | 生成世界の台帳の検証は `generated-civic-review` |
+| `h4d7a-public-space-ledger` | 描画の試験を共有の描画部品 `drawConfirmedPublicSpaces` の直接の呼び出しへ、台帳の試験を `publicSpacesAt` の単体（消した追記関数がこの入力で書いた台帳を、消す前に取り出して直書き）へ移した。門・固定地形の自然史・v4 の保存の主張は消した | 主張（敷地の内側だけに描く・確定記録でだけ変わる・不変属性の改竄を拒否する）は弱めていない。「公共空地以外の描画は変えない」は部品を直接呼ぶので自明になった |
+| `h4d4-public-building-site-audit`・`h4d4bc-natural-civic`・`h4d5-civic-site-selection`・`h4d7b-public-space-progression` | 消した | 消した規則（固定地形の公共建築・公共空地）と固定地形の自然史だけを確かめていた。本番は `generated-civic-review`（seed 11 の自然な公共建築）・`generated-public-space-review`（seed 11 の自然な広場） |
+| `h4d2-streetscape`・`h4d6-civic-approach`・`housing-ground` | 消した | 消した固定地形の描画・敷地検査だけを確かめていた |
+| `scene`・`scene-composition` 試験4・`visual-profile` 試験4・`settlement-history` 試験4 | v2 の世界（seed 42 または 82、同じ seed）と v11 の往復へ移した | 過去の場面が不変・観測が状態を変えない・決定性・座標と建設年の固定（v2 の seed 42 で年500の31件が年1100に全て残ることを確かめ、`assert.ok(now)` を弱めずに残した）・観測年の人口 |
+| `scene-composition` 試験1〜3・`housing-history` | `composeScene` の代わりに `projectSceneComposition` を仮の地表で呼ぶ | 投影は地表を運ぶだけで、地表の検査は `generated-ground-review`（`generated-scene-review` が確かめる） |
+| `generated-scene-review` | 固定地形の検査との対比（固定の川が生成世界の地表を拒否すること）の2行を外した | 対比の相手を消したため |
+| `river-terrain-prototype`・`coast-mountain-world-prototype` | 比較・下見の関数の代わりに、試験の中に同じ手順の補助（系統ごとの最初の seed、初期敷地の地表の検査）を置いた。旧い固定の川との比較の試験と表示の変換の主張は消した。互換表の所属は生成が同じ表から選ぶので同語反復として外し、生成が加える制約（H08 の海岸）を直接確かめる | Q5 |
+| `hill-terrain-prototype`・`coast-mountain-world-prototype` の乱数の試験 | land を渡さない engine から、v2 の世界（1年ずつ、各年の前に試作を作る）と一括の比較へ移した | §4 の表の hill の行のとおり |
+| ブラウザ `h1-housing-visual`・`h4a-four-stages`・`h4b-facility-visibility`・`h4c-natural-history`・`h4d3-symbolic-architecture`・`h4d4c-natural-civic`・`h4d6-civic-footfall`・`h4d7a-public-space`・`h4d7b-natural-public-space`・`history-composition`・`visual-profile` | 消した | 消した固定地形の描画（`drawScene`）の画像の試験。本番の描画は `generated-scene-review`・`structure-order`・`landscape-detail`・`flora-scene`・`climate-seasons`・`irrigation-production` などが生成世界の場面で確かめる |
+| ブラウザ `h2c-housing-canvas` | 使っていない import を外しただけ | 既に v11 の世界（D5-2a） |
+| ブラウザ `h4d1-building-silhouettes` | そのまま | 共有の描画部品 `drawBuildingSprite` の単体 |
+
+### 8.4 消さずに残したもの（理由）
+
+- **land を渡さない `engine.step`（年の核）**：§5 は消すと書いたが、残した。
+  - 理由：本番の年の核（決定・指標・人口・経済・集落の台帳）と同じコードを、land の取っ手（配置・地表・用水の経済）なしで走らせる。`story`・`civilization-metrics`・`civilization-status-view`・`regional-economy`・`indicator-support-d4a`・`population-d4b`・`memory-d4c4`・`terrain-record`・`generated-facility-review`、ブラウザ `h2b-save-load`（旧 v3 の保存を拒否する値を作る）の10本が、規則の単体を合成に近い入力で確かめるのに使っている（Q4 の「単体は合成の入力」）。
+  - 固定地形の世界の固有の部分（v4 の自然建設の分岐・`canBuild`）は消したので、land なしで残るのは年の核だけ。
+  - land を必須にすると、この10本を v2 の世界へ書き換えることになり、単体の入力（任意の状態から1年を進める、など）を作れなくなる。大きい改修を避ける方針とも合わない。
+  - 未確認：land なしの核と land ありの核が、land の取っ手以外で同じ振る舞いをすることは、参照 A/B/C（land あり）と上の単体の試験（land なし）を合わせて間接に確かめているだけ。直接の比較の試験はない。
+- **`createHousingCivilization`**：生成世界の初期状態（`generated-facility-batch-internal`）が使う。
+- **調査で未到達のまま残る 57 の宣言**：全て次のどちらか。
+  - 試験・スクリプトが読む補助：`parseTerrainRecord` などの地形の記録の読み書き、`*Metrics`、`institutionLives`、`REOCCUPY`、`SUSPENDED_EVENTS` など、`advance`・`clone`・`civilizationEventKindsInternal`、`irrigationContextAt`、`roofCatalog`・`formAxes`、`proposeTerrainCut`、`renderFloraLayer`・`structureGroundLines`、`drawRuin`（と内側の `hex`・`mix`・`weather`・`RUBBLE`・`ruinHash`）、`drawFauna` などの描画の単体、`smoothedSuitability`、`validateWorldSaveV11`、`housingTargetOfRoofPart`、`CIVILIZATION_RULE_V2_REVIEW_NAME` と試験が読む再輸出。
+  - 規則の識別子・上限・表（`*_ID`、`*_RULE_ID`、`environmentLimits`、`vegetationLimits`、`STAGE_AGES`、`SEASON_PHASES`）：実行時には読まれない。ただし §4 は ID を変えないことを求めるので、規則の正本の宣言として残した（消しても出力は変わらないが、仕様の定数を消す判断はこの工程の範囲を越えると判断した）。

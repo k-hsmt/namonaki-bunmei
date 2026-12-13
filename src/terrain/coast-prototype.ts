@@ -1,8 +1,7 @@
 /** D1-C coast geometry. No live game/save imports. */
-import {hillContains,hillAccess,probeHillInitialPlots,terrainHash,type Point,type Plot,type HillRaster} from './hill-prototype.js';
+import {hillContains,probeHillInitialPlots,terrainHash,type Point,type HillRaster} from './hill-prototype.js';
 export const coastVariants=['C01','C02','C03','C04','C05','C06','C07','C08'] as const;
 export type CoastVariant=typeof coastVariants[number];
-export const coastLabels:Record<CoastVariant,string>={C01:'Broad shallow bay',C02:'Deep inlet',C03:'Sheltered inner bay',C04:'Cape and bay',C05:'Twin coves',C06:'River mouth',C07:'Sandbar inlet',C08:'Rocky shore'};
 export interface CoastPrototype {
  generatorId:'coast-prototype-v1';seed:number;variant:CoastVariant;attempt:number;
  sea:readonly Point[];freshwater:readonly {streamId:string;polygon:readonly Point[]}[];
@@ -56,12 +55,6 @@ export function coastLandRaster(r:CoastRaster):HillRaster {
 }
 export function probeCoastInitialPlots(r:CoastRaster):ReturnType<typeof probeHillInitialPlots> {
  return probeHillInitialPlots(coastLandRaster(r));
-}
-export function reviewCoastPlot(r:CoastRaster,p:Plot):'clear'|'water'|'outside-ground'|'unstable' {
- if(![p.x,p.y,p.width,p.depth].every(Number.isSafeInteger)||p.width<=0||p.depth<=0||p.x<0||p.y<96||p.x+p.width>320||p.y+p.depth>180)return 'outside-ground';
- for(let y=p.y;y<p.y+p.depth;y++)for(let x=p.x;x<p.x+p.width;x++){
-  const i=y*320+x;if(r.surface[i]!==1)return 'water';if(r.bearing[i]!==0)return 'unstable';
- }return 'clear';
 }
 /** Sea connectivity; optionally require every freshwater pixel to reach the sea too. */
 export function coastWaterConnected(r:CoastRaster,includeFreshwater=false):boolean {

@@ -9,24 +9,10 @@ export const riverVariants=[
 ] as const;
 export type GeneratedRiverVariant=typeof riverVariants[number];
 export type RiverVariant='legacy-reference'|GeneratedRiverVariant;
-export const riverVariantLabels:Record<GeneratedRiverVariant,string>={
- 'straight-channel':'Straight river','narrow-meander':'Narrow meander','broad-bend':'Broad bend',
- 'wide-meander':'Wide S bend','diagonal-crossing':'Diagonal river','island-channels':'Large island',
- 'twin-islands':'Two islands','braided-channels':'Braided river','confluence':'Confluence',
- distributary:'Distributary',
-};
 export interface RiverPrototype {
  readonly schemaVersion:1;readonly status:'prototype-only';readonly generator:'river-prototype-v2';
  readonly siteId:'river-bank';readonly seed:number;readonly variant:RiverVariant;
  readonly water:readonly Polygon[];readonly islands:readonly Polygon[];
-}
-const legacy:Polygon=[
- [131,95],[147,100],[144,115],[130,128],[123,142],[144,160],
- [176,180],[265,180],[194,160],[167,146],[158,131],[165,115],[154,95],
-];
-export function legacyRiverReference():RiverPrototype {
- return {schemaVersion:1,status:'prototype-only',generator:'river-prototype-v2',
-  siteId:'river-bank',seed:0,variant:'legacy-reference',water:[legacy.map(p=>[...p] as Point)],islands:[]};
 }
 const ys=[95,110,127,145,163,180];
 /** 単調なy断面間を滑らかに補間。各河道の左右岸は同じ断面と正の幅から作る。 */
@@ -89,16 +75,6 @@ export function generateRiverPrototype(seed:number):RiverPrototype{
  return {schemaVersion:1,status:'prototype-only',generator:'river-prototype-v2',siteId:'river-bank',
   seed,variant,water:channels.map(c=>c.polygon),islands};
 }
-/** seedで自然に選ばれる各系統の代表。比較のために生成器の系統を強制しない。 */
-export function riverPrototypeExamples():readonly RiverPrototype[]{
- const found=new Map<GeneratedRiverVariant,RiverPrototype>();
- for(let seed=1;seed<=10000&&found.size<riverVariants.length;seed++){
-  const t=generateRiverPrototype(seed);
-  if(t.variant!=='legacy-reference'&&!found.has(t.variant))found.set(t.variant,t);
- }
- if(found.size!==riverVariants.length)throw Error('10系統すべての代表seedが見つからない');
- return riverVariants.map(v=>found.get(v)!);
-}
 export function pointInPolygon(x:number,y:number,polygon:Polygon):boolean {
  let inside=false;
  for(let i=0,j=polygon.length-1;i<polygon.length;j=i++){
@@ -110,14 +86,4 @@ export function pointInPolygon(x:number,y:number,polygon:Polygon):boolean {
 /** 描画と敷地検査は同じポリゴン・同じピクセル中心を読む。島は陸地として除外する。 */
 export function prototypeWaterAt(t:RiverPrototype,x:number,y:number):boolean {
  return t.water.some(p=>pointInPolygon(x,y,p))&&!t.islands.some(p=>pointInPolygon(x,y,p));
-}
-export function reviewPrototypePlot(t:RiverPrototype,p:{x:number;y:number;width:number;depth:number}):
- {status:'land'|'hold';reason:'water'|'boundary'|null;waterPixels:number}{
- if(![p.x,p.y,p.width,p.depth].every(Number.isSafeInteger)||p.width<=0||p.depth<=0||
-  p.x<0||p.y<95||p.x+p.width>320||p.y+p.depth>180)
-  return {status:'hold',reason:'boundary',waterPixels:0};
- let waterPixels=0;
- for(let y=p.y;y<p.y+p.depth;y++)for(let x=p.x;x<p.x+p.width;x++)
-  if(prototypeWaterAt(t,x+.5,y+.5))waterPixels++;
- return {status:waterPixels?'hold':'land',reason:waterPixels?'water':null,waterPixels};
 }

@@ -6,7 +6,7 @@
  * Not yet connected to the annual batch, saves or the live renderer (D2-b / D2-c).
  */
 import {terrainHash} from '../terrain/terrain-hash-v1.js';
-import {d2Inconsistencies,advancedBirthInconsistencies,isAdvancedStructure,eavesKinds,pitches,roofFamilies,ARCHITECTURE_VOCAB_ID,ARCHITECTURE_CONSTRAINTS_ID,
+import {d2Inconsistencies,advancedBirthInconsistencies,isAdvancedStructure,pitches,roofFamilies,ARCHITECTURE_VOCAB_ID,ARCHITECTURE_CONSTRAINTS_ID,
  type ArchitectureSpec,type PartialSpec,type Use,type RoofFamily,type Eaves,type Pitch,type Structure,type WallMaterial,
  type Foundation,type RoofMaterial,type Window,type Entrance,type Ornament,type Palette} from './vocab-v1.js';
 import {measureArchitecture,type ArchitectureEnvelope} from './draw-v1.js';
@@ -317,11 +317,6 @@ function composeBirth(input:BirthInput):Composed|BirthHold {
  return {spec:s,adjustments,subs,advanced:anyAdvanced};
 }
 const featuresOf=(x:PartialSpec&{use:Use})=>{const {use:_,faded:__,...features}=x as ArchitectureSpec;return {...features,ornaments:[...features.ornaments]};};
-/** D2-b1: the recorded birth style. No envelope; the air-space contract is added in D2-b2 after D2-c fixes drawing geometry. */
-export function deriveBirthFeatures(input:BirthInput):BirthFeatures|BirthHold {
- const composed=composeBirth(input);if('status' in composed)return composed;
- return {status:'ok',ref:input.ref,source:input.source,use:input.use,traditionSite:input.tradition.siteId,features:featuresOf(composed.spec),adjustments:composed.adjustments,substitutions:composed.subs};
-}
 const lowerRoof:Readonly<Record<RoofFamily,RoofFamily>>={R01:'R03',R02:'R03',R08:'R03',R03:'R05',R04:'R05',R06:'R05',R05:'R05'};
 /**
  * Full birth with the air-space fallback chain (D2-b2). `fits` is required. `measure` turns a candidate
@@ -356,5 +351,3 @@ export function deriveBirthStyle<E=ArchitectureEnvelope>(input:BirthInput,fits:(
  }
  return {status:'hold',ref,source,reason:'envelope',detail:'no fallback stage fits the air above the plot'};
 }
-/** Exposed for tests: the eaves/pitch/roof vocab the chain may move through. */
-export const envelopeVocabulary={eavesKinds,pitches,roofFamilies} as const;

@@ -24,7 +24,7 @@ import {reviewProductivity} from './land-productivity.js';
 import {validateCivilizationV2State} from './civilization-state-v2.js';
 import {DECISION_CATALOG,weightedIndex} from './civilization-decision-catalog.js';
 import {siteNames} from './society-names.js';
-import {worldSaveV11PacketsInternal,knownWorldSaveV11} from './world-save-v11-registry.js';
+import {worldSaveV11PacketsInternal} from './world-save-v11-registry.js';
 import {assertJsonWire,wireObject,sameWire} from './generated-state-review.js';
 import {terrainRevisionHash,terrainRevisionCanonical} from '../terrain/terrain-revision-wire-v1.js';
 import {terrainProductionWireInternal} from '../terrain/terrain-production-wire-v1.js';
@@ -37,8 +37,6 @@ import {knownArchitectureWorld,restoreArchitectureWorldInternal,type Architectur
 import type {InteractionLedger} from '../architecture/interaction-v1.js';
 import {worldClimate,worldFlora} from '../climate/climate-world-v1.js';
 
-import {WORLD_SAVE_V11_KEY} from './save-slot-keys.js';
-export {WORLD_SAVE_V11_KEY};
 export const WORLD_SAVE_V11_MAX_BYTES=terrainProductionMaxBytes;
 export const DERIVED_HASH_RULE='derived-sha256-canonical-v1' as const;
 type WorldBody=Omit<ReturnType<typeof terrainProductionWireInternal>,'format'|'version'|'schemaVersion'>;
@@ -114,7 +112,6 @@ export async function readWorldSaveV11(raw:unknown):Promise<WorldSaveV11>{
  const packet=deepFreeze(d as unknown as WorldSaveV11);packets.set(packet,world);return packet;
 }
 export function restoreWorldSaveV11(packet:WorldSaveV11):ArchitectureProductionWorld {return packets.get(packet)??fail('use a validated v11 packet');}
-export {knownWorldSaveV11};
 
 /**
  * Compares a restored world with the world it was saved from: the save's content (state, RNG, history, pending choice,

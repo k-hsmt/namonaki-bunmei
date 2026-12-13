@@ -1,10 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {coastVariants,generateCoastPrototype,rasterizeCoast,coastWaterConnected,probeCoastInitialPlots,reviewCoastPlot} from '../dist/terrain/coast-prototype.js';
+import {coastVariants,generateCoastPrototype,rasterizeCoast,coastWaterConnected,probeCoastInitialPlots} from '../dist/terrain/coast-prototype.js';
 import {mountainVariants,generateMountainPrototype,projectMountainPrototype} from '../dist/terrain/mountain-prototype.js';
-import {generateWorldPrototype,compatiblePrototypeVariants,prototypeSites,displayedPlot,displayedPoint} from '../dist/terrain/world-prototype.js';
-import {createCivilization,step,chooseAutomatically} from '../dist/story/engine.js';
+import {generateWorldPrototype,prototypeSites} from '../dist/terrain/world-prototype.js';
+import {createCivilizationV2World,advanceCivilizationV2World} from '../dist/story/civilization-rule-v2.js';
+// D5-2a-2 a2-5 (Q5, docs/issue40-d5-2a2-tests.md §7.5): the comparison and preview parts (the plot review, the
+// compatibility table check, the displayed transforms, the labels) were removed. The ground of the generated initial
+// plots is checked here as the removed plot review checked it.
+const reviewCoastPlot=(r,p)=>{
+ if(![p.x,p.y,p.width,p.depth].every(Number.isSafeInteger)||p.width<=0||p.depth<=0||p.x<0||p.y<96||p.x+p.width>320||p.y+p.depth>180)return 'outside-ground';
+ for(let y=p.y;y<p.y+p.depth;y++)for(let x=p.x;x<p.x+p.width;x++){const i=y*320+x;if(r.surface[i]!==1)return 'water';if(r.bearing[i]!==0)return 'unstable';}
+ return 'clear';
+};
 
 test('8 coasts have distinct water masks, sea ports, initial ground and immutable JSON roundtrip',()=>{
  const masks=new Set();
@@ -43,17 +51,15 @@ test('6 mountain families project the same landmark IDs into all 3 views',()=>{
  }assert.equal(profiles.size,6);assert.throws(()=>generateMountainPrototype(1,'M99'));
 });
 
-test('watershed generation preserves compatibility, visible ports and screen transforms',()=>{
+test('watershed generation keeps the high-hill coast constraint, visible ports and initial ground',()=>{
  const sides=new Set();
  for(let seed=1;seed<=64;seed++){
   const result=generateWorldPrototype(seed);assert.equal(result.status,'ok',String(seed));const w=result.world;
-  sides.add(w.seaSide);assert.ok(compatiblePrototypeVariants(w.river.variant,w.hill.variant,w.coast.variant));
+  // the family tables are what generation draws from; the constraint it adds on top is checked directly
+  sides.add(w.seaSide);if(w.hill.variant==='H08')assert.ok(['C01','C02','C04','C08'].includes(w.coast.variant));
   assert.deepEqual(generateWorldPrototype(seed),result);
   assert.deepEqual(JSON.parse(JSON.stringify(w)),w);
   for(const site of prototypeSites){
-   const p={x:21,y:112,width:18,depth:7};const shown=displayedPlot(w,site,p);
-   assert.equal(shown.x,w.seaSide==='west'?281:21);
-   assert.deepEqual(displayedPoint(w,site,[12,110]),w.seaSide==='west'?[307,110]:[12,110]);
    assert.ok(w.views[site].mountains.landmarks.length>0);
   }
   const cr=rasterizeCoast(w.coast);
@@ -66,13 +72,14 @@ test('watershed generation preserves compatibility, visible ports and screen tra
   if(w.river.variant==='distributary')assert.equal(w.ports.filter(p=>p.site==='river-bank'&&p.flow==='out').length,2);
   assert.ok(w.initialPlots.hill&&w.initialPlots.river&&w.initialPlots.coast);
  }assert.equal(sides.size,2);
- assert.equal(compatiblePrototypeVariants('braided-channels','H08','C08'),false);
  assert.deepEqual(generateWorldPrototype(0),generateWorldPrototype(1));
 });
 
-test('world generation never mutates civilization RNG, history or pending choices',()=>{
- const a=createCivilization(42),b=createCivilization(42);
- for(let i=0;i<30;i++){
-  generateWorldPrototype(i+1);step(a);step(b);if(a.pending)chooseAutomatically(a);if(b.pending)chooseAutomatically(b);
- }assert.deepEqual(a,b);
+// From the landless engine to a v2 world: a year at a time with a world prototype generated before each year, against
+// the same 30 years in one call.
+test('world generation never mutates civilization RNG, history or pending choices',async()=>{
+ let a=await createCivilizationV2World(42);
+ for(let i=0;i<30;i++){generateWorldPrototype(i+1);a=await advanceCivilizationV2World(a,1,'automatic');}
+ const b=await advanceCivilizationV2World(await createCivilizationV2World(42),30,'automatic');
+ assert.equal(JSON.stringify(a),JSON.stringify(b));
 });

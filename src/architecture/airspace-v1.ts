@@ -19,7 +19,7 @@ import {projectHousingBlock} from '../scene/composition.js';
 import type {RecordRaster} from '../terrain/terrain-record-raster-v1.js';
 import {drawArchitecture,type ArchitectureSize} from './draw-v1.js';
 import {drawMiniature} from './miniature-v1.js';
-import type {ArchitectureSpec,PartialSpec,Use} from './vocab-v1.js';
+import type {PartialSpec,Use} from './vocab-v1.js';
 
 export const ENVELOPE_ID='architecture-envelope-v2';
 export const DEPTH_BAND=6;
@@ -91,4 +91,3 @@ export function airspaceConflict(e:AirspaceRect,ctx:AirspaceContext):string|null
  }
  return null;
 }
-export type {ArchitectureSpec};

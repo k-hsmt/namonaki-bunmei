@@ -7,7 +7,7 @@ import {groundContextWindows,reviewPhysicalPlot,type GroundPlot} from '../terrai
 import type {RecordPoint} from '../terrain/terrain-record-types.js';
 import {irrigationLimits,type IrrigationContext,type IrrigationGeometry,type IrrigationField,type IrrigationIntake,type IrrigationProposal,type IrrigationHold,type IrrigationMetrics,type IrrigationDiagnostic} from './types-v1.js';
 import {shortestSimpleRoutes,spend,type RouteBudget,type RouteGraph} from './route-search-v1.js';
-export {irrigationLimits};export type * from './types-v1.js';
+export {irrigationLimits};
 const W=320,N=57600,S=N,T=N+1;
 const index=(p:RecordPoint)=>p[1]*W+p[0],point=(i:number):RecordPoint=>[i%W,Math.floor(i/W)];
 function same(a:unknown,b:unknown):boolean {if(a===b)return true;if(Array.isArray(a)||Array.isArray(b))return Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>same(v,b[i]));if(!a||!b||typeof a!=='object'||typeof b!=='object')return false;const x=a as Record<string,unknown>,y=b as Record<string,unknown>;return Object.keys(x).length===Object.keys(y).length&&Object.keys(x).every(k=>Object.hasOwn(y,k)&&same(x[k],y[k]));}

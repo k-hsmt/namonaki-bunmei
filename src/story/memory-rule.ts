@@ -9,6 +9,5 @@ export interface MemorySettingD4c4 {readonly id:'memory-d4c4-r0';readonly unchan
 export const MEMORY_SETTINGS_D4C4:Readonly<Record<'r0',MemorySettingD4c4>>=Object.freeze({
  r0:Object.freeze({id:'memory-d4c4-r0',unchanged:'skip'} as const),
 });
-export type MemorySettingName=keyof typeof MEMORY_SETTINGS_D4C4;
 /** Only the settings defined here are accepted (a look-alike object is rejected). */
 export function isMemorySetting(v:unknown):v is MemorySettingD4c4 {return Object.values(MEMORY_SETTINGS_D4C4).includes(v as MemorySettingD4c4);}

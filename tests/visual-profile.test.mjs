@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {visualProfile,snapshotAt} from '../dist/scene/model.js';
-import {createCivilization,step,chooseAutomatically} from '../dist/story/engine.js';
+import {createCivilizationV2World,advanceCivilizationV2World} from '../dist/story/civilization-rule-v2.js';
+import {fileText,readText} from './helpers/world-save-v11.mjs';
 
 const house={id:'site-0',kind:'house',x:55,y:114,builtYear:0,condition:'intact'};
 test('all four scales have differentiated ground, silhouette and density',()=>{
@@ -25,15 +26,20 @@ test('abandoned landscape retains recorded site objects and suppresses activity'
  assert.equal(profile.heightLevel,0);
  assert.equal(profile.roadLevel,0);
 });
-test('retrospective profiles are repeatable and never change a completed civilization',()=>{
- const s=createCivilization(42);
- while(s.year<650){step(s);if(s.pending)chooseAutomatically(s);}
- const before=JSON.stringify(s);
- const a=snapshotAt(s,500,0);
- assert.deepEqual(snapshotAt(s,500,0),a);
- assert.equal(JSON.stringify(s),before);
- const restored=JSON.parse(JSON.stringify(s));
- assert.deepEqual(snapshotAt(restored,500,0),a);
- const objects=a.objects.map(o=>[o.id,o.x,o.y,o.builtYear,o.condition]);
- assert.deepEqual(snapshotAt(restored,500,0).objects.map(o=>[o.id,o.x,o.y,o.builtYear,o.condition]),objects);
+// D5-2a-2 a2-5 (docs/issue40-d5-2a2-tests.md §7.5): the retrospective case moves from the fixed-terrain world to a v2
+// world (seed 42, 650 years; its year-500 scenes hold structures) and the restoration from JSON to the v11 file.
+test('retrospective profiles are repeatable and never change a completed civilization',async()=>{
+ const world=await advanceCivilizationV2World(await createCivilizationV2World(42),650,'automatic'),s=world.terrain.review.state;
+ const scene=(state,i)=>snapshotAt(state,500,i,'generated-review-only');
+ const before=JSON.stringify(world);
+ const restored=(await readText(await fileText(world))).terrain.review.state;
+ for(let i=0;i<3;i++){
+  const a=scene(s,i);
+  assert.ok(a.visual&&a.objects.length>0);
+  assert.deepEqual(scene(s,i),a);
+  assert.deepEqual(scene(restored,i),a);
+  const objects=a.objects.map(o=>[o.id,o.x,o.y,o.builtYear,o.condition]);
+  assert.deepEqual(scene(restored,i).objects.map(o=>[o.id,o.x,o.y,o.builtYear,o.condition]),objects);
+ }
+ assert.equal(JSON.stringify(world),before);
 });

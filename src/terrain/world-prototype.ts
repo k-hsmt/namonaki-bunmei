@@ -1,6 +1,6 @@
 /** Abstract watershed + three observation windows, D1-C only. Not v5 data. */
 import {generateRiverPrototype,riverVariants,prototypeWaterAt,type RiverPrototype} from './river-prototype.js';
-import {generateHillPrototype,rasterizeHill,probeHillInitialPlots,terrainHash,type HillPrototype,type HillVariant,type Point,type Plot,type HillRaster} from './hill-prototype.js';
+import {generateHillPrototype,rasterizeHill,probeHillInitialPlots,terrainHash,type HillPrototype,type HillVariant,type Point,type HillRaster} from './hill-prototype.js';
 import {generateCoastPrototype,rasterizeCoast,coastWaterConnected,probeCoastInitialPlots,type CoastPrototype,type CoastVariant} from './coast-prototype.js';
 import {generateMountainPrototype,projectMountainPrototype,mountainVariants,type MountainPrototype,type MountainProjection} from './mountain-prototype.js';
 export const prototypeSites=['hill-side','river-bank','coast-inlet'] as const;
@@ -23,10 +23,6 @@ export interface WorldPrototype {
  streams:readonly {id:string;from:string;to:string}[];ports:readonly PrototypePort[];
  views:Record<PrototypeSite,{mirrorX:boolean;mountains:MountainProjection}>;
  initialPlots:{hill:NonNullable<ReturnType<typeof probeHillInitialPlots>>;river:NonNullable<ReturnType<typeof probeHillInitialPlots>>;coast:NonNullable<ReturnType<typeof probeCoastInitialPlots>>};
-}
-export function compatiblePrototypeVariants(r:RiverPrototype['variant'],h:HillVariant,c:CoastVariant):boolean {
- const i=riverVariants.indexOf(r as typeof riverVariants[number]);
- return i>=0&&hills[i]!.includes(h)&&coasts[i]!.includes(c)&&(h!=='H08'||['C01','C02','C04','C08'].includes(c));
 }
 function riverEdgePorts(r:RiverPrototype,y:number):Point[]{
  const out:Point[]=[];let begin=-1;
@@ -70,10 +66,4 @@ export function generateWorldPrototype(input:number):{status:'ok';world:WorldPro
   return {status:'ok',world:{generatorId:'world-prototype-v1',seed,attempt,seaSide,relief:hv==='H08'?'high':hv==='H05'?'low':'medium',river,hill,coast,mountains,streams,ports,views,initialPlots:{hill:hi,river:riverPlan,coast:ci}}};
  }
  return {status:'hold',reason:'generation-failed',seed};
-}
-export function displayedPlot(world:WorldPrototype,site:PrototypeSite,p:Plot):Plot {
- return world.views[site].mirrorX?{...p,x:320-p.x-p.width}:{...p};
-}
-export function displayedPoint(world:WorldPrototype,site:PrototypeSite,p:Point):Point {
- return world.views[site].mirrorX?[319-p[0],p[1]]:[...p];
 }

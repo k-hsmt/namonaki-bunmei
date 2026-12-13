@@ -45,7 +45,6 @@ const V2_POPULATION={foodFromSupply:true,districts:true,land:'terrain-l1',climat
 export const POPULATION_SETTINGS_D4B=Object.freeze({
  'p134-L1-up-C2':S('p134-L1-up-C2',V2_POPULATION),
 });
-export type PopulationSettingName=keyof typeof POPULATION_SETTINGS_D4B;
 /**
  * Issue #40 D5-1b (docs/issue40-d5-design.md §18; Human decision): the controlled cases of the integration tests on
  * civilization-rule-v2's own population setting (p134-L1-up-C2 plus one control each). Never a natural run, never passed by

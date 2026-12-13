@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {housingAt} from '../dist/story/housing-history.js';
-import {composeScene} from '../dist/scene/composition.js';
+import {projectSceneComposition} from '../dist/scene/composition.js';
+// D5-2a-2 a2-5: composeScene (the fixed-terrain entry) was removed; the projection is called with a placeholder ground,
+// which it only carries (the ground's own check is generated-ground-review's).
+const composeScene=(snapshot,history)=>projectSceneComposition(snapshot,history,{});
 const block=(id,year,x,y,count=2)=>({
  blockId:id,siteId:'river-bank',footprint:{x,y,width:27,depth:12},
  builtYear:year,housingCount:count,condition:'sound',use:'occupied',

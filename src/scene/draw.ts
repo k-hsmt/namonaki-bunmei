@@ -173,7 +173,7 @@ export function drawConfirmedPublicSpaces(c:C,spaces:NonNullable<SiteSnapshot['p
 /**
  * H4-B: 確定済み街区の敷地内にだけ、屋根をつなぐ生活面を描く。
  * 道路・公共施設の履歴を捏造しない。水辺や既存施設への重複は
- * composeSceneの地表占有検証に任せ、敷地外へ描画しない。
+ * 生成世界の地表の検証（generated-ground-review）に任せ、敷地外へ描画しない。
  */
 export function drawHousingPlotSurface(c:C,scene:SceneComposition):void{
  for(const block of scene.residentialBlocks){

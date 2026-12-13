@@ -45,7 +45,6 @@ export interface IndicatorSupportSetting {
 export const INDICATOR_SETTINGS_D4A=Object.freeze({
  'xkc':Object.freeze({id:'xkc',exchange:true,knowledge:true,culture:true,archiveBonus:false,floorKnowledge:40,floorCulture:40,rate:.02}) as IndicatorSupportSetting,
 });
-export type IndicatorSettingName=keyof typeof INDICATOR_SETTINGS_D4A;
 export const isIndicatorSetting=(x:unknown):x is IndicatorSupportSetting=>Object.values(INDICATOR_SETTINGS_D4A).includes(x as IndicatorSupportSetting);
 
 export interface SupportInputs {

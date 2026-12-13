@@ -1,7 +1,6 @@
 import {terrainHash,type Point} from './hill-prototype.js';
 export const mountainVariants=['M01','M02','M03','M04','M05','M06'] as const;
 export type MountainVariant=typeof mountainVariants[number];
-export const mountainLabels:Record<MountainVariant,string>={M01:'One high peak',M02:'Twin peaks',M03:'Long low range',M04:'Open gorge',M05:'Layered ranges',M06:'Mountains opening to sea'};
 export interface MountainLandmark {id:string;position:number;height:number}
 export interface MountainPrototype {generatorId:'mountain-prototype-v1';seed:number;variant:MountainVariant;landmarks:readonly MountainLandmark[]}
 export interface MountainProjection {site:'river-bank'|'hill-side'|'coast-inlet';layers:readonly {tone:'far'|'middle';contour:readonly Point[]}[];landmarks:readonly {id:string;point:Point}[]}
@@ -29,8 +28,4 @@ export function projectMountainPrototype(t:MountainPrototype,site:MountainProjec
  const layers:{tone:'far'|'middle';contour:Point[]}[]=[{tone:'far',contour:base}];
  if(t.variant==='M05')layers.push({tone:'middle',contour:[[0,94],...landmarks.map(l=>[Math.max(0,Math.min(320,l.point[0]+19)),Math.round(91-(90-l.point[1])*.65)] as Point),[320,94]]});
  return {site,layers,landmarks};
-}
-export function drawMountainProjection(c:CanvasRenderingContext2D,p:MountainProjection):void {
- for(const layer of p.layers){c.fillStyle=layer.tone==='far'?'#9da991':'#8c9b80';c.beginPath();c.moveTo(layer.contour[0]![0],layer.contour[0]![1]);
-  for(const q of layer.contour.slice(1))c.lineTo(q[0],q[1]);c.closePath();c.fill();}
 }

@@ -1,38 +1,4 @@
-import {rasterizeHill,terrainHash,type HillPrototype,type HillRaster,type Point} from './hill-prototype.js';
-export const hillGroundPalette={flat:'#a2a17a',raised:'#b3ae85',slope:'#8e9970',steep:'#7c8967',rock:'#858575'} as const;
-export function hillGroundColor(r:HillRaster,i:number):string {
- if(r.bearing[i]===2)return hillGroundPalette.rock;
- // Integer grade alternates at rounded elevation steps. Painting it literally
- // produces artificial stripes; landscape tone follows broad height bands.
- const h=r.elevation[i]!;
- if(h===0)return hillGroundPalette.flat;
- if(h<8)return '#9b9f75';
- if(h<16)return '#a9a67d';
- return hillGroundPalette.raised;
-}
-/** Geometry-only preview. Far mountains are deliberately a common reference. */
-export function drawHillPrototype(canvas:HTMLCanvasElement,t:HillPrototype,mode:'landscape'|'physics'='landscape',drawFar?:(c:CanvasRenderingContext2D)=>void):void {
- canvas.width=320;canvas.height=180;const c=canvas.getContext('2d');if(!c)throw Error('2d context missing');
- c.imageSmoothingEnabled=false;
- c.fillStyle='#bdc9bb';c.fillRect(0,0,320,96);c.fillStyle='#d8cfad';c.fillRect(0,53,320,43);
- const polygon=(p:readonly Point[],color:string)=>{c.fillStyle=color;c.beginPath();c.moveTo(p[0]![0],p[0]![1]);for(const q of p.slice(1))c.lineTo(q[0],q[1]);c.closePath();c.fill();};
- if(drawFar)drawFar(c);
- else polygon([[0,96],[0,84],[47,71],[87,83],[134,64],[179,83],[227,72],[274,84],[320,73],[320,96]],'#9da991');
- polygon(projectHillMiddle(t),'#87926d');
- const r=rasterizeHill(t);
- for(let y=96;y<180;y++)for(let x=0;x<320;x++){
-  const i=y*320+x;
-  c.fillStyle=mode==='physics'?(r.bearing[i]===2?'#68606d':r.grade[i]===2?'#ab7058':r.grade[i]===1?'#b3aa69':'#8eaa83'):hillGroundColor(r,i);
-  c.fillRect(x,y,1,1);
- }
- if(mode==='physics')return;
- // Surface detail has no collision role. The color-ID physics preview stays untextured.
- for(let n=0;n<150;n++){
-  const h=terrainHash([t.generatorId,t.seed,'decoration',t.variant,n]),x=h%318,y=98+(h>>>9)%80,i=y*320+x;
-  if(r.bearing[i]===2){c.fillStyle='#72776b';c.fillRect(x,y,2,1);}
-  else if(r.grade[i]!==2){c.fillStyle=n%3?'#959d72':'#bdb58d';c.fillRect(x,y,2,1);}
- }
-}
+import {terrainHash,type HillPrototype,type Point} from './hill-prototype.js';
 /** Capture the generated middle contour, so future readers need no prototype. */
 export function projectHillMiddle(t:HillPrototype):readonly Point[]{
  const contours:Record<HillPrototype['variant'],readonly Point[]>={
