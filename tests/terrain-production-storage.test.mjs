@@ -11,7 +11,7 @@ import {createNewArchitectureWorld} from '../dist/story/new-world.js';
 import {advanceArchitectureWorld} from '../dist/architecture/production-v1.js';
 import {terrainRevisionHash} from '../dist/terrain/terrain-revision-wire-v1.js';
 import {prepareWorldSaveV11,readWorldSaveV11,restoreWorldSaveV11} from '../dist/story/world-save-v11.js';
-import {validateWorldSave,ECONOMIC_WORLD_SAVE_KEY,TERRAIN_WORLD_SAVE_KEY} from '../dist/story/world-save.js';
+import {ECONOMIC_WORLD_SAVE_KEY,TERRAIN_WORLD_SAVE_KEY} from '../dist/story/save-slot-keys.js';
 import {encodeWorldSaveV11} from '../dist/story/world-save-envelope.js';
 import {WORLD_SAVE_V11_KEY,inspectWorldSlots,prepareCheckedWorldSave,writeCheckedWorldSave,openWorldSaveText,OldWorldSaveError} from '../dist/story/production-storage.js';
 import {resealed} from './helpers/world-save-v11.mjs';
@@ -24,7 +24,6 @@ test('normal writer operates with every public terrain trial module unavailable'
 });
 
 test('normal v11 plain/gzip dispatch retains the complete recorded world and rejects mixed contracts',async()=>{
- assert.equal(validateWorldSave(packet),packet);assert.throws(()=>validateWorldSave(JSON.parse(text)),/asynchronous/);
  assert.deepEqual(await openWorldSaveText(text),packet);const encoded=await encodeWorldSaveV11(packet);assert.equal(JSON.parse(encoded.json).version,11);assert.deepEqual(await openWorldSaveText(encoded.json),packet);
  const loaded=restoreWorldSaveV11(await openWorldSaveText(encoded.json));assert.deepEqual(await prepareWorldSaveV11(loaded),packet);
  for(const mutate of [e=>e.version=10,e=>e.version=12,e=>e.mode='legacy-fixed',e=>e.uncompressedBytes--]){const e=JSON.parse(encoded.json);mutate(e);await assert.rejects(()=>openWorldSaveText(JSON.stringify(e)));}

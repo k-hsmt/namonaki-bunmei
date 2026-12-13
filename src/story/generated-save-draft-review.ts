@@ -117,7 +117,3 @@ export function createGeneratedSaveDraft(input:GeneratedBridgeReview):ValidatedG
 export function restoreGeneratedSaveDraft(raw:unknown):GeneratedBridgeReview {
  const d=validateGeneratedSaveDraft(raw),t=d.initialTerrain;return {format:'generated-bridge-review',status:'review-only',review:reviewFromParts(t.record,t.hydrology,t.plans,d.progressionPolicy.reservationMode,structuredClone(d.state),d.landHistory,d.progressionPolicy.id==='generated-land-review-v3'?'organic-v3':d.progressionPolicy.id==='generated-land-review-v2'?'organic-v2':undefined)};
 }
-export function serializeGeneratedSaveDraft(raw:GeneratedSaveDraftReview):string{return JSON.stringify(validateGeneratedSaveDraft(raw));}
-export function parseGeneratedSaveDraft(json:string):ValidatedGeneratedSaveDraft {
- if(typeof json!=='string'||new TextEncoder().encode(json).length>generatedDraftMaxBytes)throw Error('Generated draft exceeds 16MiB');return validateGeneratedSaveDraft(JSON.parse(json) as unknown);
-}

@@ -16,8 +16,8 @@ import {regions} from './population.js';
 import {tradeYearsFor} from './regional-economy.js';
 import {siteNames} from './society-names.js';
 import {generatedHousingExtension,createGeneratedHousingReview,createGeneratedHousingExtension} from './generated-housing-review.js';
-import {advanceGeneratedFacilityReview,chooseGeneratedFacilityReview,type GeneratedFacilityReview,type GeneratedLandReviewExtension,type ReviewFacilityPlacement} from './generated-facility-review.js';
-import {lastObservedYear,type RecordEntry} from './civilization-state-read.js';
+import {type GeneratedFacilityReview,type GeneratedLandReviewExtension,type ReviewFacilityPlacement} from './generated-facility-review.js';
+import type {RecordEntry} from './civilization-state-read.js';
 const sites:readonly RecordSite[]=['river-bank','hill-side','coast-inlet'];
 export function proposeGeneratedCivic(review:GeneratedFacilityReview,index:number,extra:readonly TypedGroundOccupation[]=[]){
  const {state}=review,year=state.year,siteId=sites[index];
@@ -66,20 +66,7 @@ export function createGeneratedCivicExtension(extra?:GeneratedLandReviewExtensio
  housing.afterFacilities(review,state,eventPolicy);
  }};
 }
-const extension=createGeneratedCivicExtension();
 export interface GeneratedCivicReview {readonly format:'generated-civic-review';readonly status:'review-only';readonly review:GeneratedFacilityReview}
 export function createGeneratedCivicReview(terrain:ValidatedTerrainRecord,mode:ReservationReviewMode,growthPattern?:GrowthPattern):GeneratedCivicReview|{status:'hold';reason:string}{
  const parent=createGeneratedHousingReview(terrain,mode,growthPattern);return parent.status==='hold'?parent:{format:'generated-civic-review',status:'review-only',review:parent.review};
-}
-export function advanceGeneratedCivicReview(input:GeneratedCivicReview,years:number,choices:'stop'|'automatic'='stop'):GeneratedCivicReview {
- if(input.format!=='generated-civic-review'||input.status!=='review-only')throw Error('Invalid generated civic boundary');
- const review=advanceGeneratedFacilityReview(input.review,years,choices,extension);
- validateCivicLedger(review.state.observation?.sites,review.state.history,lastObservedYear(review.state),'generated-review-only');
- return {...input,review};
-}
-export function chooseGeneratedCivicReview(input:GeneratedCivicReview,index:number):GeneratedCivicReview {
- if(input.format!=='generated-civic-review'||input.status!=='review-only')throw Error('Invalid generated civic boundary');
- const review=chooseGeneratedFacilityReview(input.review,index,'manual',extension);
- validateCivicLedger(review.state.observation?.sites,review.state.history,lastObservedYear(review.state),'generated-review-only');
- return {...input,review};
 }

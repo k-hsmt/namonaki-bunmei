@@ -17,13 +17,9 @@
  * - Not connected to the common world-save dispatch, browser keys or UI (D2-d, together with D3).
  */
 import type {TerrainProductionWorld} from '../terrain/terrain-production-types-v1.js';
-import type {TerrainProductionSave} from '../terrain/terrain-production-wire-v1.js';
 import {knownTerrainProductionWorldInternal} from '../terrain/terrain-production-owned-internal.js';
 // The v8 producers are loaded only when a world advances (D2-d): reading a save must not load them.
 const progression=()=>import('../terrain/terrain-production-progression-v1.js');
-import {prepareTerrainProductionSave} from '../terrain/terrain-production-storage-v1.js';
-import {validateTerrainProductionSave,restoreTerrainProductionSave} from '../terrain/terrain-production-history-v1.js';
-import {terrainProductionMaxBytes} from '../terrain/terrain-production-contract-v1.js';
 import {resolveTerrainAtYear,terrainSitePhysics} from '../terrain/terrain-revision-v1.js';
 import {readOwnedRecordPhysics} from '../terrain/owned-record-physics.js';
 import {measureSiteAdaptation,measurePlotAdaptation} from './adaptation-v1.js';
@@ -34,7 +30,7 @@ import type {ResidentialBlock} from '../story/housing-history.js';
 import {siteAt} from '../story/settlement-history.js';
 /** `rebuild` (D4): the generation (2 = first rebuild), the chosen way, and the v8 ruin it recovered from. */
 export type RecordedBirth=BirthStyle<AirspaceRect>&{readonly rebuild?:{readonly generation:number;readonly mode:RebuildMode;readonly changedAxes:number;readonly ruinRecordId:string}};
-import {appendInteraction,emptyInteraction,verifyInteraction,interactionHash,type InteractionLedger} from './interaction-v1.js';
+import {appendInteraction,emptyInteraction,verifyInteraction,type InteractionLedger} from './interaction-v1.js';
 import type {InteractionCaptureInternal} from '../story/economy-observer.js';
 import {TECHNOLOGY_ID,capabilityEventsFor,technologiesAt,type CapabilityEvent} from './technology-v1.js';
 import {CHANGE_ID,CHANGE_PERIOD,traditionChangesFor,traditionAt,type TraditionChange,type WindowFacts} from './change-v1.js';
@@ -64,16 +60,10 @@ export interface ArchitectureProductionWorld {
  readonly format:typeof ARCHITECTURE_WORLD_FORMAT;readonly status:'production';
  readonly terrain:TerrainProductionWorld;readonly architecture:ArchitectureLedger;
 }
-export interface ArchitectureProductionSave {
- readonly format:'namonaki-world-save';readonly version:9;readonly schemaVersion:2;
- readonly world:TerrainProductionSave;readonly architecture:ArchitectureLedger;
- /** SHA-256 commitment over architecture.interaction (corruption check, like v8's payloadHash). */
- readonly interactionHash:string;
-}
 
 const fail=(m:string):never=>{throw Error('architecture production: '+m);};
 const deepFreeze=<T>(o:T):T=>{if(o&&typeof o==='object'&&!Object.isFrozen(o)){Object.values(o).forEach(deepFreeze);Object.freeze(o);}return o;};
-const worlds=new WeakSet<object>(),packets=new WeakMap<object,ArchitectureProductionWorld>();
+const worlds=new WeakSet<object>();
 function own(world:ArchitectureProductionWorld):ArchitectureProductionWorld {knownTerrainProductionWorldInternal(world.terrain);deepFreeze(world.architecture);Object.freeze(world);worlds.add(world);return world;}
 export function knownArchitectureWorld(world:ArchitectureProductionWorld):void {if(!worlds.has(world))fail('use an owned or validated architecture world');}
 
@@ -246,7 +236,6 @@ export function expectedArchitectureLedger(world:TerrainProductionWorld,interact
  return {format:'architecture-ledger-v1',schemaVersion:7,policy:architecturePolicy,envelope:ENVELOPE_ID,grammar,traditions,
   births:birthsFor(world,grammar,traditions,traditionChanges,capabilityEvents),interaction,change:CHANGE_ID,traditionChanges,technology:TECHNOLOGY_ID,capabilityEvents,rebuild:REBUILD_ID,streetscape:'architecture-scale-v1'};
 }
-const sameLedger=(a:ArchitectureLedger,b:ArchitectureLedger)=>JSON.stringify(a)===JSON.stringify(b);
 
 // ---- lifecycle ----
 /** New worlds only: the owned v8 world must still be at year 0 with nothing pending. */
@@ -309,31 +298,6 @@ export async function chooseArchitectureWorld(world:ArchitectureProductionWorld,
  return result;
 }
 
-// ---- persistence (v9 envelope over a complete native v8 packet) ----
-export async function prepareArchitectureSave(world:ArchitectureProductionWorld):Promise<ArchitectureProductionSave>{
- knownArchitectureWorld(world);
- const packet:ArchitectureProductionSave={format:'namonaki-world-save',version:9,schemaVersion:2,world:await prepareTerrainProductionSave(world.terrain),architecture:world.architecture,interactionHash:await interactionHash(world.architecture.interaction)};
- if(new TextEncoder().encode(JSON.stringify(packet)).length>terrainProductionMaxBytes)fail('save exceeds 16MiB');
- packets.set(deepFreeze(packet),world);return packet;
-}
-/** Native reader: validates the nested v8 packet with its own reader, then recomputes every birth. */
-export async function validateArchitectureSave(raw:unknown):Promise<ArchitectureProductionSave>{
- if(raw&&typeof raw==='object'&&packets.has(raw))return raw as ArchitectureProductionSave;
- if(!raw||typeof raw!=='object'||Array.isArray(raw))fail('save must be an object');
- const d=JSON.parse(JSON.stringify(raw)) as Record<string,unknown>;
- if(new TextEncoder().encode(JSON.stringify(d)).length>terrainProductionMaxBytes)fail('save exceeds 16MiB');
- const keys=Object.keys(d).sort().join(',');
- if(keys!=='architecture,format,interactionHash,schemaVersion,version,world'||d.format!=='namonaki-world-save'||d.version!==9||d.schemaVersion!==2)fail('unknown v9 contract');
- const v8=await validateTerrainProductionSave(d.world),terrain=restoreTerrainProductionSave(v8);
- const saved=d.architecture as ArchitectureLedger,interaction=saved?.interaction??fail('missing interaction');
- if(typeof d.interactionHash!=='string'||await interactionHash(interaction)!==d.interactionHash)fail('interaction commitment does not match');
- verifyInteraction(interaction,terrain,0);
- const expected=expectedArchitectureLedger(terrain,interaction);
- if(!sameLedger(expected,saved))fail('recorded architecture does not match the history it claims');
- const world=own({format:ARCHITECTURE_WORLD_FORMAT,status:'production',terrain,architecture:expected});
- const packet=deepFreeze({format:'namonaki-world-save',version:9,schemaVersion:2,world:v8,architecture:expected,interactionHash:d.interactionHash} as ArchitectureProductionSave);
- packets.set(packet,world);return packet;
-}
 /**
  * Issue #40 D5-3a: the architecture world of a validated terrain world and its recorded interaction (the v11 reader).
  * The interaction is checked against the world (as v9 did); the ledger is the full recompute, never a stored copy.
@@ -342,6 +306,3 @@ export function restoreArchitectureWorldInternal(terrain:TerrainProductionWorld,
  knownTerrainProductionWorldInternal(terrain);verifyInteraction(interaction,terrain,0);
  return own({format:ARCHITECTURE_WORLD_FORMAT,status:'production',terrain,architecture:expectedArchitectureLedger(terrain,interaction)});
 }
-export function restoreArchitectureSave(packet:ArchitectureProductionSave):ArchitectureProductionWorld {return packets.get(packet)??fail('use a validated architecture packet');}
-/** True only for packets this module prepared or validated (the common save envelope must not trust others). */
-export function knownArchitecturePacket(raw:unknown):raw is ArchitectureProductionSave {return !!raw&&typeof raw==='object'&&packets.has(raw);}

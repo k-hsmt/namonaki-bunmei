@@ -103,13 +103,5 @@ function annualKernelSessionInternal(input:GeneratedBridgeReview,options:Generat
  };
  return {batch,commit,finish};
 }
-export function runAnnualKernel(input:GeneratedBridgeReview,run:(batch:ReturnType<typeof createGeneratedFacilityBatch>,commit:(p:import('../story/generated-land-batch-internal.js').LandPhaseReceipt)=>void)=>void,options:GeneratedAdvanceOptions={},trial?:CoupledKernelHooks){const session=annualKernelSessionInternal(input,options,trial);run(session.batch,session.commit);return session.finish();}
 /** D4 alone may pause its private batch for an asynchronous terrain commitment. */
 export async function runAnnualTerrainKernelInternal(input:GeneratedBridgeReview,run:(batch:ReturnType<typeof createGeneratedFacilityBatch>,commit:(p:import('../story/generated-land-batch-internal.js').LandPhaseReceipt)=>void)=>Promise<void>,trial:CoupledKernelHooks){if(trial.mode!=='terrain-trial'&&trial.mode!=='terrain-production')throw Error('Asynchronous annual kernel requires terrain boundary');const session=annualKernelSessionInternal(input,{},trial);await run(session.batch,session.commit);return session.finish();}
-export function advanceAnnualBaseline(input:GeneratedBridgeReview,years:number,choices:'stop'|'automatic'='automatic',options:GeneratedAdvanceOptions={}){
- if(!Number.isSafeInteger(years)||years<0||years>10000||input.review.state.year+years>10000||!['stop','automatic'].includes(choices))throw Error('Invalid annual baseline advance');
- return runAnnualKernel(input,(batch,commit)=>batch.advance(years,choices,options.stopAtNewRecord,commit),options);
-}
-export function chooseAnnualBaseline(input:GeneratedBridgeReview,index:number|'random'){
- return runAnnualKernel(input,(batch,commit)=>batch.choose(index,commit));
-}

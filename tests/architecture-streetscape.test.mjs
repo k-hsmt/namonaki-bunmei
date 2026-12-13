@@ -5,7 +5,8 @@ import {checkArchitectureInMemory} from './helpers/save-unavailable.mjs';
 import * as G from '../dist/architecture/grammar-v1.js';
 import * as L from '../dist/architecture/layout-v1.js';
 import * as P from '../dist/architecture/production-v1.js';
-import {createNewArchitectureWorld,createNewTerrainWorld} from '../dist/story/new-world.js';
+import {createNewArchitectureWorld} from '../dist/story/new-world.js';
+import {createCivilizationV2World} from '../dist/story/civilization-rule-v2.js';
 import {architectureProductionSession,terrainProductionSession,worldStreetscapeAt} from '../dist/story/world-session.js';
 
 const flat={slope:100,water:100,rock:0,forest:500},plot={grade:0,nearWater:false};
@@ -38,7 +39,7 @@ test('D5 #2: 街並みの型は、実在の建物・水・斜面・中心だけ�
 });
 
 test('D5 #1/#4: 本番では、2階建ても技術の成立も、その年に町・都市だった地区だけで起きる',async()=>{
- const w=await P.advanceArchitectureWorld(P.introduceArchitectureProduction((await createNewTerrainWorld(88)).review),1500,'automatic');
+ const w=await P.advanceArchitectureWorld(await createCivilizationV2World(88),1500,'automatic');
  const a=w.architecture;assert.equal(a.streetscape,'architecture-scale-v1');
  const raised=a.births.filter(b=>b.adjustments.includes('scale:two-storeys'));
  assert.ok(raised.length>0,'seed 88 raises some buildings by 1500 (CI time, PR #123)');
@@ -48,9 +49,8 @@ test('D5 #1/#4: 本番では、2階建ても技術の成立も、その年に町
  checkArchitectureInMemory(w);// D5-1b: the reader's recomputation in memory (saving unavailable until v11)
 });
 
-test('D5 #3: 観測地点の説明は v9 の世界だけに出る（例：水辺沿いに並ぶ町）',async()=>{
+test('D5 #3: 観測地点の説明が出る（例：水辺沿いに並ぶ町）',async()=>{
  const v9=architectureProductionSession(await P.advanceArchitectureWorld((await createNewArchitectureWorld(7)).architecture,1500,'automatic'));
  for(let site=0;site<3;site++)assert.match(worldStreetscapeAt(v9,1500,site),/(散らばる|連なる|並ぶ|囲む|段をなす|中心をもつ|家が多い)(集落|村|町|都市)$/);
  assert.equal(worldStreetscapeAt(v9,1500,0),worldStreetscapeAt(v9,1500,0),'deterministic');
- assert.equal(worldStreetscapeAt(await createNewTerrainWorld(7),0,0),undefined,'v8 worlds show nothing');
 });

@@ -3,12 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {terrainDigest,checkArchitectureInMemory} from './helpers/save-unavailable.mjs';
 import {prepareWorldSaveV11,readWorldSaveV11,restoreWorldSaveV11,resealed,savedClaiming} from './helpers/world-save-v11.mjs';
-import {createNewTerrainWorld} from '../dist/story/new-world.js';
+import {createCivilizationV2World} from '../dist/story/civilization-rule-v2.js';
 import {advanceTerrainProductionWorld} from '../dist/terrain/terrain-production-progression-v1.js';
 import * as P from '../dist/architecture/production-v1.js';
 
 const SEED=7,YEARS=900;
-const fresh=async()=>(await createNewTerrainWorld(SEED)).review;
+// D5-2a-2 (§28 Q1): the terrain world of a new v2 world (year 0), no longer created on its own.
+const fresh=async()=>(await createCivilizationV2World(SEED)).terrain;
 let bulk,plain;
 const ready=(async()=>{
  const w=P.introduceArchitectureProduction(await fresh());

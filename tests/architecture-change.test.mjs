@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {prepareWorldSaveV11,readWorldSaveV11,savedClaiming} from './helpers/world-save-v11.mjs';
-import {createNewTerrainWorld} from '../dist/story/new-world.js';
+import {createCivilizationV2World} from '../dist/story/civilization-rule-v2.js';
 import * as P from '../dist/architecture/production-v1.js';
 import * as C from '../dist/architecture/change-v1.js';
 import * as I from '../dist/architecture/interaction-v1.js';
@@ -11,7 +11,7 @@ import {wallFits} from '../dist/architecture/grammar-v1.js';
 
 const SEED=11,YEARS=1300;
 let world;
-const ready=(async()=>{world=await P.advanceArchitectureWorld(P.introduceArchitectureProduction((await createNewTerrainWorld(SEED)).review),YEARS,'automatic');})();
+const ready=(async()=>{world=await P.advanceArchitectureWorld(await createCivilizationV2World(SEED),YEARS,'automatic');})();
 const inputs=(a,over={})=>({seed:SEED,confirmedThrough:a.interaction.confirmedThrough,grammar:a.grammar,initial:a.traditions,interaction:a.interaction,
  facts:()=>({experience:10,records:['r'],disasters:1}),...over});
 const spec=t=>({use:'house',...t.choices,roofFamily:t.shared.roofFamily,eaves:t.shared.eaves,pitch:t.shared.pitch,ornaments:[...t.shared.ornaments]});

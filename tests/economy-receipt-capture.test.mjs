@@ -2,8 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRegionalEconomy} from '../dist/story/regional-economy.js';
 import {frozenEconomyCapture,frozenCoupledReceiptCaptureInternal} from '../dist/story/economy-observer.js';
-import {createNewIrrigatedWorld} from '../dist/story/new-world.js';
-import {advanceGeneratedBridgeReview} from '../dist/story/generated-bridge-review.js';
+import {createCivilizationV2World,advanceCivilizationV2World} from '../dist/story/civilization-rule-v2.js';
 import {freezeReview,freezeReviewWriterDataInternal} from '../dist/irrigation/wire-v1.js';
 
 test('private receipt values equal the full observer projection and stay detached and recursively immutable',()=>{
@@ -16,9 +15,11 @@ test('private receipt values equal the full observer projection and stay detache
  const check=value=>{if(value&&typeof value==='object'){assert.ok(Object.isFrozen(value));Object.values(value).forEach(check);}};check(receipt);
  assert.throws(()=>receipt.before.people[0]=999,TypeError);assert.throws(()=>receipt.totals.harvest.push(999),TypeError);
 });
-test('the private receipt callback cannot be installed through public generated-world options',()=>{
- const world=createNewIrrigatedWorld(42).review;
- assert.throws(()=>advanceGeneratedBridgeReview(world,1,'automatic',{captureCoupledReceiptInternal(){throw Error('must not be called');}}),/Unknown generated advance option/);
+// D5-2a-2 (§28 Q1): the only public advance is the v2 world's; the intermediate worlds no longer advance on their own.
+test('the private receipt callback cannot be installed through public world options',async()=>{
+ const world=await createCivilizationV2World(42);let called=false;
+ await assert.rejects(advanceCivilizationV2World(world,1,'automatic',{captureCoupledReceiptInternal(){called=true;throw Error('must not be called');}}),/Invalid terrain production advance/);
+ assert.equal(called,false);
 });
 test('writer literals stay deeply frozen while native freezing still checks hidden, accessor and shallow-frozen children',()=>{
  const writer={input:[[1,2,3],4,null],effect:{workEventIds:['built']}};

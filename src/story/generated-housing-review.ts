@@ -14,7 +14,7 @@ import type {CivilizationState,RecordEntry} from './engine.js';
 import {siteNames} from './society-names.js';
 import {observationAt} from './observations.js';
 import {reoccupyDemand,type RecoverySettingD4c2} from './settlement-recovery.js';
-import {createGeneratedFacilityReview,advanceGeneratedFacilityReview,chooseGeneratedFacilityReview,type GeneratedFacilityReview,type GeneratedLandReviewExtension} from './generated-facility-review.js';
+import {createGeneratedFacilityReview,type GeneratedFacilityReview,type GeneratedLandReviewExtension} from './generated-facility-review.js';
 const sites:readonly RecordSite[]=['river-bank','hill-side','coast-inlet'];
 const prefixes:Readonly<Record<RecordSite,string>>={'river-bank':'river-residential-','hill-side':'hill-residential-','coast-inlet':'coast-residential-'};
 // Only this synchronous, append-only review stage uses these caches. Old readers
@@ -150,11 +150,4 @@ export function createGeneratedHousingExtension(extra?:GeneratedLandReviewExtens
 export const generatedHousingExtension=createGeneratedHousingExtension();
 export function createGeneratedHousingReview(terrain:ValidatedTerrainRecord,mode:ReservationReviewMode,growthPattern?:GrowthPattern):GeneratedHousingReview|{status:'hold';reason:string}{
  const review=createGeneratedFacilityReview(terrain,mode,growthPattern);return review.status==='hold'?review:{format:'generated-housing-review',status:'review-only',review};
-}
-function check(input:GeneratedHousingReview){if(input.format!=='generated-housing-review'||input.status!=='review-only')throw Error('Invalid generated housing boundary');}
-export function advanceGeneratedHousingReview(input:GeneratedHousingReview,years:number,choices:'stop'|'automatic'='stop'):GeneratedHousingReview {
- check(input);return {...input,review:advanceGeneratedFacilityReview(input.review,years,choices,generatedHousingExtension)};
-}
-export function chooseGeneratedHousingReview(input:GeneratedHousingReview,index:number):GeneratedHousingReview {
- check(input);return {...input,review:chooseGeneratedFacilityReview(input.review,index,'manual',generatedHousingExtension)};
 }

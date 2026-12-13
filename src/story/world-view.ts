@@ -1,8 +1,8 @@
 /**
  * Issue #40 D5-2a S5 (docs/issue40-d5-design.md §23.3, §24.1): observing and drawing a world session (the session types,
  * the owned-world checks, the scene, the painter, the streetscape, the chronicle notes, the flora). Moved unchanged from
- * world-session.ts, which keeps the advance, the choices and the saves; the pixel picking and the drawing read this module
- * without loading the progression.
+ * world-session.ts, which keeps the advance and the choices; the pixel picking and the drawing read this module without
+ * loading the progression. D5-2a-2: the fixed-terrain (legacy-fixed) session is removed.
  */
 import type {TerrainProductionWorld} from '../terrain/terrain-production-types-v1.js';
 import {knownTerrainProductionWorldInternal} from '../terrain/terrain-production-owned-internal.js';
@@ -28,9 +28,7 @@ import {seasonalViewOf,seasonPhaseOfYear} from '../season/season-presentation-v1
 import {assertProductionBoundary} from './trial-boundary.js';
 import type {CivilizationState} from './civilization-state-read.js';
 import type {GeneratedBridgeReview} from './generated-bridge-review.js';
-import type {LegacyWorldSave} from './world-save.js';
-import {snapshotAt,type SiteSnapshot} from '../scene/model.js';
-import {drawScene} from '../scene/draw.js';
+import type {SiteSnapshot} from '../scene/model.js';
 import {observeGeneratedSceneReview} from '../scene/generated-scene-review.js';
 import {drawGeneratedSceneReview} from '../scene/draw-generated-review.js';
 import {prepareFaunaOverlay,faunaSceneOf} from '../fauna/fauna-overlay-v1.js';
@@ -47,7 +45,7 @@ export type ArchitectureGeneratedSession=TerrainGeneratedSession&{architecture:A
  climate:WorldClimateBaseline;
  /** Issue #47 B2b: each patch's local habitat and initial plant community; saved and checked in v10. */
  flora:LocalFlora};
-export type WorldSession=BaselineGeneratedSession|EconomicGeneratedSession|TerrainGeneratedSession|ArchitectureGeneratedSession|{mode:'legacy-fixed';template:LegacyWorldSave;state:CivilizationState};
+export type WorldSession=BaselineGeneratedSession|EconomicGeneratedSession|TerrainGeneratedSession|ArchitectureGeneratedSession;
 function architecture(session:WorldSession):session is ArchitectureGeneratedSession {
  if(!('architecture' in session)||!session.architecture)return false;
  knownArchitectureWorld(session.architecture);
@@ -145,11 +143,10 @@ export function generatedSession(review:GeneratedBridgeReview):BaselineGenerated
  if(review.review.reservationMode!=='field-only')throw Error('Unapproved session policy');return {mode:'generated',review,state:review.review.state};
 }
 export function observeWorldSession(session:WorldSession,year:number,siteIndex=0):SiteSnapshot {
- return session.mode==='generated'?observeGeneratedWorldSession(session,year,siteIndex).snapshot:snapshotAt(session.state,year,siteIndex);
+ return observeGeneratedWorldSession(session,year,siteIndex).snapshot;
 }
 export function drawWorldSession(canvas:HTMLCanvasElement,session:WorldSession,year:number,siteIndex=0):SiteSnapshot {
- if(session.mode==='generated'){const o=observeGeneratedWorldSession(session,year,siteIndex);drawGeneratedSceneReview(canvas,o,undefined,undefined,architecture(session)?painterOf(session.architecture):undefined);return o.snapshot;}
- const s=snapshotAt(session.state,year,siteIndex);drawScene(canvas,s,session.state.seed,session.state.housing);return s;
+ const o=observeGeneratedWorldSession(session,year,siteIndex);drawGeneratedSceneReview(canvas,o,undefined,undefined,architecture(session)?painterOf(session.architecture):undefined);return o.snapshot;
 }
 
 export function observeGeneratedWorldSession(session:BaselineGeneratedSession|EconomicGeneratedSession|TerrainGeneratedSession,year:number,siteIndex=0):GeneratedSceneObservation{

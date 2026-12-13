@@ -271,3 +271,41 @@ a2-5 で消せないものが残った場合（規則が固定地形の入力で
   - 試験は「川と海の線は見える水だけを変える」主張を保つため、他の動く層と同じく用水路の流れを外して確かめる。
   - 用水路の流れが稼働中の水路の中に収まることは `browser/irrigation-production` が確かめる。
 - **静止画の固定の画素**：v2 の世界の静止画には、固定した RGBA の基準値が無い。旧い基準値は旧い世界のものだったので、この工程では作っていない。決定性（同じ入力で同じ画素）は各試験で確かめている。
+
+## 7. a2-4：旧い保存の経路・単独の進行の廃止に伴う試験の変更
+
+### 7.1 消した試験（§3.1 の D）
+
+新しい試験が先にあり（§3.1 の「同じ性質を持つ現行の試験」）、対象のコードをこの工程で消したため、旧い試験を消した。
+
+| 試験 | 消したコード |
+|---|---|
+| `engine`（9件） | `engine/model`・`simulation`・`world` |
+| `irrigation-coupled`（7）・`irrigation-coupled-storage`（8） | `irrigation/coupled-*`（history・owned-internal・progression・storage・wire）、`scene/coupled-scene-v1` |
+| `irrigation-economy`（6）・`browser/irrigation-economy`（1） | `irrigation/economy-*`（history・model・progression・storage） |
+| `irrigation-history`（8）・`irrigation-reference`（6）・`browser/irrigation-history`（1）・`browser/irrigation-preview`（1） | `irrigation/history-v1`・`progression-v1`・`storage-v1`・`replay-v1`・`preview-v1`・`sources-save-v1` |
+| `terrain-trial`（6）・`terrain-trial-origin`（1） | `terrain/terrain-trial-*`（history・owned-internal・progression・storage・wire）、`scene/terrain-trial-scene-v1`・`terrain-revision-scene-v1` |
+| `compressed-save-draft-review`（4）・`generated-save-draft-review`（5）・`browser/generated-save-draft-review`（1） | `story/compressed-save-draft-review`・`save-draft-dispatch-review`、`generated-save-draft-review` の `serialize*`・`parse*` |
+| `legacy-terrain-save`（5） | `story/legacy-terrain-save`、`scene/legacy-terrain-view` |
+| `housing-persistence`（4）・`housing-save`（6） | なし（下の 7.3） |
+| `irrigation-economic-production-storage`（6） | `irrigation/economic-production-storage-v1` の `parseEconomicProductionSave`（v7 の封筒） |
+| `irrigation-economic-session`（3） | 経済の opt-in と v7 の保存（`world-session` の旧い関数） |
+| `organic-growth`（§6.4 で D）・fixture `generated-progression-reference-v1.json` | `createNewWorld` の方針の引数 |
+
+### 7.2 移した・直した試験
+
+| 試験 | 変更 | 性質の保ち方 |
+|---|---|---|
+| `irrigation-economy-geometry-cache` | 単独の用水の世界を700年進める → v2 の世界（seed 42・700年）の地形の層 | 主張は変えていない（年575の畑が見つかる・`wetCells>0`・各条件での一致）。合格 |
+| `economy-receipt-capture`（1件） | 公開の進行に内部の受け取り口を渡せない：単独の用水の世界の進行 → v2 の世界の進行（`advanceCivilizationV2World`） | 拒否されること（`Invalid terrain production advance`）と、受け取り口が呼ばれないことを確かめる（後者を追加） |
+| `architecture-change`・`architecture-interaction`・`architecture-production`・`architecture-streetscape`・`architecture-technology` | `introduceArchitectureProduction((await createNewTerrainWorld(s)).review)` → `createCivilizationV2World(s)`。地形の世界は `(await createCivilizationV2World(s)).terrain` | 同じ世界（新しい世界の作成と同じ手順）。地形の層の進行（`advanceTerrainProductionWorld`）は建築の世界の進行が内側で使う現行の処理なので、比較の試験はそのまま使う |
+| `architecture-streetscape` | 「v8 の世界には説明が出ない」を外し、題名を「観測地点の説明が出る」に | 中間の種類のセッションを公開しないため（Q1） |
+| `architecture-release` | 同期の進行が非同期を求めること、外部の v11 を旧い同期の読み手に渡すと拒否されること、の2つを外した | 同期の進行と旧い総合の読み手（`validateWorldSave` の v5〜v11 の振り分け）を消したため。v11 の読み込みは同じ試験の `openWorldSaveText`・`validateWorldSaveV11` が確かめる |
+| `terrain-production-storage` | 旧い総合の読み手で v11 を読む主張を外した。枠の鍵は `save-slot-keys` から読む | 同上（`openWorldSaveText`・`readWorldSaveV11` が確かめる） |
+| `world-save-v11` | `decodeWorldSaveText` を `world-save-envelope` から読む（`world-storage` を消したため） | 同じ関数 |
+| `world-climate` | `CLIMATE_WORLD_SAVE_KEY` を `save-slot-keys` から読む（v10 の保存を消したため） | 同じ値 |
+
+### 7.3 この工程では消さなかったもの（理由）
+
+- `story/housing-save`・`housing-persistence`（v4 の住宅の保存）：固定地形の旧い世界で現行の規則を確かめる試験（T2、§3.4・§5）が `createHousingCivilization`・`parseHousingSave`・`serializeHousingSave` を使う。§3.2（新しい試験が通ってから旧いものを消す）に従い、T2 を移す a2-5 で扱う。
+- `world-save-v11` の `validateWorldSaveV11`：本番の読み込みは `readWorldSaveV11` だが、v11 の公開の検証として試験が使う現行の関数なので維持。

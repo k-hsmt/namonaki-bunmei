@@ -6,7 +6,6 @@
 export class LegacyDraftError extends Error {
  constructor(public readonly code:string,detail:string,options?:ErrorOptions){super(code+': '+detail,options);this.name='LegacyDraftError';}
 }
-export function failDraftInternal(code:string,detail:string):never{throw new LegacyDraftError(code,detail);}
 function fail(code:string,detail:string):never{throw new LegacyDraftError(code,detail);}
 export const isPlainObjectInternal=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x)&&[Object.prototype,null].includes(Object.getPrototypeOf(x));
 const isObject:(x:unknown)=>x is Record<string,unknown>=isPlainObjectInternal;

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {terrainDigest} from './helpers/save-unavailable.mjs';
 import {prepareWorldSaveV11,readWorldSaveV11,restoreWorldSaveV11,resealed,savedClaiming} from './helpers/world-save-v11.mjs';
-import {createNewTerrainWorld} from '../dist/story/new-world.js';
+import {createCivilizationV2World} from '../dist/story/civilization-rule-v2.js';
 import {advanceTerrainProductionWorld} from '../dist/terrain/terrain-production-progression-v1.js';
 import * as P from '../dist/architecture/production-v1.js';
 import * as I from '../dist/architecture/interaction-v1.js';
@@ -12,13 +12,13 @@ import * as I from '../dist/architecture/interaction-v1.js';
 const SEED=7,YEARS=1500;
 let world,plain,captures=[];
 const ready=(async()=>{
- world=await P.advanceArchitectureWorld(P.introduceArchitectureProduction((await createNewTerrainWorld(SEED)).review),YEARS,'automatic');
- plain=await advanceTerrainProductionWorld((await createNewTerrainWorld(SEED)).review,YEARS,'automatic',{},c=>captures.push(c));
+ world=await P.advanceArchitectureWorld(await createCivilizationV2World(SEED),YEARS,'automatic');
+ plain=await advanceTerrainProductionWorld((await createCivilizationV2World(SEED)).terrain,YEARS,'automatic',{},c=>captures.push(c));
 })();
 
 test('D3-a: 交流の受け口はv8の歴史を変えず、毎年の交流を写しで受け取る',async()=>{
  await ready;
- const bare=await advanceTerrainProductionWorld((await createNewTerrainWorld(SEED)).review,YEARS,'automatic');
+ const bare=await advanceTerrainProductionWorld((await createCivilizationV2World(SEED)).terrain,YEARS,'automatic');
  assert.equal(terrainDigest(plain),terrainDigest(bare));// D5-1b: content digest
  assert.equal(captures.length,YEARS);
  assert.deepEqual(captures.map(c=>c.year),Array.from({length:YEARS},(_,i)=>i+1));

@@ -18,7 +18,7 @@ import {worldClimate,worldFlora} from '../dist/climate/climate-world-v1.js';
 import {lastObservedYear} from '../dist/story/engine.js';
 import {validateCivilizationV2State} from '../dist/story/civilization-state-v2.js';
 import {UnknownCivilizationRuleError,DERIVED_HASH_RULE,WORLD_SAVE_V11_MAX_BYTES,compareRestoredWorldInternal} from '../dist/story/world-save-v11.js';
-import {decodeWorldSaveText} from '../dist/story/world-storage.js';
+import {decodeWorldSaveText} from '../dist/story/world-save-envelope.js';
 import {prepareCheckedWorldSave,writeCheckedWorldSave,openWorldSaveText,UnreadableWorldSaveError,WorldSaveCheckError} from '../dist/story/production-storage.js';
 import {createCivilizationV2World,advanceCivilizationV2World,chooseCivilizationV2World} from '../dist/story/civilization-rule-v2.js';
 import {prepareWorldSaveV11,readWorldSaveV11,restoreWorldSaveV11,resealed,roundTrip,fileText,readText} from './helpers/world-save-v11.mjs';

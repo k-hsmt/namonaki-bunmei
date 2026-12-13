@@ -7,8 +7,7 @@ import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createNewArchitectureWorld} from '../dist/story/new-world.js';
-import {advanceWorldSession,advanceWorldSessionAsync,chooseWorldSessionAsync,observeGeneratedWorldSession} from '../dist/story/world-session.js';
-import {validateWorldSave} from '../dist/story/world-save.js';
+import {advanceWorldSessionAsync,chooseWorldSessionAsync,observeGeneratedWorldSession} from '../dist/story/world-session.js';
 import {encodeWorldSaveV11} from '../dist/story/world-save-envelope.js';
 import {saveSession,openSession,validateWorldSaveV11} from './helpers/world-save-v11.mjs';
 import {WORLD_SAVE_V11_KEY,OLD_WORLD_SAVE_KEYS,inspectWorldSlots,prepareCheckedWorldSave,writeCheckedWorldSave,openWorldSaveText,declaredWorldSaveVersion,OldWorldSaveError,UnreadableWorldSaveError} from '../dist/story/production-storage.js';
@@ -25,7 +24,6 @@ test('release: 新しい世界はv9で、年0の場面を観測できる',async(
 });
 
 test('release: v9の進行と選択はv9のまま進み、建築の記録が確定年に追いつく',async()=>{
- assert.throws(()=>advanceWorldSession(v9),/asynchronous/);
  let a=v9;
  for(let i=0;i<40;i++){
   a=a.state.pending?await chooseWorldSessionAsync(a,'random'):await advanceWorldSessionAsync(a);
@@ -50,8 +48,6 @@ test('release: 現行の保存（v11）は専用の場所に入り、圧縮し�
  assert.equal(data.get(WORLD_SAVE_V11_KEY),checked.stored);
  for(const k of OLD_WORLD_SAVE_KEYS)assert.equal(data.get(k),'old '+k,'an earlier slot is kept');
  assert.deepEqual(inspectWorldSlots(k=>data.get(k)??null).old.map(o=>o.key),[...OLD_WORLD_SAVE_KEYS]);
- // an external v11 packet must go through the asynchronous reader
- assert.throws(()=>validateWorldSave(JSON.parse(JSON.stringify(packet))),/asynchronous/);
 });
 
 // D5-3a (§21, Human review Q2): earlier saves (v10 and before) are no longer opened, converted or decompressed; only

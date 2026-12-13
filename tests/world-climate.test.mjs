@@ -6,7 +6,7 @@ import {readWorldSaveV11,validateWorldSaveV11,resealed,saveSession,openSession} 
 import {canonicalHashInternal} from '../dist/story/world-save-v11.js';
 import {WORLD_SAVE_V11_KEY,inspectWorldSlots,prepareCheckedWorldSave,writeCheckedWorldSave,openWorldSaveText,rawSlotFile,OldWorldSaveError} from '../dist/story/production-storage.js';
 import {generateClimateBaseline,BIOME_KINDS} from '../dist/climate/initial-climate-v1.js';
-import {CLIMATE_WORLD_SAVE_KEY} from '../dist/climate/climate-world-v1.js';
+import {CLIMATE_WORLD_SAVE_KEY} from '../dist/story/save-slot-keys.js';
 import {createNewArchitectureWorld} from '../dist/story/new-world.js';
 import {advanceArchitectureWorld} from '../dist/architecture/production-v1.js';
 import {architectureProductionSession,advanceWorldSessionAsync} from '../dist/story/world-session.js';

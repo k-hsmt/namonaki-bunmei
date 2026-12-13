@@ -140,11 +140,6 @@ function batchFor(review:GeneratedFacilityReview,policy:ReviewLandProgression,be
   if(onPhase)onPhase(Object.freeze({phase:index==='random'?'automatic-choice':'manual-choice',year:s.year,confirmedBefore,confirmedAfter:lastObservedYear(s),rngBefore:before,rngAfter:s.rngState,pending:!!s.pending,...(fingerprint?{choice:Object.freeze({index:selected as number,fingerprint})}:{})}));
  }};
 }
-/** Input remains untouched even if proposal or commit throws. years counts new years, not choices. */
-export function advanceGeneratedFacilityReview(input:GeneratedFacilityReview,years:number,choices:'stop'|'automatic'='stop',extension?:GeneratedLandReviewExtension,options:GeneratedAdvanceOptions={},onPhase?:LandPhaseObserver):GeneratedFacilityReview {
- checkAdvance(years,choices,options);const batch=createGeneratedFacilityBatch(input,extension,options.observeEconomy);
- batch.advance(years,choices,options.stopAtNewRecord,onPhase);return batch.review;
-}
 export function chooseGeneratedFacilityReview(input:GeneratedFacilityReview,index:number,source:'manual'|'auto'='manual',extension?:GeneratedLandReviewExtension,observeEconomy?:EconomyObserver):GeneratedFacilityReview {
  const next=mutableCopy(input);choose(next.state,index,source,policyFor(next,extension,observeEconomy));return next;
 }

@@ -2,17 +2,12 @@
 import {terrainHash} from '../terrain/terrain-hash-v1.js';
 import {lastObservedYear} from '../story/civilization-state-read.js';
 import type {GeneratedFacilityReview} from '../story/generated-facility-review.js';
-import {syncVegetationHistory,freezeVegetation,type VegetationHistory} from '../vegetation/history-v1.js';
+import {syncVegetationHistory,type VegetationHistory} from '../vegetation/history-v1.js';
 import {environmentRunner,initialEnvironment,landUseEvents,type ClimateTarget,type EnvironmentHistory,type CoupledVegetation} from './model-v1.js';
 import {baseVegetation,trustEnvironment,coupledFromBase} from './history-v1.js';
 export function climateTarget(seed:number,year:number):ClimateTarget {if(!Number.isSafeInteger(year)||year<0||year%100)throw Error('Invalid climate interval');return {year,humidity:terrainHash(['environment-trend-v1',seed,year,'humidity'])%121-60,temperature:terrainHash(['environment-trend-v1',seed,year,'temperature'])%81-40};}
 export {calmClimateTarget} from './calm-climate-v1.js';
 import {calmClimateTarget} from './calm-climate-v1.js';
-/** Future-only transition. Past controls and every confirmed snapshot remain intact. */
-export function relaxEnvironment(e:EnvironmentHistory,v:CoupledVegetation,r:GeneratedFacilityReview):EnvironmentHistory {
- if(e.ruleId==='environment-coupled-v2')return e;
- return trustEnvironment({...e,ruleId:'environment-coupled-v2',climateStart:(Math.floor(e.confirmedThrough/100)+1)*100},v,r);
-}
 export function coupleVegetation(v:VegetationHistory):CoupledVegetation{return coupledFromBase(v);}
 export function createEnvironment(v:CoupledVegetation,r:GeneratedFacilityReview,calm=false):EnvironmentHistory {
  if(r.state.year!==0||r.state.pending||lastObservedYear(r.state)!==0||v.confirmedThrough!==0)throw Error('Environment starts only in a new world');

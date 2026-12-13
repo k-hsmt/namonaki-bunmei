@@ -12,8 +12,8 @@ import {housingAt} from './housing-history.js';
 import {siteAt} from './settlement-history.js';
 import {existingGround} from '../scene/housing-ground.js';
 import {createGeneratedCivicExtension,createGeneratedCivicReview} from './generated-civic-review.js';
-import {advanceGeneratedFacilityReview,chooseGeneratedFacilityReview,type GeneratedFacilityReview,type GeneratedLandReviewExtension} from './generated-facility-review.js';
-import {lastObservedYear,type RecordEntry} from './civilization-state-read.js';
+import {type GeneratedFacilityReview,type GeneratedLandReviewExtension} from './generated-facility-review.js';
+import type {RecordEntry} from './civilization-state-read.js';
 import {siteNames} from './society-names.js';
 import {sites,at,spaces,context,nearestHomes,passageClear,validateGeneratedPublicSpaceLedger} from './generated-public-space-ledger.js';
 export {validateGeneratedPublicSpaceLedger};
@@ -102,12 +102,4 @@ export const generatedPublicSpaceExtension:GeneratedLandReviewExtension={additio
 export interface GeneratedPublicSpaceReview {readonly format:'generated-public-space-review';readonly status:'review-only';readonly review:GeneratedFacilityReview}
 export function createGeneratedPublicSpaceReview(terrain:ValidatedTerrainRecord,mode:ReservationReviewMode,growthPattern?:GrowthPattern):GeneratedPublicSpaceReview|{status:'hold';reason:string}{
  const parent=createGeneratedCivicReview(terrain,mode,growthPattern);return parent.status==='hold'?parent:{format:'generated-public-space-review',status:'review-only',review:parent.review};
-}
-export function advanceGeneratedPublicSpaceReview(input:GeneratedPublicSpaceReview,years:number,choices:'stop'|'automatic'='stop'):GeneratedPublicSpaceReview {
- if(input.format!=='generated-public-space-review'||input.status!=='review-only')throw Error('Invalid public-space review boundary');
- const review=advanceGeneratedFacilityReview(input.review,years,choices,generatedPublicSpaceExtension);validateGeneratedPublicSpaceLedger(review,lastObservedYear(review.state));return {...input,review};
-}
-export function chooseGeneratedPublicSpaceReview(input:GeneratedPublicSpaceReview,index:number):GeneratedPublicSpaceReview {
- if(input.format!=='generated-public-space-review'||input.status!=='review-only')throw Error('Invalid public-space review boundary');
- const review=chooseGeneratedFacilityReview(input.review,index,'manual',generatedPublicSpaceExtension);validateGeneratedPublicSpaceLedger(review,lastObservedYear(review.state));return {...input,review};
 }
