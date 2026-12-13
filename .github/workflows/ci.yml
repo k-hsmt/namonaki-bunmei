@@ -56,7 +56,7 @@ jobs:
     needs: scope
     if: needs.scope.outputs.mode == 'full'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
         with:
@@ -165,7 +165,7 @@ jobs:
     needs: scope
     if: needs.scope.outputs.mode == 'full'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
         with:
@@ -186,12 +186,12 @@ jobs:
     needs: scope
     if: github.event_name == 'workflow_dispatch' && inputs.regression == 'full'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         set: [A, B]
-        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+        shard: [0, 1]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -202,12 +202,12 @@ jobs:
           package-manager-cache: false
       - run: npm ci
       - run: npm run build
-      - name: Reference ${{ matrix.set }}, shard ${{ matrix.shard }} of 8 (check only)
+      - name: Reference ${{ matrix.set }}, shard ${{ matrix.shard }} of 2 (check only)
         run: node scripts/audit-issue40-d5-reference.mjs
         env:
           SET: ${{ matrix.set }}
           MODE: check
-          HISTORY40_D5_SHARD: ${{ matrix.shard }}/8
+          HISTORY40_D5_SHARD: ${{ matrix.shard }}/2
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -244,13 +244,13 @@ jobs:
         env:
           SET: ${{ matrix.set }}
           MODE: check
-          HISTORY40_D5_MERGE: 8
+          HISTORY40_D5_MERGE: 2
 
   d1a-v2:
     needs: scope
     if: github.event_name == 'workflow_dispatch' && inputs.regression == 'full'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
         with:
