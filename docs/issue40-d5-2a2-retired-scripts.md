@@ -31,6 +31,8 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 
 対象：126 本（スクリプト 123、補助 3）。実行記録の状態：実行成功確認済み 96、実行記録あり 19、未確認 11。
 
+現行のコードとの互換（a2-6、`依存` に挙げた `dist/` のモジュールに対応する `src/*.ts` が在るかを機械的に確かめた。読む名前が在るか、実際に動くかは確かめていない）：`dist/` を読まない 34、全て在る 41、一部が無い 47、全て無い 4。一部・全てが無いものは、現行の木では動かない（動かすには退役の直前の木で行う）。
+
 ### `scripts/audit-annual-baseline.mjs`
 
 - 目的：Issue #29 S1: compared without the new confirmed metric history (scripts/lib/confirmed-metrics.mjs).
@@ -45,7 +47,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/environment34-irrigation-coupled`、`artifacts/environment34-irrigation-coupled/annual-baseline-audit.json`
 - 設計・記録：docs/issue34-d3-irrigation-coupled-design.md:175
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：4 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/audit-architecture-d2a.mjs`
 
@@ -58,7 +60,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/architecture/adaptation-v1.js`、`../dist/architecture/grammar-v1.js`、`../dist/architecture/vocab-v1.js`、`../dist/story/generated-bridge-review.js`、`../dist/terrain/capture-terrain-record.js`、`../dist/terrain/owned-record-physics.js`、`../dist/terrain/river-reaches-review.js`、`../dist/terrain/world-prototype.js`、`../dist/vegetation/initial-v1.js`、`./lib/architecture-samples.mjs`
 - fixture・結果：`artifacts/architecture35-d2a`、`artifacts/architecture35-d2a/audit.json`
 - 現行の検証との対応：現行の性質は Node・ブラウザの試験と、参照 A・B・C、D1a-v2、本番の保存の基準が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：9 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/audit-architecture-d2b.mjs`
 
@@ -71,7 +73,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/architecture/production-v1.js`、`../dist/story/new-world.js`、`../dist/terrain/terrain-production-progression-v1.js`、`../dist/terrain/terrain-production-storage-v1.js`
 - fixture・結果：`artifacts/architecture35-d2b`、`artifacts/architecture35-d2b/audit.json`
 - 現行の検証との対応：現行の性質は Node・ブラウザの試験と、参照 A・B・C、D1a-v2、本番の保存の基準が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：4 件のうち 1 件が無い（`terrain/terrain-production-storage-v1`、動かない）
 
 ### `scripts/audit-architecture-d3.mjs`
 
@@ -83,7 +85,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - スクリプトが読む環境変数：`AUDIT_YEARS`
 - 依存：`../dist/architecture/change-v1.js`、`../dist/architecture/production-v1.js`、`../dist/story/new-world.js`、`../dist/story/world-session.js`
 - 現行の検証との対応：現行の性質は Node・ブラウザの試験と、参照 A・B・C、D1a-v2、本番の保存の基準が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：4 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/audit-climate-distribution.mjs`
 
@@ -99,7 +101,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/biome47-b1c`
 - 設計・記録：docs/issue47-b1c-climate-distribution.md:11、docs/issue47-b1c-climate-distribution.md:65
 - 現行の検証との対応：現行の性質は Node・ブラウザの試験と、参照 A・B・C、D1a-v2、本番の保存の基準が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/audit-coupled-baseline.mjs`
 
@@ -115,7 +117,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/environment34-irrigation-coupled`、`artifacts/environment34-irrigation-coupled/baseline-audit.json`
 - 設計・記録：docs/issue34-d3-irrigation-coupled-design.md:157
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：4 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/audit-coupled-effects.mjs`
 
@@ -131,7 +133,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/environment34-irrigation-coupled`、`artifacts/environment34-irrigation-coupled/effects-audit.json`、`tests/fixtures/coupled-baseline-b-reference.json`
 - 設計・記録：docs/issue34-d3-irrigation-coupled-design.md:197
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：7 件のうち 1 件が無い（`irrigation/coupled-progression-v1`、動かない）
 
 ### `scripts/audit-coupled-storage.mjs`
 
@@ -146,7 +148,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/irrigation/coupled-progression-v1.js`、`../dist/irrigation/coupled-storage-v1.js`、`../dist/story/new-world.js`、`../dist/story/world-save.js`
 - fixture・結果：`artifacts/environment34-irrigation-coupled-storage`
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：4 件のうち 2 件が無い（`irrigation/coupled-progression-v1`・`irrigation/coupled-storage-v1`、動かない）
 
 ### `scripts/audit-cross-river-growth.mjs`
 
@@ -162,7 +164,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/terrain31-cross-river`
 - 設計・記録：docs/issue31-cross-river-growth.md:21
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：5 件のうち 1 件が無い（`story/world-storage`、動かない）
 
 ### `scripts/audit-economic-production.mjs`
 
@@ -178,7 +180,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/environment34-irrigation-economic-production`、`tests/fixtures/economic-production-c2-reference.json`
 - 設計・記録：docs/issue34-d3-irrigation-economic-production.md:178、docs/issue34-d3-irrigation-economic-production.md:202
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：7 件のうち 1 件が無い（`story/world-storage`、動かない）
 
 ### `scripts/audit-environment.mjs`
 
@@ -193,7 +195,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/scene/generated-scene-review.js`、`../dist/story/generated-bridge-review.js`、`../dist/story/new-world.js`、`../dist/story/world-save.js`、`../dist/story/world-storage.js`
 - fixture・結果：`artifacts/environment34`
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：5 件のうち 1 件が無い（`story/world-storage`、動かない）
 
 ### `scripts/audit-generated-core-longrun.mjs`
 
@@ -207,7 +209,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/terrain31-d5`
 - 設計・記録：docs/issue31-d5-audit.md:87
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：3 件のうち 1 件が無い（`story/world-storage`、動かない）
 
 ### `scripts/audit-generated-facilities.mjs`
 
@@ -223,7 +225,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/terrain31-facilities`
 - 設計・記録：docs/issue31-facility-plan-review.md:90
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：9 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/audit-generated-housing.mjs`
 
@@ -239,7 +241,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/terrain31-bridge`、`artifacts/terrain31-civic`、`artifacts/terrain31-housing`、`artifacts/terrain31-public-space`
 - 設計・記録：docs/issue31-generated-civic-review.md:51、docs/issue31-generated-bridge-review.md:41、docs/issue31-generated-housing-review.md:66、docs/issue31-generated-public-space-review.md:61
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：12 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/audit-generated-longrun.mjs`
 
@@ -254,7 +256,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/terrain31-d5`、`tests/fixtures/generated-progression-reference-v1.json`
 - 設計・記録：docs/issue40-d5-design.md:1638、docs/issue40-d5-design.md:1726、docs/issue40-d5-design.md:1765、docs/issue40-d5-design.md:1840、docs/issue40-d5-design.md:1897、docs/issue31-d5-audit.md:85
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：12 件のうち 1 件が無い（`story/world-storage`、動かない）
 
 ### `scripts/audit-irrigation-acceptance.mjs`
 
@@ -269,7 +271,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/environment/history-v1.js`、`../dist/irrigation/history-v1.js`、`../dist/irrigation/progression-v1.js`、`../dist/irrigation/replay-v1.js`、`../dist/irrigation/storage-v1.js`、`../dist/irrigation/wire-v1.js`、`../dist/story/generated-bridge-review.js`、`../dist/story/new-world.js`、`../dist/story/world-save.js`、`./lib/confirmed-metrics.mjs`
 - fixture・結果：`artifacts/environment34-irrigation-acceptance`、`tests/fixtures/irrigation-a2-reference.json`
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：9 件のうち 4 件が無い（`irrigation/history-v1`・`irrigation/progression-v1`・`irrigation/replay-v1`・`irrigation/storage-v1`、動かない）
 
 ### `scripts/audit-irrigation-economy.mjs`
 
@@ -285,7 +287,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/environment34-irrigation-economy`
 - 設計・記録：docs/issue34-d3-irrigation-economy.md:143
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：6 件のうち 3 件が無い（`irrigation/economy-history-v1`・`irrigation/economy-progression-v1`・`irrigation/economy-storage-v1`、動かない）
 
 ### `scripts/audit-irrigation-production.mjs`
 
@@ -301,7 +303,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/environment34-irrigation-production`
 - 設計・記録：docs/issue34-d3-irrigation-production.md:187
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：7 件のうち 3 件が無い（`irrigation/history-v1`・`irrigation/progression-v1`・`story/world-storage`、動かない）
 
 ### `scripts/audit-issue29-s1.mjs`
 
@@ -314,7 +316,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/architecture/production-v1.js`、`../dist/story/civilization-metrics.js`、`../dist/story/engine.js`、`../dist/story/new-world.js`、`../dist/story/observations.js`、`../dist/story/world-save.js`、`../dist/story/world-session.js`、`../dist/story/world-storage.js`
 - fixture・結果：`artifacts/issue29-s1`
 - 現行の検証との対応：現行の性質は Node・ブラウザの試験と、参照 A・B・C、D1a-v2、本番の保存の基準が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：8 件のうち 1 件が無い（`story/world-storage`、動かない）
 
 ### `scripts/audit-issue36-d4.mjs`
 
@@ -330,7 +332,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/season36-d4`
 - 設計・記録：docs/issue36-season-design.md:182
 - 現行の検証との対応：現行の性質は Node・ブラウザの試験と、参照 A・B・C、D1a-v2、本番の保存の基準が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：6 件のうち 1 件が無い（`story/world-storage`、動かない）
 
 ### `scripts/audit-issue37-d4.mjs`
 
@@ -346,7 +348,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/ruin37-d4`
 - 設計・記録：docs/issue37-d4-acceptance.md:5、docs/issue37-d4-acceptance.md:9
 - 現行の検証との対応：現行の性質は Node・ブラウザの試験と、参照 A・B・C、D1a-v2、本番の保存の基準が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：11 件のうち 1 件が無い（`story/world-storage`、動かない）
 
 ### `scripts/audit-issue38-d3.mjs`
 
@@ -362,7 +364,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/fauna38-d3`
 - 設計・記録：docs/issue38-d3-audit.md:5
 - 現行の検証との対応：現行の性質は Node・ブラウザの試験と、参照 A・B・C、D1a-v2、本番の保存の基準が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：9 件のうち 1 件が無い（`story/world-storage`、動かない）
 
 ### `scripts/audit-issue39-d5.mjs`
 
@@ -378,7 +380,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/history39-d5`
 - 設計・記録：docs/issue39-d5-audit.md:5、docs/issue40-history-generation-d0.md:199、docs/issue40-d4d-design.md:17
 - 現行の検証との対応：現行の性質は Node・ブラウザの試験と、参照 A・B・C、D1a-v2、本番の保存の基準が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：9 件のうち 1 件が無い（`story/world-storage`、動かない）
 
 ### `scripts/audit-issue40-d1a.mjs`
 
@@ -391,7 +393,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/architecture/production-v1.js`、`../dist/climate/initial-climate-v1.js`、`../dist/story/engine.js`、`../dist/story/new-world.js`、`../dist/story/world-session.js`、`../dist/story/world-storage.js`、`./lib/history40-civilization.mjs`、`./lib/history40-measures.mjs`
 - fixture・結果：`artifacts/history40-d1a`
 - 現行の検証との対応：現行の性質は Node・ブラウザの試験と、参照 A・B・C、D1a-v2、本番の保存の基準が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：6 件のうち 1 件が無い（`story/world-storage`、動かない）
 
 ### `scripts/audit-issue40-d1b-load.mjs`
 
@@ -404,7 +406,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/architecture/production-v1.js`、`../dist/climate/initial-climate-v1.js`、`../dist/story/engine.js`、`../dist/story/new-world.js`、`../dist/story/world-session.js`、`../dist/story/world-storage.js`、`./lib/history40-civilization.mjs`、`./lib/history40-measures.mjs`
 - fixture・結果：`artifacts/history40-d1b-load`
 - 現行の検証との対応：現行の性質は Node・ブラウザの試験と、参照 A・B・C、D1a-v2、本番の保存の基準が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：6 件のうち 1 件が無い（`story/world-storage`、動かない）
 
 ### `scripts/audit-issue40-d1b-population.mjs`
 
@@ -417,7 +419,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/climate/initial-climate-v1.js`、`../dist/story/engine.js`、`./lib/history40-civilization.mjs`、`./lib/history40-engine-variant.mjs`、`./lib/history40-measures.mjs`
 - fixture・結果：`artifacts/history40-d1b-population`
 - 現行の検証との対応：現行の性質は Node・ブラウザの試験と、参照 A・B・C、D1a-v2、本番の保存の基準が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：2 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/audit-issue40-d1b.mjs`
 
@@ -430,7 +432,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/architecture/production-v1.js`、`../dist/climate/initial-climate-v1.js`、`../dist/story/engine.js`、`../dist/story/new-world.js`、`../dist/story/world-session.js`、`../dist/story/world-storage.js`、`./lib/history40-civilization.mjs`、`./lib/history40-engine-variant.mjs`、`./lib/history40-measures.mjs`
 - fixture・結果：`artifacts/history40-d1b`
 - 現行の検証との対応：現行の性質は Node・ブラウザの試験と、参照 A・B・C、D1a-v2、本番の保存の基準が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：6 件のうち 1 件が無い（`story/world-storage`、動かない）
 
 ### `scripts/audit-issue40-d2a-eligibility.mjs`
 
@@ -443,7 +445,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/architecture/production-v1.js`、`../dist/climate/initial-climate-v1.js`、`../dist/story/engine.js`、`../dist/story/new-world.js`、`../dist/story/settlement-history.js`、`../dist/story/world-session.js`、`./lib/history40-measures.mjs`
 - fixture・結果：`artifacts/history40-d2a-eligibility`
 - 現行の検証との対応：現行の性質は Node・ブラウザの試験と、参照 A・B・C、D1a-v2、本番の保存の基準が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：6 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/audit-issue40-d2a.mjs`
 
@@ -456,7 +458,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/architecture/production-v1.js`、`../dist/climate/initial-climate-v1.js`、`../dist/story/civilization-events.js`、`../dist/story/civilization-metrics.js`、`../dist/story/engine.js`、`../dist/story/new-world.js`、`../dist/story/world-session.js`、`./lib/history40-civilization.mjs`、`./lib/history40-measures.mjs`
 - fixture・結果：`artifacts/history40-d2a`
 - 現行の検証との対応：現行の性質は Node・ブラウザの試験と、参照 A・B・C、D1a-v2、本番の保存の基準が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：7 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/audit-issue40-d4a0.mjs`
 
@@ -469,7 +471,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/climate/initial-climate-v1.js`、`../dist/story/engine.js`、`./lib/history40-engine-variant.mjs`、`./lib/history40-measures.mjs`
 - fixture・結果：`artifacts/history40-d4a0`
 - 現行の検証との対応：現行の性質は Node・ブラウザの試験と、参照 A・B・C、D1a-v2、本番の保存の基準が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：2 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/audit-issue47-b2e.mjs`
 
@@ -485,7 +487,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/biome47-b2e`
 - 設計・記録：docs/issue47-b3-acceptance.md:35、docs/issue47-b2-plan.md:169
 - 現行の検証との対応：現行の性質は Node・ブラウザの試験と、参照 A・B・C、D1a-v2、本番の保存の基準が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：9 件のうち 1 件が無い（`story/world-storage`、動かない）
 
 ### `scripts/audit-legacy-terrain-save.mjs`
 
@@ -501,7 +503,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/terrain31-legacy`、`tests/fixtures/legacy-terrain/`
 - 設計・記録：docs/issue31-ground-access-review.md:89、docs/issue31-legacy-save-compatibility.md:103
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：2 件とも無い（動かない）
 
 ### `scripts/audit-organic-growth.mjs`
 
@@ -517,7 +519,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/terrain31-organic`、`tests/fixtures/generated-progression-reference-v1.json`
 - 設計・記録：docs/issue31-organic-growth.md:28
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：5 件のうち 1 件が無い（`story/world-storage`、動かない）
 
 ### `scripts/audit-terrain-production.mjs`
 
@@ -532,7 +534,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/irrigation/economic-production-progression-v1.js`、`../dist/irrigation/economic-production-storage-v1.js`、`../dist/irrigation/economic-production-view-internal.js`、`../dist/irrigation/economic-tuples-internal.js`、`../dist/irrigation/wire-v1.js`、`../dist/story/new-world.js`、`../dist/story/world-storage.js`、`../dist/terrain/terrain-production-history-v1.js`、`../dist/terrain/terrain-production-owned-internal.js`、`../dist/terrain/terrain-production-progression-v1.js`、`../dist/terrain/terrain-production-storage-v1.js`、`./lib/confirmed-metrics.mjs`
 - fixture・結果：`artifacts/environment34-terrain-production`、`tests/fixtures/economic-production-c2-reference.json`、`tests/fixtures/terrain-trial-preproduction-reference.json`
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：11 件のうち 3 件が無い（`story/world-storage`・`terrain/terrain-production-history-v1`・`terrain/terrain-production-storage-v1`、動かない）
 
 ### `scripts/audit-terrain-record.mjs`
 
@@ -548,7 +550,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/terrain31-record`
 - 設計・記録：docs/issue31-terrain-record-foundation.md:97、docs/issue31-terrain-record-foundation.md:108
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：4 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/audit-terrain-revision.mjs`
 
@@ -563,7 +565,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/irrigation/economic-production-history-v1.js`、`../dist/scene/economic-production-scene-v1.js`、`../dist/scene/terrain-revision-scene-v1.js`、`../dist/story/world-storage.js`、`../dist/terrain/terrain-revision-v1.js`
 - fixture・結果：`artifacts/environment34-irrigation-economic-production`、`artifacts/environment34-terrain-revision`
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：5 件のうち 2 件が無い（`scene/terrain-revision-scene-v1`・`story/world-storage`、動かない）
 
 ### `scripts/audit-terrain-trial.mjs`
 
@@ -578,7 +580,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/irrigation/economic-production-progression-v1.js`、`../dist/irrigation/economic-production-storage-v1.js`、`../dist/irrigation/economic-production-view-internal.js`、`../dist/irrigation/economic-tuples-internal.js`、`../dist/irrigation/wire-v1.js`、`../dist/scene/terrain-trial-scene-v1.js`、`../dist/story/new-world.js`、`../dist/story/world-storage.js`、`../dist/terrain/ground-access-review.js`、`../dist/terrain/terrain-record-raster-v1.js`、`../dist/terrain/terrain-revision-v1.js`、`../dist/terrain/terrain-revision-wire-v1.js` ほか 4
 - fixture・結果：`artifacts/environment34-terrain-trial`、`tests/fixtures/economic-production-c2-reference.json`
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：12 件のうち 2 件が無い（`scene/terrain-trial-scene-v1`・`story/world-storage`、動かない）
 
 ### `scripts/audit-vegetation.mjs`
 
@@ -593,7 +595,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/scene/generated-scene-review.js`、`../dist/story/generated-bridge-review.js`、`../dist/story/new-world.js`、`../dist/story/world-save.js`、`../dist/story/world-storage.js`、`../dist/vegetation/history-v1.js`
 - fixture・結果：`artifacts/vegetation32`
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：6 件のうち 1 件が無い（`story/world-storage`、動かない）
 
 ### `scripts/benchmark-annual-baseline.mjs`
 
@@ -609,7 +611,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/environment34-irrigation-coupled`、`artifacts/environment34-irrigation-coupled/annual-baseline-performance.json`
 - 設計・記録：docs/issue34-d3-irrigation-coupled-design.md:175
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：4 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/benchmark-coupled.mjs`
 
@@ -625,7 +627,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/environment34-irrigation-coupled-comparison`、`artifacts/environment34-irrigation-coupled-comparison/performance.json`
 - 設計・記録：docs/issue34-d3-irrigation-coupled-design.md:225
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：6 件のうち 3 件が無い（`irrigation/coupled-progression-v1`・`irrigation/coupled-storage-v1`・`story/world-storage`、動かない）
 
 ### `scripts/benchmark-economic-observation.mjs`
 
@@ -640,7 +642,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/environment34-irrigation-economic-production`
 - 設計・記録：docs/issue34-d3-irrigation-economic-production.md:200
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/benchmark-economic-production.mjs`
 
@@ -656,7 +658,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/environment34-irrigation-economic-production`、`artifacts/environment34-irrigation-economic-production/performance.json`
 - 設計・記録：docs/issue34-d3-irrigation-economic-production.md:178
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：9 件のうち 3 件が無い（`irrigation/coupled-progression-v1`・`irrigation/coupled-storage-v1`・`story/world-storage`、動かない）
 
 ### `scripts/benchmark-environment-scenes.mjs`
 
@@ -672,7 +674,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/environment34`
 - 設計・記録：docs/issue34-environment-design.md:142
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：4 件のうち 1 件が無い（`story/world-storage`、動かない）
 
 ### `scripts/benchmark-environment.mjs`
 
@@ -687,7 +689,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/story/generated-bridge-review.js`、`../dist/story/new-world.js`
 - fixture・結果：`artifacts/environment34`、`artifacts/environment34/performance.json`
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：2 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/benchmark-generated-progression.mjs`
 
@@ -700,7 +702,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`./lib/confirmed-metrics.mjs`
 - fixture・結果：`artifacts/terrain31-performance`、`tests/fixtures/generated-progression-reference-v1.json`
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/benchmark-irrigation-economy.mjs`
 
@@ -716,7 +718,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/environment34-irrigation-economy`、`artifacts/environment34-irrigation-economy/performance.json`
 - 設計・記録：docs/issue34-d3-irrigation-economy.md:143
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：5 件のうち 1 件が無い（`irrigation/economy-progression-v1`、動かない）
 
 ### `scripts/benchmark-irrigation-observation.mjs`
 
@@ -730,7 +732,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 実行環境：`ubuntu-latest`、Node は `.node-version`
 - fixture・結果：`artifacts/environment34-irrigation-acceptance`
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/benchmark-irrigation-production.mjs`
 
@@ -746,7 +748,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/environment34-irrigation-production`、`artifacts/environment34-irrigation-production/performance.json`
 - 設計・記録：docs/issue34-d3-irrigation-production.md:187
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：3 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/benchmark-irrigation.mjs`
 
@@ -761,7 +763,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/irrigation/progression-v1.js`、`../dist/irrigation/wire-v1.js`、`../dist/story/generated-bridge-review.js`、`../dist/story/new-world.js`、`../dist/story/world-save.js`
 - fixture・結果：`artifacts/environment34-irrigation-acceptance`、`artifacts/environment34-irrigation-acceptance/performance.json`
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：5 件のうち 1 件が無い（`irrigation/progression-v1`、動かない）
 
 ### `scripts/benchmark-organic-growth.mjs`
 
@@ -777,7 +779,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/terrain31-organic`
 - 設計・記録：docs/issue31-organic-growth.md:29
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：2 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/benchmark-ruin-d2.mjs`
 
@@ -788,7 +790,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - コマンド：`node scripts/benchmark-ruin-d2.mjs [repository root, default this one]`
 - スクリプトが読む環境変数：`RUIN_D2_END`、`RUIN_D2_WORLDS`
 - 現行の検証との対応：現行の性質は Node・ブラウザの試験と、参照 A・B・C、D1a-v2、本番の保存の基準が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/benchmark-scene-motion.mjs`
 
@@ -804,7 +806,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/motion33`
 - 設計・記録：docs/issue33-scene-motion.md:29
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：2 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/benchmark-terrain-observation.mjs`
 
@@ -818,7 +820,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 実行環境：`ubuntu-24.04`、Node は `.node-version`
 - fixture・結果：`artifacts/environment34-terrain-trial`
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/benchmark-terrain-production-observation.mjs`
 
@@ -832,7 +834,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 実行環境：`ubuntu-24.04`、Node は `.node-version`
 - fixture・結果：`artifacts/environment34-terrain-production`
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/benchmark-terrain-production.mjs`
 
@@ -847,7 +849,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/irrigation/economic-production-progression-v1.js`、`../dist/irrigation/economic-production-storage-v1.js`、`../dist/story/new-world.js`、`../dist/story/world-storage.js`、`../dist/terrain/terrain-production-history-v1.js`、`../dist/terrain/terrain-production-progression-v1.js`、`../dist/terrain/terrain-production-storage-v1.js`
 - fixture・結果：`artifacts/environment34-terrain-production`、`artifacts/environment34-terrain-production/performance.json`
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：7 件のうち 3 件が無い（`story/world-storage`・`terrain/terrain-production-history-v1`・`terrain/terrain-production-storage-v1`、動かない）
 
 ### `scripts/benchmark-terrain-trial.mjs`
 
@@ -862,7 +864,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/irrigation/economic-production-progression-v1.js`、`../dist/irrigation/economic-production-storage-v1.js`、`../dist/story/new-world.js`、`../dist/story/world-storage.js`、`../dist/terrain/terrain-revision-wire-v1.js`、`../dist/terrain/terrain-trial-progression-v1.js`、`../dist/terrain/terrain-trial-storage-v1.js`
 - fixture・結果：`artifacts/environment34-terrain-trial`、`artifacts/environment34-terrain-trial/performance.json`
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：7 件のうち 3 件が無い（`story/world-storage`・`terrain/terrain-trial-progression-v1`・`terrain/terrain-trial-storage-v1`、動かない）
 
 ### `scripts/benchmark-vegetation.mjs`
 
@@ -877,7 +879,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/story/generated-bridge-review.js`、`../dist/story/new-world.js`
 - fixture・結果：`artifacts/vegetation32`
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：2 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/check-coupled-review.mjs`
 
@@ -892,7 +894,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/environment34-irrigation-coupled-comparison`
 - 設計・記録：docs/issue34-d3-irrigation-coupled-design.md:227
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/check-economic-production-review.mjs`
 
@@ -906,7 +908,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/environment34-irrigation-economic-production`
 - 設計・記録：docs/issue34-d3-irrigation-economic-production.md:200
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/check-irrigation-economy-page.mjs`
 
@@ -920,7 +922,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/environment34-irrigation-economy`
 - 設計・記録：docs/issue34-d3-irrigation-economy.md:143
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/check-terrain-capacity.mjs`
 
@@ -934,7 +936,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/terrain/terrain-trial-storage-v1.js`
 - fixture・結果：`artifacts/environment34-terrain-trial`
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：1 件とも無い（動かない）
 
 ### `scripts/check-terrain-production-capacity.mjs`
 
@@ -948,7 +950,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/story/world-storage.js`
 - fixture・結果：`artifacts/environment34-terrain-production`
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：1 件とも無い（動かない）
 
 ### `scripts/check-terrain-production-review.mjs`
 
@@ -962,7 +964,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 実行環境：`ubuntu-24.04`、Node は `.node-version`
 - fixture・結果：`artifacts/environment34-terrain-production`
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/check-terrain-trial-review.mjs`
 
@@ -976,7 +978,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 実行環境：`ubuntu-24.04`、Node は `.node-version`
 - fixture・結果：`artifacts/environment34-terrain-trial`
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/coupled-comparison-timeline.mjs`
 
@@ -988,7 +990,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/irrigation/wire-v1.js`
 - 使うスクリプト（部品・補助はその実行の中で動く）：`review-coupled`（実行成功確認済み）、`review-economic-production`（実行成功確認済み）、`review-terrain-production`（実行成功確認済み）、`review-terrain-trial`（実行成功確認済み）
 - 現行の検証との対応：分類 2 と同じ。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：1 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/coupled-review-page.mjs`
 
@@ -999,7 +1001,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - コマンド：`node scripts/coupled-review-page.mjs`
 - 使うスクリプト（部品・補助はその実行の中で動く）：`review-coupled`（実行成功確認済み）
 - 現行の検証との対応：分類 2 と同じ。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/coupled-review-server.mjs`
 
@@ -1010,7 +1012,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - コマンド：`node scripts/coupled-review-server.mjs`
 - 使うスクリプト（部品・補助はその実行の中で動く）：`benchmark-terrain-observation`（実行成功確認済み）、`benchmark-terrain-production-observation`（実行成功確認済み）、`check-coupled-review`（実行成功確認済み）、`check-economic-production-review`（実行成功確認済み）、`check-terrain-production-review`（実行成功確認済み）、`check-terrain-trial-review`（実行成功確認済み）、`review-coupled`（実行成功確認済み）、`review-economic-production`（実行成功確認済み）、`review-terrain-cut-fixtures`（実行成功確認済み）、`review-terrain-production-layers`（実行成功確認済み）
 - 現行の検証との対応：分類 2 と同じ。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/economic-production-review-page.mjs`
 
@@ -1021,7 +1023,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - コマンド：`node scripts/economic-production-review-page.mjs`
 - 使うスクリプト（部品・補助はその実行の中で動く）：`review-economic-production`（実行成功確認済み）
 - 現行の検証との対応：分類 2 と同じ。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/evaluate-h3-housing.mjs`
 
@@ -1034,7 +1036,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/scene/composition.js`、`../dist/scene/housing-ground.js`、`../dist/scene/model.js`、`../dist/story/engine.js`、`../dist/story/housing-history.js`、`../dist/story/housing-persistence.js`
 - 設計・記録：docs/issue31-world-terrain-design.md:498、docs/v0.6-h3c-longrun-audit.md:7
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：6 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/evaluate-history.mjs`
 
@@ -1045,7 +1047,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - コマンド：`node scripts/evaluate-history.mjs`
 - 依存：`../dist/scene/model.js`、`../dist/story/engine.js`、`../dist/story/observations.js`、`../dist/story/settlement-history.js`
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：4 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/lib/confirmed-metrics.mjs`
 
@@ -1057,7 +1059,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../../dist/irrigation/economic-production-storage-v1.js`、`../../dist/irrigation/wire-v1.js`、`../../dist/story/new-world.js`、`../../dist/story/world-save.js`、`../../dist/terrain/terrain-revision-wire-v1.js`
 - 使うスクリプト（部品・補助はその実行の中で動く）：`audit-annual-baseline`（実行成功確認済み）、`audit-coupled-baseline`（実行成功確認済み）、`audit-coupled-effects`（実行成功確認済み）、`audit-economic-production`（実行成功確認済み）、`audit-generated-longrun`（実行成功確認済み）、`audit-irrigation-acceptance`（実行成功確認済み）、`audit-organic-growth`（実行成功確認済み）、`audit-terrain-production`（実行成功確認済み）、`audit-terrain-trial`（実行成功確認済み）、`benchmark-generated-progression`（実行記録あり）
 - 現行の検証との対応：分類 2 と同じ。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/lib/history40-engine-variant.mjs`
 
@@ -1068,7 +1070,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - コマンド：`node scripts/lib/history40-engine-variant.mjs`
 - 使うスクリプト（部品・補助はその実行の中で動く）：`audit-issue40-d1b-population`（実行記録あり）、`audit-issue40-d1b`（実行記録あり）、`audit-issue40-d4a0`（実行記録あり）
 - 現行の検証との対応：分類 2 と同じ。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/lib/irrigation-controlled.mjs`
 
@@ -1080,7 +1082,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../../dist/irrigation/ecology-v1.js`、`../../dist/irrigation/geometry-v1.js`、`../../dist/irrigation/lifecycle-v1.js`
 - 使うスクリプト（部品・補助はその実行の中で動く）：`review-irrigation-acceptance`（実行成功確認済み）
 - 現行の検証との対応：分類 2 と同じ。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/preview-architecture.mjs`
 
@@ -1096,7 +1098,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/architecture35-d1`
 - 設計・記録：docs/issue35-d2a-implementation.md:27、docs/issue35-d1-visual-prototype.md:14、docs/issue35-d1-visual-prototype.md:24、docs/ci-tiered-validation.md:23、docs/ci-tiered-validation.md:53
 - 現行の検証との対応：見た目の現行の性質はブラウザの試験が確かめる。D5-4 のギャラリーは現行の入口で作り直す（§9）。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/preview-biome-scenes.mjs`
 
@@ -1112,7 +1114,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/biome47-b1b`
 - 設計・記録：docs/issue47-b1b-scene-comparison.md:38、docs/issue47-b1b-scene-comparison.md:40
 - 現行の検証との対応：見た目の現行の性質はブラウザの試験が確かめる。D5-4 のギャラリーは現行の入口で作り直す（§9）。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/preview-fauna-d1a.mjs`
 
@@ -1126,7 +1128,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/fauna38-d1a`
 - 設計・記録：docs/issue38-d1b-habitat.md:14、docs/issue38-d1b-habitat.md:170、docs/issue38-d1a-fauna-gallery.md:5、docs/issue38-d1a-fauna-gallery.md:12
 - 現行の検証との対応：見た目の現行の性質はブラウザの試験が確かめる。D5-4 のギャラリーは現行の入口で作り直す（§9）。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：5 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/preview-fauna-d1b.mjs`
 
@@ -1140,7 +1142,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/fauna38-d1b`
 - 設計・記録：docs/issue38-d1b-habitat.md:5、docs/issue38-d1b-habitat.md:13
 - 現行の検証との対応：見た目の現行の性質はブラウザの試験が確かめる。D5-4 のギャラリーは現行の入口で作り直す（§9）。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：8 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/preview-fauna-d1c.mjs`
 
@@ -1156,7 +1158,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/fauna38-d1c`
 - 設計・記録：docs/issue38-d2-live-fauna.md:18、docs/issue38-d2-live-fauna.md:31、docs/issue38-d1c-integration.md:5、docs/issue38-d1c-integration.md:14
 - 現行の検証との対応：見た目の現行の性質はブラウザの試験が確かめる。D5-4 のギャラリーは現行の入口で作り直す（§9）。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：5 件のうち 1 件が無い（`story/world-storage`、動かない）
 
 ### `scripts/preview-hill-terrain.mjs`
 
@@ -1172,7 +1174,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/terrain31-hills`
 - 設計・記録：docs/issue31-hill-terrain-prototype.md:44
 - 現行の検証との対応：見た目の現行の性質はブラウザの試験が確かめる。D5-4 のギャラリーは現行の入口で作り直す（§9）。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：1 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/preview-local-flora.mjs`
 
@@ -1186,7 +1188,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/biome47-b2b`
 - 設計・記録：docs/issue47-b2-plan.md:59
 - 現行の検証との対応：見た目の現行の性質はブラウザの試験が確かめる。D5-4 のギャラリーは現行の入口で作り直す（§9）。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：4 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/preview-plants.mjs`
 
@@ -1202,7 +1204,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/biome47-b1a`
 - 設計・記録：docs/issue47-b1a-plant-prototype.md:12、docs/issue47-b1a-plant-prototype.md:22
 - 現行の検証との対応：見た目の現行の性質はブラウザの試験が確かめる。D5-4 のギャラリーは現行の入口で作り直す（§9）。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/preview-river-terrain.mjs`
 
@@ -1217,7 +1219,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/terrain31-prototype`
 - 設計・記録：docs/issue31-river-terrain-prototype.md:25、docs/issue31-river-terrain-prototype.md:71
 - 現行の検証との対応：見た目の現行の性質はブラウザの試験が確かめる。D5-4 のギャラリーは現行の入口で作り直す（§9）。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：3 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/preview-ruin-d1a.mjs`
 
@@ -1231,7 +1233,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/ruin37-d1a`
 - 設計・記録：docs/issue37-d1a-ruin-weathering.md:5、docs/issue37-d1a-ruin-weathering.md:13
 - 現行の検証との対応：見た目の現行の性質はブラウザの試験が確かめる。D5-4 のギャラリーは現行の入口で作り直す（§9）。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：6 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/preview-ruin-d1b.mjs`
 
@@ -1245,7 +1247,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/ruin37-d1b`
 - 設計・記録：docs/issue37-d1b-reclamation.md:5、docs/issue37-d1b-reclamation.md:17
 - 現行の検証との対応：見た目の現行の性質はブラウザの試験が確かめる。D5-4 のギャラリーは現行の入口で作り直す（§9）。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：11 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/preview-season-d1a.mjs`
 
@@ -1260,7 +1262,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/season36-d1a`
 - 設計・記録：docs/issue36-d1a-season-gallery.md:5、docs/issue36-d1a-season-gallery.md:15
 - 現行の検証との対応：見た目の現行の性質はブラウザの試験が確かめる。D5-4 のギャラリーは現行の入口で作り直す（§9）。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：7 件のうち 1 件が無い（`story/world-storage`、動かない）
 
 ### `scripts/preview-season-d1c.mjs`
 
@@ -1273,7 +1275,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/climate/initial-climate-v1.js`、`../dist/story/engine.js`、`../dist/story/new-world.js`、`../dist/story/world-session.js`、`../dist/story/world-storage.js`
 - fixture・結果：`artifacts/season36-d1c`
 - 現行の検証との対応：見た目の現行の性質はブラウザの試験が確かめる。D5-4 のギャラリーは現行の入口で作り直す（§9）。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：5 件のうち 1 件が無い（`story/world-storage`、動かない）
 
 ### `scripts/preview-world-terrain.mjs`
 
@@ -1289,7 +1291,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/terrain31-world`
 - 設計・記録：docs/issue31-coast-mountain-world-prototype.md:65
 - 現行の検証との対応：見た目の現行の性質はブラウザの試験が確かめる。D5-4 のギャラリーは現行の入口で作り直す（§9）。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：5 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/probe-h3-browser-storage.mjs`
 
@@ -1303,7 +1305,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/story/engine.js`、`../dist/story/housing-persistence.js`
 - 設計・記録：docs/issue31-world-terrain-design.md:498、docs/v0.6-h3c-longrun-audit.md:11
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：2 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/probe-issue40-d5-3a-save-size.mjs`
 
@@ -1313,7 +1315,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 実行記録の状態：実行記録あり：docs/issue40-d5-design.md:899
 - コマンド：`node scripts/probe-issue40-d5-3a-save-size.mjs SEED [END] [STEP]`
 - 現行の検証との対応：現行の性質は Node・ブラウザの試験と、参照 A・B・C、D1a-v2、本番の保存の基準が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/review-architecture-d2c.mjs`
 
@@ -1325,7 +1327,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - スクリプトが読む環境変数：`REVIEW_SOURCE_SHA`、`REVIEW_YEARS`
 - fixture・結果：`artifacts/architecture35-d2c`
 - 現行の検証との対応：見た目の現行の性質はブラウザの試験が確かめる。D5-4 のギャラリーは現行の入口で作り直す（§9）。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/review-architecture-d3.mjs`
 
@@ -1337,7 +1339,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - スクリプトが読む環境変数：`AUDIT_SUMMARY`、`REVIEW_SOURCE_SHA`、`REVIEW_YEARS_TOTAL`
 - fixture・結果：`artifacts/architecture35-d3d`
 - 現行の検証との対応：見た目の現行の性質はブラウザの試験が確かめる。D5-4 のギャラリーは現行の入口で作り直す（§9）。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/review-architecture-d4.mjs`
 
@@ -1349,7 +1351,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - スクリプトが読む環境変数：`REVIEW_SOURCE_SHA`
 - fixture・結果：`artifacts/architecture35-d4b`
 - 現行の検証との対応：見た目の現行の性質はブラウザの試験が確かめる。D5-4 のギャラリーは現行の入口で作り直す（§9）。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/review-architecture-d5.mjs`
 
@@ -1361,7 +1363,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - スクリプトが読む環境変数：`REVIEW_SOURCE_SHA`
 - fixture・結果：`artifacts/architecture35-d5b`
 - 現行の検証との対応：見た目の現行の性質はブラウザの試験が確かめる。D5-4 のギャラリーは現行の入口で作り直す（§9）。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/review-climate-seasons.mjs`
 
@@ -1377,7 +1379,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/environment34-climate`
 - 設計・記録：docs/issue34-environment-design.md:156
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：4 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/review-coupled-fixtures.mjs`
 
@@ -1393,7 +1395,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/environment34-irrigation-coupled-comparison`
 - 設計・記録：docs/issue34-d3-irrigation-coupled-design.md:227
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：7 件のうち 2 件が無い（`irrigation/coupled-progression-v1`・`irrigation/economy-model-v1`、動かない）
 
 ### `scripts/review-coupled.mjs`
 
@@ -1409,7 +1411,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/environment34-irrigation-coupled-comparison`、`tests/fixtures/coupled-baseline-b-reference.json`
 - 設計・記録：docs/issue34-d3-irrigation-coupled-design.md:219
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：10 件のうち 3 件が無い（`irrigation/coupled-history-v1`・`irrigation/coupled-progression-v1`・`irrigation/coupled-storage-v1`、動かない）
 
 ### `scripts/review-cross-river-growth.mjs`
 
@@ -1425,7 +1427,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/terrain31-cross-river`
 - 設計・記録：docs/issue31-cross-river-growth.md:24
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：5 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/review-economic-production.mjs`
 
@@ -1441,7 +1443,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/environment34-irrigation-economic-production`、`tests/fixtures/coupled-baseline-b-reference.json`
 - 設計・記録：docs/issue34-d3-irrigation-economic-production.md:196
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：8 件のうち 1 件が無い（`story/world-storage`、動かない）
 
 ### `scripts/review-environment.mjs`
 
@@ -1456,7 +1458,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/environment/history-v1.js`、`../dist/environment/model-v1.js`、`../dist/story/generated-bridge-review.js`、`../dist/story/new-world.js`、`../dist/story/world-save.js`、`../dist/story/world-storage.js`
 - fixture・結果：`artifacts/environment34`
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：6 件のうち 1 件が無い（`story/world-storage`、動かない）
 
 ### `scripts/review-generated-bridges.mjs`
 
@@ -1472,7 +1474,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/terrain31-bridge-visual`
 - 設計・記録：docs/issue31-generated-bridge-review.md:46
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：4 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/review-generated-save.mjs`
 
@@ -1488,7 +1490,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/terrain31-save`
 - 設計・記録：docs/issue31-generated-save-review.md:103
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：8 件のうち 1 件が無い（`story/compressed-save-draft-review`、動かない）
 
 ### `scripts/review-generated-scenes.mjs`
 
@@ -1504,7 +1506,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/terrain31-scenes`
 - 設計・記録：docs/issue31-generated-scene-review.md:58、docs/issue31-q5-q8-generated-comparison.md:17
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：10 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/review-ground-access.mjs`
 
@@ -1520,7 +1522,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/terrain31-ground`
 - 設計・記録：docs/issue31-ground-access-review.md:73、docs/issue31-ground-access-review.md:90
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：7 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/review-irrigation-acceptance.mjs`
 
@@ -1535,7 +1537,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/irrigation/progression-v1.js`、`../dist/irrigation/storage-v1.js`、`../dist/story/generated-bridge-review.js`、`../dist/story/new-world.js`、`../dist/story/world-save.js`、`./lib/irrigation-controlled.mjs`
 - fixture・結果：`artifacts/environment34-irrigation-acceptance`
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：5 件のうち 2 件が無い（`irrigation/progression-v1`・`irrigation/storage-v1`、動かない）
 
 ### `scripts/review-irrigation-economy.mjs`
 
@@ -1551,7 +1553,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/environment34-irrigation-economy`
 - 設計・記録：docs/issue34-d3-irrigation-economy.md:143
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：3 件のうち 1 件が無い（`irrigation/economy-model-v1`、動かない）
 
 ### `scripts/review-irrigation-history.mjs`
 
@@ -1567,7 +1569,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/environment34-irrigation-history`
 - 設計・記録：docs/issue34-d3-irrigation-design.md:225
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：7 件のうち 3 件が無い（`irrigation/history-v1`・`irrigation/progression-v1`・`irrigation/storage-v1`、動かない）
 
 ### `scripts/review-irrigation-kernel.mjs`
 
@@ -1583,7 +1585,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/environment34-irrigation-kernel`
 - 設計・記録：docs/issue34-d3-irrigation-design.md:201
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：5 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/review-irrigation-production.mjs`
 
@@ -1598,7 +1600,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/environment34-irrigation-production`
 - 設計・記録：docs/issue34-d3-irrigation-production.md:187
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/review-landscape-detail.mjs`
 
@@ -1614,7 +1616,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/environment34-detail`、`artifacts/environment34/seed42-save.json`
 - 設計・記録：docs/issue34-landscape-detail.md:25
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：4 件のうち 1 件が無い（`story/world-storage`、動かない）
 
 ### `scripts/review-legacy-terrain-save.mjs`
 
@@ -1630,7 +1632,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/terrain31-legacy`、`tests/fixtures/legacy-terrain/`
 - 設計・記録：docs/issue31-facility-plan-review.md:89、docs/issue31-legacy-save-compatibility.md:105
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：2 件のうち 1 件が無い（`story/legacy-terrain-save`、動かない）
 
 ### `scripts/review-organic-growth.mjs`
 
@@ -1646,7 +1648,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/terrain31-organic`
 - 設計・記録：docs/issue31-organic-growth.md:30
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：4 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/review-public-spaces.mjs`
 
@@ -1662,7 +1664,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/h4d7c-review`
 - 設計・記録：docs/v0.6-h4d7c-public-space-review.md:15
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：4 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/review-scene-motion.mjs`
 
@@ -1678,7 +1680,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/motion33`
 - 設計・記録：docs/issue33-scene-motion.md:27
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：2 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/review-terrain-cut-fixtures.mjs`
 
@@ -1693,7 +1695,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/environment34-terrain-cut-fixtures`
 - 設計・記録：docs/issue34-d4-terrain-revision-design.md:162
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/review-terrain-families.mjs`
 
@@ -1708,7 +1710,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/terrain31-families`
 - 設計・記録：docs/issue31-d5-audit.md:86
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：4 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/review-terrain-production-layers.mjs`
 
@@ -1722,7 +1724,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 実行環境：`ubuntu-24.04`、Node は `.node-version`
 - fixture・結果：`artifacts/environment34-terrain-production`
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/review-terrain-production-pixels.mjs`
 
@@ -1737,7 +1739,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/environment34-terrain-production`、`tests/fixtures/terrain-trial-preproduction-rgba.json`
 - 設計・記録：docs/issue47-b3-acceptance.md:82
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/review-terrain-production-ui.mjs`
 
@@ -1752,7 +1754,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/story/world-storage.js`
 - fixture・結果：`artifacts/environment34-terrain-production`
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：1 件とも無い（動かない）
 
 ### `scripts/review-terrain-production.mjs`
 
@@ -1768,7 +1770,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/environment34-terrain-production`、`tests/fixtures/terrain-trial-preproduction-reference.json`
 - 設計・記録：docs/issue47-b3-acceptance.md:82
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：11 件のうち 3 件が無い（`story/world-storage`・`terrain/terrain-production-history-v1`・`terrain/terrain-production-storage-v1`、動かない）
 
 ### `scripts/review-terrain-record.mjs`
 
@@ -1784,7 +1786,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - fixture・結果：`artifacts/terrain31-record`、`tests/fixtures/terrain-record-v1-seed42-rgba-sha256.json`、`tests/fixtures/terrain-record-v1-seed42.json`
 - 設計・記録：docs/issue31-terrain-record-foundation.md:99、docs/issue31-terrain-record-foundation.md:109
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：4 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/review-terrain-trial-layers.mjs`
 
@@ -1798,7 +1800,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 実行環境：`ubuntu-24.04`、Node は `.node-version`
 - fixture・結果：`artifacts/environment34-terrain-trial`
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/review-terrain-trial.mjs`
 
@@ -1813,7 +1815,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/irrigation/economic-production-history-v1.js`、`../dist/irrigation/economic-production-view-internal.js`、`../dist/irrigation/economic-proof-internal.js`、`../dist/irrigation/economic-tuples-internal.js`、`../dist/irrigation/wire-v1.js`、`../dist/scene/terrain-trial-scene-v1.js`、`../dist/story/observations.js`、`../dist/story/world-storage.js`、`../dist/terrain/terrain-trial-owned-internal.js`、`../dist/terrain/terrain-trial-storage-v1.js`、`./lib/confirmed-metrics.mjs`
 - fixture・結果：`artifacts/environment34-terrain-trial`、`tests/fixtures/terrain-trial-preproduction-reference.json`
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：10 件のうち 4 件が無い（`scene/terrain-trial-scene-v1`・`story/world-storage`・`terrain/terrain-trial-owned-internal`・`terrain/terrain-trial-storage-v1`、動かない）
 
 ### `scripts/review-vegetation.mjs`
 
@@ -1828,7 +1830,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - 依存：`../dist/story/generated-bridge-review.js`、`../dist/story/new-world.js`、`../dist/vegetation/history-v1.js`
 - fixture・結果：`artifacts/vegetation32`
 - 現行の検証との対応：現行の世界の生成・進行は参照 A・B・C と D1a-v2、保存は本番の保存の基準（21世界）と v11 の試験が確かめる。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点：全て在る。a2-6 の時点：3 件とも在る（読む名前が在るかは確かめていない）
 
 ### `scripts/terrain-production-review-page.mjs`
 
@@ -1839,7 +1841,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - コマンド：`node scripts/terrain-production-review-page.mjs`
 - 使うスクリプト（部品・補助はその実行の中で動く）：`check-terrain-production-review`（実行成功確認済み）、`review-terrain-production-layers`（実行成功確認済み）、`review-terrain-production`（実行成功確認済み）
 - 現行の検証との対応：分類 2 と同じ。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/terrain-trial-layer-renderer.mjs`
 
@@ -1850,7 +1852,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - コマンド：`node scripts/terrain-trial-layer-renderer.mjs`
 - 使うスクリプト（部品・補助はその実行の中で動く）：`review-terrain-production-layers`（実行成功確認済み）、`review-terrain-trial-layers`（実行成功確認済み）
 - 現行の検証との対応：分類 2 と同じ。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ### `scripts/terrain-trial-review-page.mjs`
 
@@ -1861,7 +1863,7 @@ Human レビュー（§28 Q3=A）に従い、役割を終えたスクリプト�
 - コマンド：`node scripts/terrain-trial-review-page.mjs`
 - 使うスクリプト（部品・補助はその実行の中で動く）：`check-terrain-trial-review`（実行成功確認済み）、`review-terrain-trial-layers`（実行成功確認済み）、`review-terrain-trial`（実行成功確認済み）、`terrain-production-review-page`（未確認）
 - 現行の検証との対応：分類 2 と同じ。
-- 現行のコードとの互換：（a2-6 で記入）
+- 現行のコードとの互換：退役の時点・現時点とも、`dist/` のモジュールを import しない
 
 ## 4. 維持したスクリプト（13）
 
