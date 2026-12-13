@@ -12,6 +12,7 @@
 //                writes <OUT>/select/scenes.json. Nothing is drawn.
 //  MODE=record : draw the selected scenes; the merge writes <OUT>/record/merged.json, which is copied by hand to
 //                tests/fixtures/issue40-d5-2b-pixels.json. Run by hand only (never by tests or CI).
+//  MODE=gallery: <OUT>/gallery.html from the reference and the PNGs of <OUT>/png (written by record, or check with PIXELS_PNG=1).
 //  MODE=check  : draw the scenes listed in the committed reference and compare every frame hash; any difference fails and
 //                names the scene, world, year, site and frame.
 //
@@ -40,7 +41,7 @@ import {createCivilizationV2World,advanceCivilizationV2World,CIVILIZATION_RULE_V
 import {prepareWorldSaveV11} from '../dist/story/world-save-v11.js';
 
 const MODE=process.env.MODE??'check',OUT=process.env.PIXELS_OUT??'artifacts/issue40-d5-2b-pixels';
-if(!['select','record','check'].includes(MODE))throw Error('MODE must be select, record or check');
+if(!['select','record','check','gallery'].includes(MODE))throw Error('MODE must be select, record, check or gallery');
 const FIXTURE=process.env.PIXELS_FIXTURE??'tests/fixtures/issue40-d5-2b-pixels.json';
 const [shard,shards]=(process.env.PIXELS_SHARD??'0/1').split('/').map(Number),MERGE=process.env.PIXELS_MERGE?Number(process.env.PIXELS_MERGE):null;
 const PERTURB=process.env.PIXELS_PERTURB??null,WRITE_PNG=MODE==='record'||process.env.PIXELS_PNG==='1';
@@ -63,7 +64,7 @@ const conditions={reference:'issue40-d5-2b-pixels',rule:CIVILIZATION_RULE_V2_ID,
  canvas:'320×180 canvas, its own pixels (no CSS scaling, no device scale: getImageData of the canvas)',hash:'sha256 hex of getImageData(0,0,320,180).data (RGBA bytes, row-major)',
  properties:PROPERTIES};
 
-if(MERGE!==null)await merge();else await run();
+if(MODE==='gallery')await gallery();else if(MERGE!==null)await merge();else await run();
 
 async function run(){
  const mine=cases.filter(c=>c.index%shards===shard);
@@ -178,4 +179,23 @@ async function merge(){
  record.sha256=H(J({conditions:record.conditions,scenes:record.scenes.map(s=>[s.id,s.frames])}));
  await mkdir(`${OUT}/record`,{recursive:true});await writeFile(`${OUT}/record/merged.json`,J(record,null,1));
  console.log(J({type:'issue40-d5-2b-pixels',mode:'record',scenes:record.scenes.length,frames:record.scenes.length*FRAMES.length,sha256:record.sha256,written:`${OUT}/record/merged.json`}));
+}
+
+/** A page for looking at the reference: every scene's still and moving (0 s) frames, with its conditions and properties. */
+async function gallery(){
+ const ref=JSON.parse(await readFile(FIXTURE,'utf8')),esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ const img=async(id,k)=>{const f=`${OUT}/png/${id}-${k}.png`;return existsSync(f)?`<img alt="${esc(id+' '+k)}" src="data:image/png;base64,${(await readFile(f)).toString('base64')}">`:'<span class="missing">PNG なし</span>';};
+ const label={houses:'住宅',civic:'公共建築',publicSpace:'公共空地',bridge:'橋',field:'畑',canal:'用水路',terrainWork:'地形の工事',damaged:'損傷',ruined:'廃墟',fauna:'動物',snow:'雪',noStructures:'建物なし'};
+ let body='';
+ for(const c of ref.conditions.cases){body+=`<h2>${esc(c.id)}（seed ${c.seed}）</h2><div class="grid">`;
+  for(const s of ref.scenes.filter(s=>s.case===c.id)){const tags=Object.keys(label).filter(k=>s.properties[k]).map(k=>label[k]).join('・');
+   body+=`<figure><div class="pair">${await img(s.id,'still')}${await img(s.id,'motion0')}</div><figcaption><b>${s.year}年・${esc(s.siteName)}</b>（${esc(s.moment)}・季節 ${s.properties.phase}・建物 ${s.properties.objects}）<br>${esc(tags)}<br><code>${s.frames.still.slice(0,12)}</code></figcaption></figure>`;}
+  body+='</div>';}
+ const html=`<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>固定の画素の基準</title><style>
+:root{--bg:#f6f4ef;--fg:#222;--muted:#666;--card:#fff}@media (prefers-color-scheme:dark){:root{--bg:#1c1c1c;--fg:#eee;--muted:#aaa;--card:#2a2a2a}}
+body{background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,sans-serif;margin:0;padding:16px}h1{font-size:20px}h2{font-size:16px;margin-top:28px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}figure{margin:0;background:var(--card);padding:8px;border-radius:6px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:4px}img{width:100%;image-rendering:pixelated;display:block}figcaption{font-size:12px;color:var(--muted);margin-top:4px}code{font-size:11px}</style>
+<h1>v2 の景観の固定の画素の基準（D5-2b-0）</h1><p>各場面：左＝静止画（drawWorldSession）、右＝動く表示の 0 秒（drawSceneMotion）。比較はキャンバスの RGBA の SHA-256（下の値は静止画の先頭12桁）。基準 ${esc(ref.sha256.slice(0,16))}…、記録したコミット ${esc(ref.recordedAt.commit.slice(0,10))}、${esc(ref.environment.browser)}、Playwright ${esc(ref.environment.playwright)}。</p>${body}</html>`;
+ await writeFile(`${OUT}/gallery.html`,html);console.log(`${OUT}/gallery.html`,html.length,'bytes');
 }
