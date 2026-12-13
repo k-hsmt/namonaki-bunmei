@@ -377,3 +377,13 @@ a2-5 で消せないものが残った場合（規則が固定地形の入力で
 - **調査で未到達のまま残る 57 の宣言**：全て次のどちらか。
   - 試験・スクリプトが読む補助：`parseTerrainRecord` などの地形の記録の読み書き、`*Metrics`、`institutionLives`、`REOCCUPY`、`SUSPENDED_EVENTS` など、`advance`・`clone`・`civilizationEventKindsInternal`、`irrigationContextAt`、`roofCatalog`・`formAxes`、`proposeTerrainCut`、`renderFloraLayer`・`structureGroundLines`、`drawRuin`（と内側の `hex`・`mix`・`weather`・`RUBBLE`・`ruinHash`）、`drawFauna` などの描画の単体、`smoothedSuitability`、`validateWorldSaveV11`、`housingTargetOfRoofPart`、`CIVILIZATION_RULE_V2_REVIEW_NAME` と試験が読む再輸出。
   - 規則の識別子・上限・表（`*_ID`、`*_RULE_ID`、`environmentLimits`、`vegetationLimits`、`STAGE_AGES`、`SEASON_PHASES`）：実行時には読まれない。ただし §4 は ID を変えないことを求めるので、規則の正本の宣言として残した（消しても出力は変わらないが、仕様の定数を消す判断はこの工程の範囲を越えると判断した）。
+
+### 8.5 a2-5 の検証（dist を作り直した後）
+
+- `tsc`（`--noEmit`）・build：通過。
+- Node 全件：630件、合格630・失敗0（473秒）。a2-4 の 661件から、消した試験の分だけ減り、移した試験の分だけ増えた。
+- ブラウザ（Chromium）：72件、合格65・失敗1・スキップ6（WebKit なし）。失敗の1件は `h4d1-building-silhouettes` 試験2で、動的 import で `composeScene` を読んでいた（静的な検索で見落とした）。`projectSceneComposition` へ直した後、そのファイルは2件とも合格。全件の再実行は a2-6 で行う。
+- 参照C：4分割で7世界 ok・失敗0、マージの照合も一致（`d8e7b17a…`、作業ツリーがきれいな状態）。
+- 読み手の分離（`reader-isolation-d5-2a`）：Node 全件に含まれ合格。
+- 調査：src 215ファイル（a2-4 後 224）、未到達の宣言 57（a2-4 後 147）。残りの理由は §8.4。
+- 未実行（a2-6 で行う）：参照 A/B の全件、D1a-v2、保存の基準 21/21、ブラウザの全件の再実行。

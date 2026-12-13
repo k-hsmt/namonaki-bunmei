@@ -88,7 +88,10 @@ test('H4-D1: 既存建物種別の輪郭・廃墟・住宅様式を同一尺度�
  }finally{await browser?.close();server.kill();}
 });
 test('H4-D1: 敷地・建設年・施設種別の描画前後の同一性',async()=>{
- const {composeScene}=await import('../../dist/scene/composition.js');
+ // D5-2a-2 a2-5: composeScene (the fixed-terrain entry) was removed; the projection is called with a placeholder
+ // ground, which it only carries (the ground's own check is generated-ground-review's).
+ const {projectSceneComposition}=await import('../../dist/scene/composition.js');
+ const composeScene=snap=>projectSceneComposition(snap,undefined,{});
  const f=[{...fixture('house'),x:50,y:114},
   {...fixture('granary'),x:251,y:131},
   {...fixture('workshop'),x:110,y:117},
