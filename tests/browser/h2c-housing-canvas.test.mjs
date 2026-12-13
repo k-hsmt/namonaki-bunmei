@@ -3,14 +3,10 @@ import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {chromium} from 'playwright';
-import {createCivilization,step,chooseAutomatically} from '../../dist/story/engine.js';
-import {createHousingCivilization} from '../../dist/story/housing-persistence.js';
 import {housingAt} from '../../dist/story/housing-history.js';
-import {composeScene} from '../../dist/scene/composition.js';
 import {checkedWorld,V11_KEY} from './helpers/v11-world.mjs';
 import {openWorldSaveText} from '../../dist/story/production-storage.js';
 import {restoreWorldSaveV11} from '../../dist/story/world-save-v11.js';
-import {snapshotAt} from '../../dist/scene/model.js';
 
 const port=process.env.H2C_TEST_PORT??'5202';
 const origin='http://127.0.0.1:'+port,KEY='namonaki-story-v4';

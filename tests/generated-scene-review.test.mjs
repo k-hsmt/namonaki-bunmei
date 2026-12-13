@@ -1,7 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createCivilizationV2World,advanceCivilizationV2World} from '../dist/story/civilization-rule-v2.js';
-import {architectureProductionSession,observeGeneratedWorldSession} from '../dist/story/world-view.js';import {composeScene} from '../dist/scene/composition.js';
-import {housingAt} from '../dist/story/housing-history.js';import {findHousingGroundConflicts} from '../dist/scene/housing-ground.js';
+import {architectureProductionSession,observeGeneratedWorldSession} from '../dist/story/world-view.js';
 import {composeGeneratedScene} from '../dist/scene/generated-ground-review.js';
 import {projectGeneratedPresentation,generatedSceneWalkContext} from '../dist/scene/generated-presentation-review.js';
 import {decodeRecordPhysics} from '../dist/terrain/terrain-record-raster-v1.js';
@@ -22,9 +21,7 @@ test('all three generated scenes use saved ground and confirmed structures witho
   assert.equal(ground.bridges.length,index===0?1:0);
  }
  assert.equal(JSON.stringify(finished),before);
- const o=observeGeneratedSceneReview(finished,2000,0),homes=housingAt(finished.review.state.housing,2000,'river-bank').blocks;
- assert.ok(findHousingGroundConflicts(homes,o.snapshot.objects,0).some(c=>c.reason==='river'),'fixture includes legitimate land inside the old fixed river');
- assert.throws(()=>composeScene(o.snapshot,finished.review.state.housing));
+ // D5-2a-2 a2-5: the contrast with the fixed-terrain checker (its fixed river rejected this ground) went with that checker.
 });
 // D5-2a-2: the v2 world (seed 6) builds its bridge once and never damages it in 2000 years; damage and repair of a bridge
 // are checked on synthetic ledgers in generated-bridge-review (docs/issue40-d5-2a2-tests.md §4.4).

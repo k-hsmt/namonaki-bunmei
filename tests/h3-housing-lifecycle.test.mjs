@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {proposeHousingLifecycle,appendHousingLifecycle} from '../dist/story/housing-lifecycle.js';
 import {housingAt} from '../dist/story/housing-history.js';
-import {createHousingCivilization} from '../dist/story/housing-persistence.js';
-import {step,chooseAutomatically} from '../dist/story/engine.js';
-import {snapshotAt} from '../dist/scene/model.js';
+import {createCivilizationV2World,advanceCivilizationV2World} from '../dist/story/civilization-rule-v2.js';
+import {architectureProductionSession,observeWorldSession} from '../dist/story/world-session.js';
+import {fileText,readText} from './helpers/world-save-v11.mjs';
 const json=x=>JSON.parse(JSON.stringify(x));
 const block=(id,year=10)=>({
  blockId:id,siteId:'river-bank',footprint:{x:15,y:145,width:18,depth:8},
@@ -79,25 +79,21 @@ test('移行境界以前と住宅未記録期間には状態遷移を遡及作�
  assert.equal(housingAt(h,99).status,'unknown');
  assert.equal(housingAt(h,101).status,'partial');
 });
-test('自然進行の同seedと再開は人口・住宅・施設・原因記録まで決定的',()=>{
- const a=createHousingCivilization(42),b=createHousingCivilization(42);
- const run=(s,target)=>{
-  while(s.year<target){
-   step(s);
-   if(s.pending)chooseAutomatically(s);
-  }
- };
- run(a,750);run(b,750);
- assert.deepEqual(a,b);
- assert.ok(a.housing.events.some(e=>e.kind==='built'));
- for(const e of a.housing.events){
+// D5-2a-2 (§28 Q4): the natural run is the v2 world (seed 42), and the resume goes through the v11 save.
+test('自然進行の同seedと再開は人口・住宅・施設・原因記録まで決定的',async()=>{
+ const run=async(world,target)=>advanceCivilizationV2World(world,target-world.terrain.review.state.year,'automatic');
+ const a=await run(await createCivilizationV2World(42),750),b=await run(await createCivilizationV2World(42),750);
+ const state=w=>w.terrain.review.state;
+ assert.deepEqual(json(state(a)),json(state(b)));
+ assert.ok(state(a).housing.events.some(e=>e.kind==='built'));
+ for(const e of state(a).housing.events){
   assert.ok(e.causeRecordId);
-  assert.ok(a.history.some(x=>x.id===e.causeRecordId&&x.buildingId===e.blockId));
+  assert.ok(state(a).history.some(x=>x.id===e.causeRecordId&&x.buildingId===e.blockId));
  }
- const imageBefore=snapshotAt(a,400,0);
- const restored=json(a);
- run(a,900);run(restored,900);
- assert.deepEqual(a,restored);
- assert.deepEqual(snapshotAt(a,400,0),imageBefore);
- assert.equal(housingAt(a.housing,900).blocks.length,housingAt(restored.housing,900).blocks.length);
+ const imageBefore=json(observeWorldSession(architectureProductionSession(a),400,0));
+ const restored=await readText(await fileText(a));
+ const a900=await run(a,900),r900=await run(restored,900);
+ assert.deepEqual(json(state(a900)),json(state(r900)));
+ assert.deepEqual(json(observeWorldSession(architectureProductionSession(a900),400,0)),imageBefore);
+ assert.equal(housingAt(state(a900).housing,900).blocks.length,housingAt(state(r900).housing,900).blocks.length);
 });

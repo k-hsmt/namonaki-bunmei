@@ -4,16 +4,6 @@ import {districtGrowth,grown,applyFloor,supplyFoodTarget} from './district-popul
 import {stepGrowthD4c2,resetGrowthD4c2} from './settlement-recovery.js';
 import {institutionInputsD4c3,supportsD4c3,previousLossRecord,type AgeingDetail} from './institution-rules.js';
 import {beginEconomyCapture,frozenEconomyCapture,frozenCoupledReceiptCaptureInternal,frozenInteractionCaptureInternal,type CoupledReceiptObserverInternal,type EconomyObserver,type InteractionObserverInternal} from './economy-observer.js';
-import {publicSpacesAt,overlapsPublicSpace,appendConfirmedPublicSpace,appendConfirmedPublicSpaceUse} from './public-space-history.js';
-import {proposePublicSpaceProgression} from './public-space-progression.js';
-import type {PublicSpaceHistory} from './public-space-history.js';
-import {proposeHousingLifecycle,appendHousingLifecycle} from './housing-lifecycle.js';
-import {proposeCivicConstruction} from './civic-progression.js';
-import {appendConfirmedCivicConstruction} from './civic-architecture.js';
-import {housingAt} from './housing-history.js';
-import {proposeHousingConstruction} from './housing-progression.js';
-import {facilityHousingConflicts,facilityCivicConflicts,existingGround} from '../scene/housing-ground.js';
-import type {HousingHistory} from './housing-history.js';
 import { hash01, SeededRng } from '../engine/rng.js';
 import {checkCoupledModifier} from './coupled-economy-policy-internal.js';
 import {checkEventPolicyInternal} from './civilization-events.js';
@@ -24,7 +14,7 @@ import { changePopulation, initialPopulation, populationTotal, regions } from '.
 import { commitObservation, createMetricLedger, observationAt, type ConfirmedMetrics, type ObservationLedger } from './observations.js';
 import { createRegionalEconomy, regionalHarvestFactors, tradeYearsFor, updateRegionalEconomy, type RegionalEconomy } from './regional-economy.js';
 import { createSociety, practiceNames, siteNames, updateSociety, type Society } from './society.js';
-import { createSettlementHistory, updateSettlements, siteAt } from './settlement-history.js';
+import { createSettlementHistory, updateSettlements } from './settlement-history.js';
 import {lastObservedYear,legacyNames as descriptions,type Trait,type Dimension,type RecordEntry,type Choice,type Decision,type LegacyKind,type Legacy,type MemoryLog,type CivilizationMemory,type CivilizationState} from './civilization-state-read.js';
 // The state's types and readers live in story/civilization-state-read (D5-2a S1); re-exported for the generation side.
 export {lastObservedYear,memoryOf,legacyNames,legacyStrength,legacySummary} from './civilization-state-read.js';
@@ -159,142 +149,17 @@ function finishYear(s:CivilizationState,land?:ReviewLandProgression):void {
    hazard:hazard?.kind?{id:hazard.id,kind:hazard.kind}:undefined,
    shortageId:s.economy!.districts[i]!.shortageRecord??undefined};
  });
- // 確定済み住宅の敷地を後発施設が無断占有しないためのゲート。
- // 旧v2/v3には適用せず、既存セーブの再現結果を変更しない。
- const canBuild=s.version===4&&s.housing
-  ?(siteIndex:number,candidate:import('./settlement-history.js').Building)=>{
-    const siteId=(['river-bank','hill-side','coast-inlet'] as const)[siteIndex];
-    if(!siteId)return false;
-    const existing=housingAt(s.housing!,s.year,siteId).blocks;
-    const site=ledger.sites?.[siteIndex]?.view;
-    const communal=siteIndex===0?publicSpacesAt(s.publicSpaces,s.year).spaces:[];
-    return facilityHousingConflicts(candidate,existing).length===0&&
-      facilityCivicConflicts(candidate,site?.buildings??[]).length===0&&
-      !overlapsPublicSpace(existingGround(candidate),communal);
-   }
-  :undefined;
  const landGate=land?(siteIndex:number,candidate:import('./settlement-history.js').Building)=>{
   const placement=land.placeFacility(s,siteIndex,Object.freeze({...candidate}));
   if(placement.status==='hold')return false;
   if(!Number.isSafeInteger(placement.x)||!Number.isSafeInteger(placement.y))throw Error('Invalid proposed facility anchor');
   candidate.x=placement.x;candidate.y=placement.y;return true;
- }:canBuild;
+ }:undefined;
  // Issue #40 D4c-2: the growth rule S1 of the rule's recovery setting (legacy modes without a rule pass none).
  const growthForm=land?.eventPolicyInternal?.recovery?.growth;
  const growth=growthForm?{form:growthForm,step:(site:import('./settlement-recovery.js').GrowthRuleState,structural:boolean,contraction:boolean,c:number)=>stepGrowthD4c2(site,structural,contraction,c),reset:resetGrowthD4c2}:undefined;
  updateSettlements(ledger.sites,s.society,local,s.year,record,landGate,growth);
  land?.afterFacilities(s);
- // 施設建設が確定した同一年の台帳を先に観測し、その後住宅候補を検査する。
- // 丘陵・入り江は地形未検証につき建設をHOLD。
- if(!land&&s.version===4&&s.housing){
-  // H4-D4-B: 社会史・旧施設・住宅と河川の敷地が確定した後にだけ提案。
-  // 未来の記録IDを予測して純粋な候補判定を行い、全ゲート成功時に
-  // 施設台帳と歴史イベントを一括して確定する。乱数列・旧セーブは変更しない。
-  const publicSpacePlots=publicSpacesAt(s.publicSpaces,s.year).spaces.map(p=>p.footprint);
-  const anticipatedId=s.year+'-'+s.history.length;
-  const civic=proposeCivicConstruction({
-   siteIndex:0,year:s.year,seed:s.seed,history:ledger.sites,
-   housing:s.housing,population:local[0]?.population??0,
-   coverage:local[0]?.coverage??0,shortageYears:local[0]?.shortageYears??0,
-   tradeYears:local[0]?.tradeYears??0,recordId:anticipatedId,publicSpacePlots,
-  });
-  if(civic.status==='built'){
-   const event:RecordEntry={
-    id:anticipatedId,year:s.year,tag:'地域',important:true,
-    kind:'building-built',buildingId:civic.candidate.id,
-    title:civic.candidate.civic.architectureStyle==='great-hall'
-     ?'河畔に大きな共同会堂が建てられる':'河畔に中庭を囲む共同施設が建てられる',
-    body:'寄り合いの営みと維持の余力が続き、使える土地に共同の建築が築かれた。',
-    causes:['長く続いた寄り合い','維持するための食糧と交易','空いていた地表敷地'],
-    relatedIds:[...new Set(civic.relatedIds)],
-   };
-   // appendが失敗しても、歴史イベントの片側だけを保存しない。
-   const nextSites=appendConfirmedCivicConstruction({
-    history:ledger.sites,siteIndex:0,year:s.year,
-    candidate:civic.candidate,housingBlocks:housingAt(s.housing,s.year,'river-bank').blocks,
-    records:[...s.history,event],
-   });
-   s.history.push(event);
-   ledger.sites=nextSites;
-  }
-  const river=siteAt(ledger.sites,0,s.year);
-  const proposal=proposeHousingConstruction({
-   history:s.housing,year:s.year,seed:s.seed,siteIndex:0,
-   population:local[0]?.population??0,buildings:river?.buildings??[],publicSpacePlots,
-  });
-  if(proposal.status==='built'){
-   const event=proposal.event;
-   const id=entry(s,'地域','河畔に住宅街区が築かれる',
-    'それまでの土地の使い方を残しつつ、住まいが新しく建てられた。',
-    ['住宅の必要性','確定済み施設と河川を避けた敷地'],true,
-    undefined,'housing-built',event.blockId);
-   s.housing={...s.housing,events:[...s.housing.events,{...event,causeRecordId:id}]};
-  }
-  // H3-Bは既存の住宅イベントだけを扱う。同年の建設街区は更新しない。
-  // 住宅ストック・敷地と人口の計算は独立。確定記録があるときだけ履歴を追記。
-  const life=proposeHousingLifecycle({
-   history:s.housing,year:s.year,siteId:'river-bank',
-   population:local[0]?.population??0,
-   coverage:local[0]?.coverage??0,
-   shortageYears:local[0]?.shortageYears??0,
-   hazard:local[0]?.hazard,
-  });
-  if(life){
-   const titles={
-    underused:'住宅街区の利用が減る',vacated:'住宅街区が空き家になる',
-    damaged:'住宅街区が損傷する',ruined:'住宅街区が廃墟となる',
-    repaired:'住宅街区が修繕される',reused:'住宅街区が再利用される',reoccupied:'住宅街区に人が戻る',
-    expanded:'住宅街区が増築される',built:'住宅街区が建設される',
-   };
-   const causes={
-    hazard:'確定された災害', 'prolonged-shortage':'長期の生活基盤の不足',
-    'repair-capacity':'修繕を支える環境の回復',
-    reoccupation:'住まいを再利用する条件の回復',
-   };
-   const id=entry(s,'地域',titles[life.kind],
-    '同じ場所に、以前からの住まいとその履歴が残っている。',
-    [causes[life.reason]],true,
-    life.causeRecordId?[life.causeRecordId]:undefined,
-    'housing-'+life.kind,life.blockId);
-   s.housing=appendHousingLifecycle(s.housing,s.year,life,id);
-  }
-  // D7-B: 当年の施設・住宅状態の後に判定し、土地と年代記を一括確定。
-  // 台帳の無い旧保存では新たな追跡や過去の空地を推測しない。
-  if(s.publicSpaces){
-   const id=s.year+'-'+s.history.length;
-   const communal=proposePublicSpaceProgression({year:s.year,siteIndex:0,seed:s.seed,
-    spaces:s.publicSpaces,housing:s.housing,sites:ledger.sites,
-    population:local[0]?.population??0,coverage:s.economy.districts[0]!.coverage,
-    shortageYears:local[0]?.shortageYears??0,recordId:id,
-    shortageRecordId:local[0]?.shortageId,
-   });
-   if(communal.status!=='hold'){
-    const kind=communal.status;
-    const reasons={
-     'shared-use':'寄り合いと集会所の利用、近隣の住まい、維持の余力が続いた',
-     'practice-lost':'寄り合いの担い手が途絶えた状態が8年続いた',
-     'anchor-unavailable':'集会所を使えない状態が8年続いた',
-     'homes-vacant':'利用中の住宅街区がない状態が8年続いた',
-     'prolonged-shortage':'食糧不足が8年以上続き、維持余力が失われた',
-     'use-returned':'寄り合いと集会所、住まいと維持の余力が回復した',
-    };
-    const event:RecordEntry={id,year:s.year,tag:'地域',important:true,
-     kind:'public-space-'+kind,publicSpaceId:communal.space.id,
-     title:kind==='established'?'河畔で寄り合いの空地が定められる':
-      kind==='overgrown'?'寄り合いの空地が草に覆われ始める':'かつての寄り合いの空地が再び使われる',
-     body:reasons[communal.reason]+'。土地の位置と、それまでの記録は残されている。',
-     causes:[reasons[communal.reason]],relatedIds:[...communal.relatedIds],
-    };
-    const records=[...s.history,event];
-    const next=kind==='established'?appendConfirmedPublicSpace({history:s.publicSpaces,
-     year:s.year,candidate:communal.space,buildings:siteAt(ledger.sites,0,s.year)!.buildings,
-     housingBlocks:housingAt(s.housing,s.year,'river-bank').blocks,records,
-    }):appendConfirmedPublicSpaceUse({history:s.publicSpaces,year:s.year,
-     spaceId:communal.space.id,kind,causeRecordId:id,records});
-    s.history.push(event);s.publicSpaces=next;
-   }
-  }
- }
  commitObservation(ledger,s.year,confirmedMetrics(s));
  if(s.year%10===0)s.samples.push({year:s.year,population:s.population});
  // Issue #40 D2c: the rule's episodes are committed once, after the year's ledgers (the legacy modes have none).

@@ -44,7 +44,7 @@ export function facilityAirspace(spec:Spec,plot:Plot,civic?:'great-hall'|'courty
 }
 /** The block as it stands right after the construction (parts [0, to)). */
 export function housingAirspace(spec:Spec,block:Parameters<typeof projectHousingBlock>[0]):AirspaceRect {
- const composed=projectHousingBlock(block,true);
+ const composed=projectHousingBlock(block);
  const b=bounds(g=>{for(const p of composed.roofParts)drawMiniature({rect:(x,y,w,h)=>g.rect(x,y,w,h)},spec,p.x,p.y,p.depth);});
  return above(b,block.footprint,block.footprint.y+block.footprint.depth);
 }
