@@ -76,7 +76,11 @@ CI ランナーはこの環境より遅い可能性があるため、タイム�
 
 ## 4. Node テスト全件
 
-（a2-3 のコミット時に記入）
+a2-3 の変更後、単独実行（`node --test tests/*.test.mjs`、ビルド後）：775件、合格775・失敗0・スキップ0、494秒。
+
+a2-2 終了時点の 778件から3件減った。内訳：退役スクリプトを import していたテストの削除（`coupled-comparison-timeline`、`history40-engine-variant`、`biome47-b1b` の2件）と、`ci-scope`・`ci-workflow-guard` の書き換えによる増減の合計。削除の理由は `docs/issue40-d5-2a2-retired-scripts.md` §5。
+
+参照C（7世界×3000年）は 4シャードとも全世界 ok・失敗0。ただし、実行中に作業途中のコミット（f4575d0）を作ったため、マージ照合ではシャード間の記録コミットが一致せず、メタデータ上の不一致が2件出た。b5215f0 から f4575d0 の間に `src`・`story`・`package*.json`・`tsconfig.json` の差分はない。作業ツリーがきれいな状態での再照合は a2-6 で行う。
 
 ## 5. 手動実行の手順
 
