@@ -88,6 +88,7 @@ export class E1BackgroundPanel {
   const close=h('button','e1-close','閉じる');close.type='button';close.onclick=()=>this.close(true);
   head.append(titles,close);root.append(head);
   root.append(h('p','e1-scope',v.scope));if(v.hint)root.append(h('p','e1-hint',v.hint));
+  for(const n of v.notes)root.append(h('p','e1-note e1-panel-note',n));
   if(v.cited){const s=h('section','e1-cited');s.append(h('h3',undefined,E1_TEXT.cited),this.list(v.cited));root.append(s);}
   for(const x of v.series){
    const s=h('section','e1-series');s.dataset.series=x.id;
@@ -97,14 +98,15 @@ export class E1BackgroundPanel {
     const b=q.self?h('span','e1-year e1-here',`${fmt(q.year)}年`):h('button','e1-year',`${fmt(q.year)}年`);
     if(b instanceof HTMLButtonElement){b.type='button';b.onclick=()=>this.go(q.id);}else b.setAttribute('aria-current','true');
     b.dataset.record=q.id;years.append(b);});
-   s.append(years,h('p','e1-note',x.groupingNote));
+   s.append(years);
    if(x.bare)s.append(h('p','e1-empty',x.bare));
    if(x.citing){s.append(h('h4',undefined,E1_TEXT.citing),this.list(x.citing));}
-   if(x.samePeriod){s.append(h('h4',undefined,E1_TEXT.samePeriod),h('p','e1-note',E1_TEXT.samePeriodNote),this.list(x.samePeriod));}
-   s.append(h('h4',undefined,E1_TEXT.later),h('p','e1-basic',x.later.sentence));
-   if(x.later.list){s.append(h('p','e1-note',E1_TEXT.laterNote),this.list(x.later.list));}
+   if(x.samePeriod){s.append(h('h4',undefined,E1_TEXT.samePeriod),this.list(x.samePeriod));}
+   // the period after the last shortage record stays (a period, not an absence of shortage); an empty list is left out
+   if(x.later.sentence!==null||x.later.list){s.append(h('h4',undefined,E1_TEXT.later));if(x.later.sentence!==null)s.append(h('p','e1-basic',x.later.sentence));}
+   if(x.later.list){s.append(h('p','e1-note',E1_TEXT.laterScope),this.list(x.later.list));}
+   if(!x.episodes.length){root.append(s);continue;}
    const ep=h('section','e1-episodes');ep.append(h('h4',undefined,E1_TEXT.episodes));
-   if(!x.episodes.length)ep.append(h('p','e1-empty',E1_TEXT.noEpisode));
    for(const e of x.episodes){ep.append(h('p','e1-basic',e.heading));const ul=h('ul','e1-steps');ul.dataset.episode=e.id;
     for(const t of e.steps){const li=h('li');li.append(h('time',undefined,`${fmt(t.year)}年`),document.createTextNode(t.label));ul.append(li);}ep.append(ul);}
    s.append(ep);root.append(s);

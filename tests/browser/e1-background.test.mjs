@@ -16,7 +16,7 @@ import {createNewArchitectureWorld} from '../../dist/story/new-world.js';
 import {advanceArchitectureWorld} from '../../dist/architecture/production-v1.js';
 import {prepareWorldSaveV11} from '../../dist/story/world-save-v11.js';
 import {associationsE1,e1RoleOf} from '../../dist/story/association-e1.js';
-import {seriesOfRecord,LIST_INITIAL} from '../../dist/ui/e1-background-model.js';
+import {seriesOfRecord,LIST_INITIAL,e1BackgroundView,E1_TEXT} from '../../dist/ui/e1-background-model.js';
 import {architectureProductionSession} from '../../dist/story/world-view.js';
 import {historicalSourceOf,historicalTargetsAt,historicalSiteIds} from '../../dist/story/historical-records.js';
 
@@ -98,14 +98,17 @@ test('open from the card: modal panel, scope of Y, no record after Y, citation v
  assert.equal(p.hint,'後の年を観測すると、その時点までの記録を辿ることができます。','a past year: the hint, once');
  assert.equal((p.text.match(/後の年を観測すると/g)??[]).length,1);
  for(const id of p.records)assert.ok(yearOf(id)<=r.year,`${id} is not after Y`);
- for(const h of ['この記録が引用している記録','この不足を引用する記録','同じ時期・同じ地区の記録','この後の記録','エピソード（別の記録）'])assert.ok(p.text.includes(h),h);
- assert.ok(p.text.includes('不足の記録を引用していません。この連なりとの関係は、記録には示されていません。'));
+ for(const h of ['この記録が引用している記録','この不足を引用する記録','同じ時期・同じ地区の記録（引用なし）','エピソード（別の記録）'])assert.ok(p.text.includes(h),h);
+ // D5-2c-2 (§37 Q8): the notes once at the top; 「この後の記録」 only when the model has a period or records after the last shortage
+ for(const n of [E1_TEXT.groupingNote,E1_TEXT.relationNote])assert.equal(p.text.split(n).length-1,1,n);
+ const model=e1BackgroundView(associationsE1(state,r.year),r.id,state.history,END);
+ assert.equal(p.text.includes('この後の記録'),model.series.some(x=>x.later.sentence!==null||x.later.list!==null),'the later part follows the model');
  assert.doesNotMatch(p.text.replace(/\n.*(続く|戻る|再利用).*$/gm,''),/回復|成功|失敗|解決/);
  assert.equal(await page.evaluate(()=>document.getElementById('e1-panel').matches(':modal')),true);
  assert.equal((await focused(page)).cls.includes('e1-close'),true,'the focus is in the panel');
  assert.equal(await page.evaluate(()=>document.querySelectorAll('dialog.e1-panel').length),1,'one panel');
  // the same-period list carries no direction
- assert.equal(await page.evaluate(()=>{const h=[...document.querySelectorAll('#e1-panel h4')].find(x=>x.textContent==='同じ時期・同じ地区の記録');let n=h?.nextElementSibling,t='';while(n&&n.tagName!=='H4'){t+=n.textContent;n=n.nextElementSibling;}return /の不足を引用(?!していません)/.test(t);}),false);
+ assert.equal(await page.evaluate(()=>{const h=[...document.querySelectorAll('#e1-panel h4')].find(x=>x.textContent==='同じ時期・同じ地区の記録（引用なし）');let n=h?.nextElementSibling,t='';while(n&&n.tagName!=='H4'){t+=n.textContent;n=n.nextElementSibling;}return /の不足を引用(?!していません)/.test(t);}),false);
  await page.keyboard.press('Escape');
  assert.equal(await panel(page),null);
  assert.equal((await focused(page)).entry,`card:${r.id}`,'the focus is back on the entry');

@@ -14,8 +14,8 @@ const lookup=s=>{const m=new Map(s.history.map(r=>[r.id,r]));return id=>m.get(id
 const role=(s,r,Y)=>e1RoleOf(r,Y,lookup(s));
 const relation=(s,r,Y)=>seriesOfRecord(associationsE1(s,Y),r.id)?.role??null;
 /** Every string the model itself writes (record titles excluded). */
-const ownText=v=>{const out=[v.title,v.scope,v.hint??'',...(v.cited?v.cited.items.map(i=>i.note):[])];
- for(const s of v.series){out.push(s.heading,s.basic,s.groupingNote,s.bare??'',s.later.sentence);
+const ownText=v=>{const out=[v.title,v.scope,v.hint??'',...v.notes,...(v.cited?v.cited.items.map(i=>i.note):[])];
+ for(const s of v.series){out.push(s.heading,s.basic,s.bare??'',s.later.sentence??'');
   for(const l of [s.citing,s.samePeriod,s.later.list])if(l)out.push(l.empty,...l.items.map(i=>i.note));
   for(const e of s.episodes)out.push(e.heading,...e.steps.map(t=>t.label));}
  return out.join('\n');};
@@ -66,7 +66,7 @@ test('directions, separation, the series of each citation, and no claim in the m
  for(const x of b.series){const self=x.citing.items.find(i=>i.id===cross.id);assert.equal(self.note,E1_TEXT.self);}
  const fromShortage=e1BackgroundView(v,c.id,s.history,300).series[0];
  assert.match(fromShortage.citing.items[0].note,/^選択 · 105年の不足を引用$/);
- assert.deepEqual(fromShortage.samePeriod.items.map(i=>i.id),[]);
+ assert.equal(fromShortage.samePeriod,null,'D5-2c-2 (§37 Q8): an empty list is left out with its heading');
  const fromA=e1BackgroundView(v,a.id,s.history,300);
  assert.equal(fromA.series[0].shortages[0].self,true);
  assert.doesNotMatch(ownText(b)+ownText(fromA),NO_VERDICT);
@@ -103,7 +103,7 @@ test('a bare series is one quiet line; lists show 6 and the opened record, the r
 });
 
 test('the approved episode names (display only)', () => {
- assert.deepEqual(EPISODE_KIND_LABELS,{food:'食糧',trade:'交易',recovery:'被害と復旧',society:'共同体の変化'});
+ assert.deepEqual(EPISODE_KIND_LABELS,{food:'食糧',trade:'交易',recovery:'被害と修繕',society:'共同体の変化'});
  assert.deepEqual(EPISODE_STATUS_LABELS,{active:'継続中',resolved:'終結',abandoned:'打ち切り'});
  assert.deepEqual(EPISODE_STEP_LABELS,{started:'始まり',reassessed:'見直し','response-started':'対応の開始','response-failed':'対応の途絶','response-changed':'対応の変更',resolved:'終結',abandoned:'打ち切り'});
 });
@@ -119,4 +119,21 @@ test('a real world (seed 3): the entry decision equals the E1 relation for every
     for(const x of bg.series)for(const l of [x.citing,x.samePeriod,x.later.list])if(l)for(const i of l.items)assert.ok(i.year<=Y);}}}
  assert.ok(checked>5000&&entries>1000,`checked ${checked}, entries ${entries}`);
  assert.equal(createHash('sha256').update(JSON.stringify(s)).digest('hex'),before);
+});
+
+test('D5-2c-2 (§37 Q2, Q8): the notes once at the top; an observed-year sentence is left out; display titles from the page', () => {
+ const a=short(100,'川辺'),cite=rec(104,'川辺へ住まいを移す人々',{body:'丘陵から、受け入れ余力のある川辺へ、この年は4人が移った。',relatedIds:[a.id]});
+ const s=state([a,cite]),v=associationsE1(s,100),before=JSON.stringify(v);
+ const bg=e1BackgroundView(v,a.id,s.history,300,r=>'表示:'+r.title);
+ assert.deepEqual(bg.notes,[E1_TEXT.groupingNote,E1_TEXT.relationNote]);
+ assert.match(E1_TEXT.groupingNote,/連なりは、不足が続いた期間を表すものではありません。/);
+ assert.match(E1_TEXT.groupingNote,/同じ地区に不足の記録が二つある場合、その間には食糧が必要量の9割以上に達した年があります。/);
+ assert.match(E1_TEXT.groupingNote,/記録の間が空いていても、不足がなかったとは限りません。/);
+ assert.doesNotMatch(E1_TEXT.groupingNote,/不足のない年/);
+ assert.equal(bg.series[0].later.sentence,null,'the last shortage is the observed year: nothing but the year again');
+ assert.equal(bg.subtitle,'世界暦 100年 · 表示:川辺の食糧不足が続く');
+ const later=e1BackgroundView(associationsE1(s,300),a.id,s.history,300,r=>'表示:'+r.title);
+ assert.match(later.series[0].later.sentence,/最後の不足の記録から200年/,'a period is kept');
+ assert.equal(JSON.stringify(v),before,'E1 itself is read, not changed');
+ assert.equal(JSON.stringify(associationsE1(s,100)),before,'E1 reads the canonical records');
 });
