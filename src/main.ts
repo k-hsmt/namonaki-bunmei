@@ -7,6 +7,7 @@ import {askSaveDialog,sizeLabel} from './ui/save-dialog.js';
 import {associationsE1,e1RoleOf} from './story/association-e1.js';
 import {e1BackgroundView} from './ui/e1-background-model.js';
 import {E1BackgroundPanel,e1EntryButton} from './ui/e1-background-panel.js';
+import {HistoryText,presentPending,housingChangeLabel,HISTORY_TEXT} from './ui/history-text.js';
 import {architectureProductionSession,worldTerrainDevelopmentAtYear,advanceWorldSessionAsync,chooseWorldSessionAsync,observeWorldSession,drawWorldSession,worldArchitectureChronicle,worldStreetscapeAt,type WorldSession} from './story/world-session.js';
 import type {RecordEntry} from './story/engine.js';
 import {siteAt} from './story/settlement-history.js';
@@ -85,9 +86,18 @@ function inspect(year:number,record?:RecordEntry){stop();graphCandidate=null;vie
 let observedYear=0;
 const e1Panel=new E1BackgroundPanel(id=>{const r=state.history.find(x=>x.id===id);if(r)inspect(r.year,r);});
 const recordById=(id:string)=>state.history.find(r=>r.id===id);
+/**
+ * Issue #40 D5-2c-2: the display wording (ui/history-text). The lookups live for one state and one length of its history
+ * (a new state or a new record makes a new one); nothing of it is stored, and the records stay as they were generated.
+ */
+let drawing:{state:object;length:number;text:HistoryText}|null=null;
+function historyText():HistoryText{
+ if(!drawing||drawing.state!==state||drawing.length!==state.history.length)drawing={state,length:state.history.length,text:new HistoryText(state.history,state.housing?.events)};
+ return drawing.text;
+}
 function openBackground(recordId:string,opener:HTMLElement){
  stop();const y=observedYear;
- const view=e1BackgroundView(associationsE1(state,y),recordId,state.history,lastObservedYear(state));if(!view)return;
+ const text=historyText(),view=e1BackgroundView(associationsE1(state,y),recordId,state.history,lastObservedYear(state),r=>text.title(r));if(!view)return;
  e1Panel.show(view,{state,year:y,entryKey:opener.dataset.e1Entry!,opener});
 }
 function e1Entry(key:string,record:RecordEntry,y:number,lookup:(id:string)=>RecordEntry|undefined):HTMLButtonElement|null {
@@ -148,7 +158,7 @@ function renderGraph(y:number,confirmedYear:number){
   else plot.append(svg('path',{d:drawn.map((p,i)=>`${i?'L':'M'}${x(p.year).toFixed(1)} ${yv(p.value).toFixed(1)}`).join(''),class:'line'}));}
  // Chronicle records marked important, grouped per 4px column so every marker stays visible.
  const groups=new Map<number,{year:number;count:number;titles:string[]}>();
- for(const m of recordMarkers(state,win.from,win.to)){const col=Math.round(x(m.year)/4);const g=groups.get(col);if(g){g.count+=m.count;g.titles.push(...m.records.map(r=>`${m.year}年 ${r.title}`));}else groups.set(col,{year:m.year,count:m.count,titles:m.records.map(r=>`${m.year}年 ${r.title}`)});}
+ for(const m of recordMarkers(state,win.from,win.to)){const col=Math.round(x(m.year)/4);const g=groups.get(col);if(g){g.count+=m.count;g.titles.push(...m.records.map(r=>`${m.year}年 ${historyText().title(r)}`));}else groups.set(col,{year:m.year,count:m.count,titles:m.records.map(r=>`${m.year}年 ${historyText().title(r)}`)});}
  for(const g of groups.values()){const mark=svg('line',{x1:x(g.year),x2:x(g.year),y1:PLOT.bottom+3,y2:PLOT.bottom+11,class:'marker','data-year':g.year});mark.append(svg('title',{},`記録 ${g.count}件：${g.titles.slice(0,3).join('、')}${g.titles.length>3?' ほか':''}`));plot.append(mark);}
  const pin=(year:number,cls:string)=>{if(year<win.from||year>win.to)return;const o=observeCivilizationMetrics(state,year);plot.append(svg('line',{x1:x(year),x2:x(year),y1:PLOT.top,y2:PLOT.bottom,class:cls}));if(o)plot.append(svg('circle',{cx:x(year),cy:yv(o[key]),r:3.5,class:cls+'-point'}));};
  pin(y,'observed');if(graphCandidate!==null&&graphCandidate!==y)pin(graphCandidate,'candidate');
@@ -159,7 +169,7 @@ function renderGraph(y:number,confirmedYear:number){
  const input=el('civ-graph-year') as HTMLInputElement;input.max=String(confirmedYear);if(document.activeElement!==input)input.value=String(graphCandidate??y);
  const c=graphCandidate,candidateLine=el('civ-graph-candidate');
  if(c===null)candidateLine.textContent='マウスではグラフを押した年へ移動します。タッチや年の入力では、候補を選んでから「この年を観測」で移動します。';
- else {const o=observeCivilizationMetrics(state,c),records=state.history.filter(r=>r.year===c&&r.important);candidateLine.textContent=`候補：世界暦 ${format(c)}年 · ${o?formatMetricValue(key,o[key]):'記録なし'}${records.length?` · この年の記録 ${records.length}件：${records.slice(0,2).map(r=>r.title).join('、')}`:''}`;}
+ else {const o=observeCivilizationMetrics(state,c),records=state.history.filter(r=>r.year===c&&r.important);candidateLine.textContent=`候補：世界暦 ${format(c)}年 · ${o?formatMetricValue(key,o[key]):'記録なし'}${records.length?` · この年の記録 ${records.length}件：${records.slice(0,2).map(r=>historyText().title(r)).join('、')}`:''}`;}
 }
 /** The common entry of graph observation: a confirmed year only; stops automatic progress; does not scroll. */
 /** `record` (Issue #39 D3): the chronicle entry to show for that year, when the caller knows the exact one. */
@@ -272,14 +282,15 @@ function renderInspector(y:number,siteIndex:number){
   // D3: each confirmed change opens its own year through the common observation entry (#29), with its chronicle entry
   const records=new Map(state.history.map(r=>[r.id,r]));
   for(const c of s.history){const li=document.createElement('li'),text=document.createElement('div'),time=document.createElement('time');time.textContent=`世界暦 ${format(c.year)}年`;
-   text.append(time,document.createTextNode(`${c.label} · ${c.condition}`));li.append(text);
+   const label=c.sourceKind==='housing-event'?housingChangeLabel(c.kind,c.label):c.label;
+   text.append(time,document.createTextNode(`${label} · ${c.condition}`));li.append(text);
    const record=c.linkedChronicleId?records.get(c.linkedChronicleId):undefined;
-   if(record){const note=document.createElement('span');note.className='chronicle';note.textContent=`年代記：${record.title}`;text.append(note);}
+   if(record){const note=document.createElement('span');note.className='chronicle';note.textContent=`年代記：${historyText().title(record)}`;text.append(note);}
    const here=c.year===y,go=document.createElement('button');go.type='button';go.className='textbutton inspector-go';go.dataset.source=c.sourceId;
    go.textContent=here?'この年を観測中':'この年の風景を見る';
    // aria-disabled, not disabled: the row just moved to keeps the keyboard focus
    go.setAttribute('aria-disabled',String(here||busy));
-   go.setAttribute('aria-label',here?`世界暦${c.year}年を観測中`:`世界暦${c.year}年の風景を見る（${c.label}）`);
+   go.setAttribute('aria-label',here?`世界暦${c.year}年を観測中`:`世界暦${c.year}年の風景を見る（${label}）`);
    go.onclick=()=>{if(busy||c.year===y)return;observeYear(c.year,record);
     // keep the keyboard where it was: the same change's row, rebuilt for the new year
     (document.querySelector(`#inspector-history button[data-source="${CSS.escape(c.sourceId)}"]`) as HTMLButtonElement|null)?.focus();};
@@ -319,7 +330,7 @@ function renderCompare(y:number){
  const full=selected?historicalSubjectAt(source,selected,confirmed):null;events.hidden=!full||full.presence!=='recorded';
  if(full&&full.presence==='recorded'){
   const options:[number,string][]=[];const years=new Set(full.history.map(h=>h.year));
-  for(const h of full.history){if(h.year-1>=0&&!years.has(h.year-1))options.push([h.year-1,`世界暦 ${format(h.year-1)}年 · ${h.label}の前年`]);options.push([h.year,`世界暦 ${format(h.year)}年 · ${h.label}`]);}
+  for(const h of full.history){const label=h.sourceKind==='housing-event'?housingChangeLabel(h.kind,h.label):h.label;if(h.year-1>=0&&!years.has(h.year-1))options.push([h.year-1,`世界暦 ${format(h.year-1)}年 · ${label}の前年`]);options.push([h.year,`世界暦 ${format(h.year)}年 · ${label}`]);}
   const key=JSON.stringify(options);
   if(select.dataset.key!==key){select.dataset.key=key;select.replaceChildren(new Option(`（${full.name}の記録から選ぶ）`,''),...options.map(([v,t])=>new Option(t,String(v))));}
   select.value=options.some(([v])=>v===c.comparison)?String(c.comparison):'';
@@ -438,28 +449,38 @@ function render(){
  el('rewind-label').textContent=`${format(y)}年 / 現在 ${format(confirmedYear)}年`;
  el('chapter').textContent=chapter(observedRecords);el('year').textContent=`世界暦 ${format(viewingPast?y:state.year)}年${!viewingPast&&state.pending?'（未確定）':''}`;
  el('kind').textContent=!viewingPast&&state.pending?'分かれ道':active.tag;
- el('headline').textContent=!viewingPast&&state.pending?'歴史に、ひとつの選択が訪れる。':active.title;
- el('story').textContent=!viewingPast&&state.pending?'この時代に暮らす人々には、それぞれ違う考えがある。どの選択にも、確かな未来は約束されていない。':active.body;
+ const text=historyText(),shown=text.text(active),pendingText=state.pending?presentPending(state.pending,text):null;
+ el('headline').textContent=!viewingPast&&pendingText?pendingText.headline:shown.title;
+ el('story').textContent=!viewingPast&&pendingText?pendingText.body:shown.body;
  el('event-number').textContent=`記録 ${String(state.history.indexOf(active)+1).padStart(2,'0')}`;
- el('causes').replaceChildren();if(viewingPast||!state.pending)for(const c of active.causes){const s=document.createElement('span');s.textContent=c;el('causes').append(s);}
+ // D5-2c-2 (§37 Q4): the causes and the cited records are two parts with their own headings, never one line
+ el('causes').replaceChildren();
  if(viewingPast||!state.pending){
-  for(const id of active.relatedIds??[]){
-   const related=observedRecords.find(record=>record.id===id);
-   if(!related)continue;
-   const link=document.createElement('button');
-   link.type='button';
-   link.className='textbutton';
-   link.textContent=`${format(related.year)}年 · ${related.title}`;
-   link.onclick=()=>inspect(related.year,related);
-   el('causes').append(link);
-  }
+  if(shown.causes.length){const part=document.createElement('div');part.className='cause-part';part.dataset.part='causes';
+   const head=document.createElement('h4');head.textContent=HISTORY_TEXT.causesHeading;part.append(head);
+   for(const c of shown.causes){const span=document.createElement('span');span.className='cause';span.textContent=c;part.append(span);}
+   el('causes').append(part);}
+  const relations=text.relations(active).flatMap(x=>{const related=observedRecords.find(record=>record.id===x.recordId);return related?[{x,related}]:[];});
+  if(relations.length){const part=document.createElement('div');part.className='cause-part';part.dataset.part='relations';
+   const head=document.createElement('h4');head.textContent=HISTORY_TEXT.relationsHeading;const ul=document.createElement('ul');ul.className='relation-list';
+   for(const {x,related} of relations){const li=document.createElement('li');li.dataset.relation=x.kind;
+    const link=document.createElement('button');link.type='button';link.className='textbutton relation-link';link.dataset.record=related.id;
+    link.textContent=`${format(related.year)}年 · ${text.title(related)}`;link.onclick=()=>inspect(related.year,related);
+    const kind=document.createElement('span');kind.className='relation-kind';kind.textContent=x.label;
+    li.append(kind,link);ul.append(li);}
+   part.append(head,ul);el('causes').append(part);}
  }
  {const entry=(viewingPast||!state.pending)?e1Entry(`card:${active.id}`,active,y,recordById):null;el('e1-entry').replaceChildren(...(entry?[entry]:[]));el('e1-entry').hidden=!entry;}
  slot.hidden=viewingPast||!state.pending;
  el('step').toggleAttribute('disabled',busy||Boolean(state.pending)&&!viewingPast);
  el('play').toggleAttribute('disabled',busy);
  el('step').innerHTML=viewingPast?'現在に戻る <span>→</span>':'時を進める <span>→</span>';
- if(state.pending){el('question').textContent=state.pending.question;el('context').textContent=state.pending.context;el('options').replaceChildren();state.pending.options.forEach((o,i)=>{const b=document.createElement('button');b.className='option';const strong=document.createElement('strong');strong.textContent=o.label;const small=document.createElement('span');small.textContent=o.description;b.append(strong,small);b.disabled=busy;b.onclick=()=>void resolvePending(i);el('options').append(b);});}
+ if(state.pending&&pendingText){el('question').textContent=pendingText.question;el('context').textContent=state.pending.context;el('options').replaceChildren();
+  // D5-2c-2 (§37 Q5): the act and the direction of its effect on the indicators; the choice is still made by its index
+  const note=document.createElement('p');note.className='effect-note';note.textContent=pendingText.note;el('options').append(note);
+  for(const o of pendingText.options){const i=o.index,b=document.createElement('button');b.className='option';const strong=document.createElement('strong');strong.textContent=o.label;const small=document.createElement('span');small.textContent=o.action;b.append(strong,small);
+   if(o.effects.length){const fx=document.createElement('span');fx.className='option-effects';fx.textContent=o.effects.map(f=>`${f.name} ${f.mark}`).join('　');fx.setAttribute('aria-label','作用の方向：'+o.effects.map(f=>`${f.name}${f.direction==='up'?'を増やす':'を減らす'}`).join('、'));b.append(fx);}
+   b.disabled=busy;b.onclick=()=>void resolvePending(i);el('options').append(b);}}
  const memory=memoryOf(state);
  const list=el('legacies-list');list.replaceChildren();
  const visibleKinds=new Map<string,{strength:number;established:number}>();
@@ -477,7 +498,7 @@ function render(){
  const rebuilds=new Map<string,string[]>();for(const n of worldArchitectureChronicle(world))rebuilds.set(n.afterRecordId,[...(rebuilds.get(n.afterRecordId)??[]),n.title]);
  for(const e of [...records].reverse()){
   for(const title of rebuilds.get(e.id)??[]){const li=document.createElement('li');li.tabIndex=0;li.className='architecture-note';const time=document.createElement('time');time.textContent=`世界暦 ${format(e.year)}年  ·  建築`;li.append(time,document.createTextNode(title));li.title='この年代の情景を見る';li.onclick=()=>inspect(e.year,e);li.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();inspect(e.year,e);}};ol.append(li);}
-  const li=document.createElement('li');li.tabIndex=0;li.dataset.record=e.id;li.classList.toggle('active',viewingPast&&active.id===e.id);const time=document.createElement('time');time.textContent=`世界暦 ${format(e.year)}年  ·  ${e.tag}`;li.append(time,document.createTextNode(e.title));li.title='この年代の情景を見る';li.onclick=()=>inspect(e.year,e);li.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();inspect(e.year,e);}};ol.append(li);}
+  const li=document.createElement('li');li.tabIndex=0;li.dataset.record=e.id;li.classList.toggle('active',viewingPast&&active.id===e.id);const time=document.createElement('time');time.textContent=`世界暦 ${format(e.year)}年  ·  ${e.tag}`;li.append(time,document.createTextNode(text.title(e)));li.title='この年代の情景を見る';li.onclick=()=>inspect(e.year,e);li.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();inspect(e.year,e);}};ol.append(li);}
  el('toggle-all').textContent=expanded?'最近の5件だけ見る −':`過去の記録をすべて見る ＋（${confirmedRecords.length}件）`;
  renderInspector(y,siteIndex);
  e1Panel.sync(state,y);
