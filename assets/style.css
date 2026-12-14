@@ -84,3 +84,37 @@
 /* Issue #39: with the 調べる button the controls no longer fit one line on the narrowest phones; wrap instead of overflowing */
 .scene-controls{flex-wrap:wrap;row-gap:0}
 .save-dialog{max-width:min(520px,calc(100vw - 32px));border:1px solid #d6ded5;border-radius:3px;padding:22px 24px;color:#2e332f;background:#fffefb}.save-dialog::backdrop{background:#2d372033}.save-dialog h3{font-family:Georgia,"Yu Mincho",serif;font-weight:500;font-size:18px;margin:0 0 12px}.save-dialog p{font-size:13px;line-height:1.9;white-space:pre-line;color:#4b544d}.save-dialog ul{list-style:none;padding:0;margin:12px 0}.save-dialog li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px;border-top:1px solid #eeede6;padding:6px 0}.save-dialog li span{flex:1 1 200px;overflow-wrap:anywhere}
+
+/* Issue #40 D5-2b-2: 「この記録の背景」 (design §33 Q1). One modal panel: a drawer from the right on a wide screen, a sheet from the bottom on a narrow one. */
+.e1-entry-row{margin:14px 0 0}
+.e1-entry{min-height:44px;padding:6px 4px;text-decoration:underline;text-underline-offset:3px}
+.inspector-subject li .e1-entry{display:inline-flex;align-items:center;margin-left:4px}
+dialog.e1-panel{position:fixed;inset:0 0 0 auto;margin:0;width:min(420px,100vw);max-width:100vw;height:100dvh;max-height:100dvh;box-sizing:border-box;padding:0 20px max(28px,env(safe-area-inset-bottom));border:0;border-left:1px solid #e1dfd5;background:#fffefb;color:#2e332f;box-shadow:-12px 0 40px #2d37201a;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
+dialog.e1-panel::backdrop{background:#2d37200f}
+.e1-content{font-size:13px;line-height:1.75;overflow-wrap:anywhere}
+.e1-head{position:sticky;top:0;z-index:1;background:#fffefb;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 0 8px;border-bottom:1px solid #e1dfd5}
+.e1-head h2{margin:0;font-size:15px;font-weight:600}
+.e1-of{margin:2px 0 0;color:#6d6f68;font-size:12px}
+.e1-close{flex:none;min-height:44px;min-width:64px;background:none;border:1px solid #d9d6c8;border-radius:3px;color:#52695d;font:inherit;font-size:13px;cursor:pointer}
+.e1-scope{color:#6d6f68;font-size:12px;margin:10px 0 0}
+.e1-hint{color:#6d6f68;font-size:12px;margin:2px 0 0}
+.e1-content h3{font-size:14px;margin:18px 0 2px;font-weight:600}
+.e1-content h4{font-size:12px;margin:14px 0 2px;color:#5c5f57;font-weight:600}
+.e1-content p{margin:2px 0}
+.e1-note{color:#76786f;font-size:12px}
+.e1-empty{color:#6d6f68;font-size:12px}
+.e1-cited{padding-bottom:6px;border-bottom:1px solid #e1dfd5}
+.e1-list,.e1-steps{list-style:none;margin:2px 0;padding:0}
+.e1-rec{display:block;width:100%;box-sizing:border-box;text-align:left;background:none;border:0;border-bottom:1px solid #efede5;padding:6px 2px;min-height:44px;font:inherit;color:inherit}
+button.e1-rec{cursor:pointer}
+button.e1-rec:hover,button.e1-rec:focus-visible{background:#f6f4ed}
+.e1-self{box-shadow:inset 3px 0 0 #b9b39a;padding-left:8px}
+.e1-rec time,.e1-steps time{color:#76786f;font-variant-numeric:tabular-nums;margin-right:6px}
+.e1-tag{display:block;color:#76786f;font-size:11px}
+.e1-years{margin:4px 0}
+.e1-year{background:none;border:0;padding:4px 2px;min-height:36px;font:inherit;color:#52695d;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.e1-here{font-weight:700;color:#2e332f;cursor:default;text-decoration:none}
+.e1-more{min-height:44px;padding:6px 2px}
+.e1-episodes{margin-top:16px;padding:8px 12px;background:#f4f2ea;border-radius:3px}
+.e1-episodes h4{margin-top:2px}
+@media(max-width:600px){dialog.e1-panel{inset:auto 0 0 0;width:100vw;height:auto;max-height:min(72dvh,calc(100dvh - env(safe-area-inset-top) - 24px));border-left:0;border-top:1px solid #e1dfd5;border-radius:10px 10px 0 0;box-shadow:0 -12px 40px #2d372026;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}}

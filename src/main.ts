@@ -4,6 +4,9 @@ import {lastObservedYear,memoryOf,legacyNames} from './story/civilization-state-
 import {inspectWorldSlots,openWorldSaveText,prepareCheckedWorldSave,writeCheckedWorldSave,currentSlotOpens,rawSlotFile,deleteOldSlots,OldWorldSaveError,WorldSaveTooLargeError,WORLD_SAVE_V11_KEY} from './story/production-storage.js';
 import {restoreWorldSaveV11} from './story/world-save-v11.js';
 import {askSaveDialog,sizeLabel} from './ui/save-dialog.js';
+import {associationsE1,e1RoleOf} from './story/association-e1.js';
+import {e1BackgroundView} from './ui/e1-background-model.js';
+import {E1BackgroundPanel,e1EntryButton} from './ui/e1-background-panel.js';
 import {architectureProductionSession,worldTerrainDevelopmentAtYear,advanceWorldSessionAsync,chooseWorldSessionAsync,observeWorldSession,drawWorldSession,worldArchitectureChronicle,worldStreetscapeAt,type WorldSession} from './story/world-session.js';
 import type {RecordEntry} from './story/engine.js';
 import {siteAt} from './story/settlement-history.js';
@@ -74,6 +77,22 @@ function chapter(entries:RecordEntry[]){
 }
 function format(v:number){return new Intl.NumberFormat('ja-JP').format(Math.round(v));}
 function inspect(year:number,record?:RecordEntry){stop();graphCandidate=null;viewedYear=year;active=record??[...state.history].reverse().find(e=>e.year<=year)??state.history[0]!;render();document.querySelector('.paper')!.scrollIntoView({behavior:'smooth',block:'start'});}
+/**
+ * Issue #40 D5-2b-2 (design §33): 「この記録の背景」. The entry is decided without E1 (e1RoleOf); E1 at the observed year is
+ * derived only when the panel opens, and dropped with it. Following a record goes through inspect() (its year becomes
+ * the observed year). Opening stops automatic progress, as inspect() does; any later change of world or year closes it.
+ */
+let observedYear=0;
+const e1Panel=new E1BackgroundPanel(id=>{const r=state.history.find(x=>x.id===id);if(r)inspect(r.year,r);});
+const recordById=(id:string)=>state.history.find(r=>r.id===id);
+function openBackground(recordId:string,opener:HTMLElement){
+ stop();const y=observedYear;
+ const view=e1BackgroundView(associationsE1(state,y),recordId,state.history,lastObservedYear(state));if(!view)return;
+ e1Panel.show(view,{state,year:y,entryKey:opener.dataset.e1Entry!,opener});
+}
+function e1Entry(key:string,record:RecordEntry,y:number,lookup:(id:string)=>RecordEntry|undefined):HTMLButtonElement|null {
+ return e1RoleOf(record,y,lookup)?e1EntryButton(key,b=>openBackground(record.id,b)):null;
+}
 /**
  * Issue #36 D3 (Human decisions after D1c): a step to a later confirmed year blends a changed season over 250 ms; at the
  * fast and rapid speeds the whole observation (scene and year label together) is redrawn at most every 1400 ms, showing
@@ -264,7 +283,9 @@ function renderInspector(y:number,siteIndex:number){
    go.onclick=()=>{if(busy||c.year===y)return;observeYear(c.year,record);
     // keep the keyboard where it was: the same change's row, rebuilt for the new year
     (document.querySelector(`#inspector-history button[data-source="${CSS.escape(c.sourceId)}"]`) as HTMLButtonElement|null)?.focus();};
-   li.append(go);ol.append(li);}
+   li.append(go);
+   const entry=record?e1Entry(`inspector:${c.sourceId}`,record,y,id=>records.get(id)):null;if(entry)li.append(entry);
+   ol.append(li);}
  }
  const records=historicalTargetsAt(source,siteId,y),shownList=el('inspector-visible'),hiddenList=el('inspector-hidden');shownList.replaceChildren();hiddenList.replaceChildren();
  for(const s of records){const b=textButton(s.title+(s.presence==='unsupported'?'（結び付け不可）':''),Boolean(selected&&sameHistoricalTarget(s.ref,selected)),()=>selectTarget(s.ref));(visible(s.ref)?shownList:hiddenList).append(b);}
@@ -375,7 +396,7 @@ function render(){
  const seasonTransition=stepTransition;stepTransition=0;lastStepRender=Date.now();
  const confirmedYear=lastObservedYear(state);
  const viewingPast=viewedYear!==null;
- const y=viewingPast?viewedYear!:confirmedYear;
+ const y=viewingPast?viewedYear!:confirmedYear;observedYear=y;
  const legacy=state.observation?.legacy;
  const estimating=legacy!==null&&legacy!==undefined&&y<=legacy.year;
  const history=estimating?state.history.slice(0,legacy.historyCount):state.history;
@@ -433,6 +454,7 @@ function render(){
    el('causes').append(link);
   }
  }
+ {const entry=(viewingPast||!state.pending)?e1Entry(`card:${active.id}`,active,y,recordById):null;el('e1-entry').replaceChildren(...(entry?[entry]:[]));el('e1-entry').hidden=!entry;}
  slot.hidden=viewingPast||!state.pending;
  el('step').toggleAttribute('disabled',busy||Boolean(state.pending)&&!viewingPast);
  el('play').toggleAttribute('disabled',busy);
@@ -455,9 +477,10 @@ function render(){
  const rebuilds=new Map<string,string[]>();for(const n of worldArchitectureChronicle(world))rebuilds.set(n.afterRecordId,[...(rebuilds.get(n.afterRecordId)??[]),n.title]);
  for(const e of [...records].reverse()){
   for(const title of rebuilds.get(e.id)??[]){const li=document.createElement('li');li.tabIndex=0;li.className='architecture-note';const time=document.createElement('time');time.textContent=`世界暦 ${format(e.year)}年  ·  建築`;li.append(time,document.createTextNode(title));li.title='この年代の情景を見る';li.onclick=()=>inspect(e.year,e);li.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();inspect(e.year,e);}};ol.append(li);}
-  const li=document.createElement('li');li.tabIndex=0;li.classList.toggle('active',viewingPast&&active.id===e.id);const time=document.createElement('time');time.textContent=`世界暦 ${format(e.year)}年  ·  ${e.tag}`;li.append(time,document.createTextNode(e.title));li.title='この年代の情景を見る';li.onclick=()=>inspect(e.year,e);li.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();inspect(e.year,e);}};ol.append(li);}
+  const li=document.createElement('li');li.tabIndex=0;li.dataset.record=e.id;li.classList.toggle('active',viewingPast&&active.id===e.id);const time=document.createElement('time');time.textContent=`世界暦 ${format(e.year)}年  ·  ${e.tag}`;li.append(time,document.createTextNode(e.title));li.title='この年代の情景を見る';li.onclick=()=>inspect(e.year,e);li.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();inspect(e.year,e);}};ol.append(li);}
  el('toggle-all').textContent=expanded?'最近の5件だけ見る −':`過去の記録をすべて見る ＋（${confirmedRecords.length}件）`;
  renderInspector(y,siteIndex);
+ e1Panel.sync(state,y);
 }
 async function forward(){
  if(busy)return;if(viewedYear!==null){returnLive();return;}if(state.pending){render();scheduleChoice();return;}
