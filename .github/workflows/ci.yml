@@ -6,6 +6,10 @@ name: CI
 #  - Full regression (manual run with regression = full): the normal CI plus references A and B (70 worlds x 5000 years
 #    each) and D1a-v2 (21 worlds x 1000 years).
 #  - The references are only checked (MODE=check); CI never records or updates them.
+#  - D5-2b-2 (§33 Q7): the pixel reference (63 scenes, 189 frames of the 7 reference C worlds) is checked in the normal CI
+#    on Chromium only, in the environment it was recorded in (Chromium 158.0.8127.36 from Playwright 1.62.1, Node v22.23.5,
+#    Linux x64). A difference of environment or of any frame fails and is investigated; the baseline is updated only by hand
+#    with Human approval.
 #  - Timeouts and shards follow the run times measured on one machine (docs/issue40-d5-2a2-ci.md); they are not the
 #    times under coverage.
 on:
@@ -180,6 +184,53 @@ jobs:
         run: node scripts/audit-issue40-d5-3a-save.mjs
         env:
           MODE: check
+
+  pixels:
+    needs: scope
+    if: needs.scope.outputs.mode == 'full'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      # the Node of the recorded reference, not .node-version
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.23.5
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run build
+      # The reference was drawn by Chromium 158.0.8127.36 (Chrome for Testing), not by the Chromium that Playwright 1.62.1
+      # downloads (151): the job fetches that build from the official Chrome for Testing store and checks its digest.
+      # A failure in these steps is a browser fetch failure, not an application failure.
+      - name: Fetch Chromium 158.0.8127.36 (Chrome for Testing)
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/chrome-linux64.zip" https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/linux64/chrome-linux64.zip
+          echo "dba9cc838e1ce269c33ea68170881127bd15d078fc3ca5891c90802819a4d7c7  $RUNNER_TEMP/chrome-linux64.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/chrome-linux64.zip" -d "$RUNNER_TEMP"
+          echo "CHROMIUM_PATH=$RUNNER_TEMP/chrome-linux64/chrome" >> "$GITHUB_ENV"
+      - name: System libraries for Chromium
+        run: npx playwright install-deps chromium
+      - name: Check the browser version
+        run: '"$CHROMIUM_PATH" --version | grep -F "Chrome for Testing 158.0.8127.36"'
+      - name: Pixel reference, 7 worlds, 63 scenes, 189 frames (check only)
+        run: node scripts/audit-issue40-d5-2b-pixels.mjs
+        env:
+          MODE: check
+          PIXELS_SHARD: 0/1
+      - name: Pixel reference, scene count and environment against the committed reference
+        if: ${{ !cancelled() }}
+        run: node scripts/audit-issue40-d5-2b-pixels.mjs
+        env:
+          MODE: check
+          PIXELS_MERGE: 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pixels-check
+          path: artifacts/issue40-d5-2b-pixels/check/
+          if-no-files-found: error
 
   # ---- full regression (manual run, regression = full) ----
   reference-ab:

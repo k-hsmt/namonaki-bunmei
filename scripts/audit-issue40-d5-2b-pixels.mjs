@@ -29,7 +29,8 @@
 // Env: MODE=record|check, PIXELS_SHARD=i/n, PIXELS_MERGE=n, PIXELS_OUT (default artifacts/issue40-d5-2b-pixels),
 // PIXELS_FIXTURE (check against another file), PIXELS_PNG=1 (write the PNGs in check mode too; record always writes them),
 // PIXELS_PERTURB=<scene id>:<frame> (test of the check itself: one pixel of that frame is changed before hashing),
-// CHROMIUM_PATH (browser executable). Exit 1 on any failure.
+// CHROMIUM_PATH (browser executable). Exit 1 on any failure. The merge of a check (PIXELS_MERGE) also fails when the scene
+// count or the environment (browser, Playwright, Node, platform) differs from the reference.
 import {createHash} from 'node:crypto';
 import {mkdir,writeFile,readFile} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
@@ -151,7 +152,10 @@ async function merge(){
  if(MODE==='check'){
   const fixture=JSON.parse(await readFile(FIXTURE,'utf8'));
   const n=rows.reduce((k,r)=>k+r.scenes.length,0);if(n!==fixture.scenes.length){console.error('FAIL scene count',n,'vs',fixture.scenes.length);process.exitCode=1;}
-  const envDiff=['browser','playwright'].filter(k=>fixture.environment[k]!==environment[k]);
+  // D5-2b-2 (§33 Q7): the reference holds only in its recorded environment; a different browser, Playwright, Node or
+  // platform fails (to be investigated, never answered by recording again).
+  const envDiff=['browser','playwright','node','platform'].filter(k=>fixture.environment[k]!==environment[k]);
+  for(const k of envDiff){console.error('FAIL environment',k,'is',environment[k],'; the reference was recorded with',fixture.environment[k]);process.exitCode=1;}
   console.log(J({type:'issue40-d5-2b-pixels',mode:'check',status:failures||process.exitCode?'FAILED':'PASSED',failures,scenes:n,frames:n*FRAMES.length,reference:fixture.sha256,environmentDiffers:envDiff,ms:Math.max(...shardsOut.map(s=>s.ms))}));
   if(failures)process.exitCode=1;return;
  }
