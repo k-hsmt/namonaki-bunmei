@@ -1,7 +1,8 @@
 /**
- * Issue #40 D4d E1: observational associations of recurring shortages (review-only; docs/issue40-d4d-design.md §4, §9.6).
+ * Issue #40 D4d E1: observational associations of recurring shortages (docs/issue40-d4d-design.md §4, §9.6). Shown in
+ * the production UI as 「この記録の背景」 since D5-2b-2 (docs/issue40-d5-2b-e1-ui.md, src/ui/e1-background-*.ts).
  *
- * A reading aid for the gallery, derived again on every call from the confirmed records of year Y and before. It is not
+ * A reading aid, derived again on every call from the confirmed records of year Y and before. It is not
  * an episode and is never saved; it reads nothing after Y, uses no RNG and changes no state, episode or experience.
  *
  *  - Series: per district, the records 「<地区>の食糧不足が続く」 in year order; a shortage record within G years of the
@@ -92,11 +93,25 @@ const view=(r:RecordEntry,cites?:readonly string[]):E1Record=>{
 /** A change of a district that the later course lists (housing, buildings, scale). */
 const isChange=(k:E1RecordKind)=>k==='housing'||k==='building'||k==='public-space'||k==='scale';
 
+/** A shortage record of E1 (「<地区>の食糧不足が続く」): the one definition shared by the derivation and the UI's entry. */
+export function isE1ShortageRecord(r:Pick<RecordEntry,'title'>):boolean {return SHORTAGE.test(r.title);}
+/**
+ * How a record of year ≤ Y takes part in E1 at Y, without deriving E1 (D5-2b-2, §33.3): 'shortage' when it is a shortage
+ * record, 'citing' when its relatedIds name a shortage record of year ≤ Y, null otherwise. The same as the derivation:
+ * every shortage record of year ≤ Y belongs to a series, and a citing record is a record of year ≤ Y naming one.
+ * `record(id)` looks a record up by its id (undefined when there is none).
+ */
+export function e1RoleOf(r:RecordEntry,Y:number,record:(id:string)=>RecordEntry|undefined):'shortage'|'citing'|null {
+ if(r.year>Y)return null;
+ if(isE1ShortageRecord(r))return 'shortage';
+ return (r.relatedIds??[]).some(id=>{const q=record(id);return q!==undefined&&q.year<=Y&&isE1ShortageRecord(q);})?'citing':null;
+}
+
 /** E1 at year Y: reads only the records (and episode transitions) of year ≤ Y. Pure; never throws on a short history. */
 export function associationsE1(s:Readonly<CivilizationState>,Y:number,G=E1_GROUPING_YEARS):E1View {
  if(!Number.isSafeInteger(Y)||Y<0)throw new RangeError('E1: the observed year');
  const recs=s.history.filter(r=>r.year<=Y);
- const shortages=recs.filter(r=>SHORTAGE.test(r.title)),shortageIds=new Set(shortages.map(r=>r.id));
+ const shortages=recs.filter(isE1ShortageRecord),shortageIds=new Set(shortages.map(r=>r.id));
  // series per district
  const groups:{district:number;list:RecordEntry[]}[]=[];
  for(const d of [0,1,2]){let cur:RecordEntry[]|null=null;
