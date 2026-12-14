@@ -49,8 +49,11 @@ test('D3: at the rapid speed the scene and its year label are redrawn together a
  await p.addInitScript(v=>{if(!sessionStorage.getItem('seeded')){localStorage.clear();localStorage.setItem('namonaki-story-v11',v);sessionStorage.setItem('seeded','1');}},json);
  await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('save').disabled,{timeout:120000});
  await p.selectOption('#speed','rapid');await p.click('#play');
- const samples=await p.evaluate(async()=>{const out=[],t0=performance.now();while(performance.now()-t0<5600){out.push([Math.round(performance.now()-t0),document.getElementById('scene-year').textContent]);await new Promise(r=>setTimeout(r,40));}return out;});
- const changes=samples.filter((s,i)=>i&&s[1]!==samples[i-1][1]).map(s=>s[0]);
+ // D5-2b-2 (§34.7.1): the time of each redraw is taken when the label changes (a MutationObserver), not by polling every
+ // 40 ms; under load a late poll moved one change later and shortened the next gap. The criterion is unchanged.
+ const changes=await p.evaluate(async()=>{const label=document.getElementById('scene-year'),out=[],t0=performance.now();let last=label.textContent;
+  const o=new MutationObserver(()=>{if(label.textContent!==last){last=label.textContent;out.push(Math.round(performance.now()-t0));}});
+  o.observe(label,{childList:true,characterData:true,subtree:true});await new Promise(r=>setTimeout(r,5600));o.disconnect();return out;});
  assert.ok(changes.length>=2,'years advance: '+changes.length);
  for(let i=1;i<changes.length;i++)assert.ok(changes[i]-changes[i-1]>=1300,'redraws are at least ~1400 ms apart: '+changes.join(','));
  await p.click('#play');await p.waitForTimeout(300);
