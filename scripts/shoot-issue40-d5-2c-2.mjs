@@ -27,17 +27,19 @@ async function goTo(page,id){
 }
 const year=page=>page.evaluate(()=>Number(document.getElementById('rewind-label').textContent.split('/')[0].replace(/\D/g,'')));
 async function shoot(page,el,c,vp,extra={}){
- const file=`${c.id}-${vp}.png`,box=await page.locator(el).first().boundingBox();
- // long elements are cut at 2400 CSS px (the gallery's WebP limit)
- const clip=box?{x:box.x,y:box.y,width:box.width,height:Math.min(box.height,2400)}:undefined;
- await page.screenshot({path:`${OUT}/${file}`,fullPage:true,...(clip?{clip}:{})});
+ const file=`${c.id}-${vp}.png`,loc=page.locator(el).first();
+ // element screenshots: the page scrolls the element into view, also for the fixed E1 panel; the parts shown are what a reader sees
+ await loc.scrollIntoViewIfNeeded();
+ await loc.screenshot({path:`${OUT}/${file}`});
  shots.push({case:c.id,title:c.title,viewport:vp,file,world:c.world,seed:3,record:c.record??null,year:await year(page),site:c.site??null,commit,label:LABEL,synthetic:false,...extra});
 }
 const cases=[
  {id:'01-chronicle',title:'年代記',world:'seed3-3000',record:'347-103',run:async(p,c,vp)=>{await goTo(p,c.record);
   await p.evaluate(id=>document.querySelector(`#timeline li[data-record="${id}"]`).scrollIntoView({block:'center'}),c.record);
   const box=await p.locator(`#timeline li[data-record="${c.record}"]`).boundingBox(),t=await p.locator('#timeline').boundingBox();
-  const y=Math.max(t.y,box.y-260);await p.screenshot({path:`${OUT}/${c.id}-${vp}.png`,clip:{x:t.x,y,width:t.width,height:Math.min(560,t.y+t.height-y)}});
+  // bounding boxes are relative to the viewport; a full-page clip takes page coordinates, so add the page scroll
+  const sy=await p.evaluate(()=>scrollY),y=Math.max(t.y,box.y-260);
+  await p.screenshot({path:`${OUT}/${c.id}-${vp}.png`,fullPage:true,clip:{x:t.x,y:y+sy,width:t.width,height:Math.min(560,t.y+t.height-y)}});
   shots.push({case:c.id,title:c.title,viewport:vp,file:`${c.id}-${vp}.png`,world:c.world,seed:3,record:c.record,year:await year(p),site:null,commit,label:LABEL,synthetic:false});}},
  {id:'02-shortage',title:'不足の記録',world:'seed3-3000',record:'363-111'},
  {id:'03-use-increase',title:'住宅街区の利用の増加',world:'seed3-3000',record:'347-103'},
