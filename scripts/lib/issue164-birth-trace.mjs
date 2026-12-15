@@ -93,6 +93,11 @@ function birthOf(A,world,grammar,traditions,c,standing,changes,capabilities,inhe
  const r=A.grammar.deriveBirthStyle(input,fits,measure);
  const info={ref:c.ref,source:c.source,plot:c.plot,use:c.use,scale,inherit:inherit??null,standing:standing.map(x=>({key:x.key,year:x.year,rect:x.rect}))};
  if(T)info.input={...input,grammar:undefined,decks,plotRect:c.plot};
+ // the stage-5 form of this birth: the chain itself run with every stage refused (so its repair and the storey given up
+ // for the town's scale apply as they would); what is left there over the minimal form is what "the last stage always
+ // fits" would have to tolerate (investigation measure, no effect on the birth)
+ if(T&&r.status==='ok'){let last=null;A.grammar.deriveBirthStyle(input,()=>false,spec=>{last={...spec};return A.air.withExcess(rectOf(spec),rectOf(A.air.minimalForm(spec)));});
+  if(last){const e=A.air.withExcess(rectOf(last),rectOf(A.air.minimalForm(last)));info.residual=e.excess;info.residualHits=hitsOf(e);info.stage5={storeys:last.storeys,roofMaterial:last.roofMaterial,entrance:last.entrance};}}
  if(r.status==='ok')return {...r,...info};
  // investigation only (案 A′ of §14.8): one more stage, the minimal form of the last stage's spec
  if(variant.extraStage&&T&&T.length){
