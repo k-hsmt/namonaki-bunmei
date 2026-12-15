@@ -1,7 +1,7 @@
 // Issue #164 (D5-3b-1): run the D4a comparison model (tag issue40-d4-final) with a prototype patch applied, past the
 // known stop at 4828, and list every birth that needed a fallback stage beyond 5. Investigation only: the patch lives in
 // a separate checkout (see docs/issue40-d5-3b-design.md §5), never in this repository's src/.
-//   OLD=<patched, built checkout> [UNTIL=6000] node scripts/prototype-issue164-continue.mjs
+//   OLD=<patched, built checkout> [UNTIL=6000] [OUT=<json>] node scripts/prototype-issue164-continue.mjs
 // Output: artifacts/issue164/prototype-continue.json (git-ignored).
 import {writeFile,mkdir} from 'node:fs/promises';import path from 'node:path';import {createHash} from 'node:crypto';import {execSync} from 'node:child_process';
 const OLD=path.resolve(process.env.OLD??'');if(!process.env.OLD)throw Error('set OLD to a patched, built checkout of issue40-d4-final');
@@ -30,5 +30,5 @@ while(year<UNTIL){
 const out={commit,patch,seed:SEED,policy:POLICY,until:UNTIL,reached:year,stop,architectureHashAt4827:at4827,
  stage6:late.filter(x=>x.stage===6),stage4plus:late.length,target:late.filter(x=>x.key==='F:coast-inlet-10')};
 await mkdir('artifacts/issue164',{recursive:true});
-await writeFile('artifacts/issue164/prototype-continue.json',JSON.stringify(out,null,1));
+await writeFile(process.env.OUT??'artifacts/issue164/prototype-continue.json',JSON.stringify(out,null,1));
 log('reached',year,'stop',stop,'stage6',out.stage6.length);

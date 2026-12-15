@@ -1,6 +1,6 @@
 // Issue #164 (D5-3b-1): save/restore, past recomputation and tamper rejection around a stage-6 birth, on the D4a
 // comparison model (tag issue40-d4-final) with the prototype patch applied in a separate checkout. Investigation only.
-//   OLD=<patched, built checkout> node scripts/prototype-issue164-save.mjs
+//   OLD=<patched, built checkout> [OUT=<json>] node scripts/prototype-issue164-save.mjs
 // Output: artifacts/issue164/prototype-save.json (git-ignored).
 import {writeFile,mkdir} from 'node:fs/promises';import path from 'node:path';import {createHash} from 'node:crypto';import {execSync} from 'node:child_process';
 const OLD=path.resolve(process.env.OLD??'');if(!process.env.OLD)throw Error('set OLD to a patched, built checkout of issue40-d4-final');
@@ -38,4 +38,4 @@ for(const [name,edit] of [['envelopeStage 6→5',b=>{b.envelopeStage=5;}],['stor
  const t=JSON.parse(JSON.stringify(w.architecture));edit(t.births[i6]);check('tamper rejected: '+name,!accept(t));
 }
 await mkdir('artifacts/issue164',{recursive:true});
-await writeFile('artifacts/issue164/prototype-save.json',JSON.stringify(out,null,1));
+await writeFile(process.env.OUT??'artifacts/issue164/prototype-save.json',JSON.stringify(out,null,1));
