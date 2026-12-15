@@ -10,7 +10,7 @@ const svg=(w,h,body,title)=>`<svg xmlns="http://www.w3.org/2000/svg" width="${w}
 <rect width="${w}" height="${h}" fill="${C.surface}"/>
 <text x="16" y="26" font-size="16" font-weight="600" fill="${C.text}">${esc(title)}</text>
 ${body}</svg>\n`;
-const legend=(items,x,y)=>items.map(([label,color],i)=>`<rect x="${x+i*150}" y="${y-10}" width="12" height="12" rx="2" fill="${color}"/><text x="${x+i*150+18}" y="${y}" font-size="12" fill="${C.text}">${esc(label)}</text>`).join('');
+const legend=(items,x,y)=>{let at=x;return items.map(([label,color])=>{const w=24+[...label].reduce((a,c)=>a+(c.charCodeAt(0)>255?12:7),0)+18,s=`<rect x="${at}" y="${y-10}" width="12" height="12" rx="2" fill="${color}"/><text x="${at+18}" y="${y}" font-size="12" fill="${C.text}">${esc(label)}</text>`;at+=w;return s;}).join('');};
 
 // 1. checked save (the save button's check) by world: the parts, stacked horizontally
 {const rows=[];for(const seed of [3,4]){const d=JSON.parse(await readFile(`${A}/node-${seed}.json`,'utf8'));
@@ -26,13 +26,13 @@ const legend=(items,x,y)=>items.map(([label,color],i)=>`<rect x="${x+i*150}" y="
  await writeFile(`${OUT}/checked-save-parts.svg`,svg(W,H,body,'保存の確認の内訳（現行 6e0a97f と同じ src）'));}
 
 // 2. the save-path prototypes (P1 dedupe within one read, P2 scanline raster): open and checked save, medians
-{const d=JSON.parse(await readFile(`${A}/proto-save.json`,'utf8'));const vs=d.variants.map(([n])=>n);
+{const d=JSON.parse(await readFile(`${A}/proto-save.json`,'utf8'));const vs=['base','P1P2','P5','P1P2P5'].filter(v=>d.variants.some(([n])=>n===v));
  const colors=[C.s1,C.s2,C.s3,C.s4],files=Object.keys(d.summary),groups=[];
  for(const f of files)for(const op of ['open','checked'])groups.push({label:`${f.split('/').at(-1).replace('.txt','')} ${op==='open'?'開く':'保存の確認'}`,vals:vs.map(v=>d.summary[f][v][`${op}Median`])});
  const W=900,L=200,R=80,top=70,bh=14,inner=2,gg=16,H=top+groups.length*(vs.length*(bh+inner)+gg)+50,max=Math.max(...groups.flatMap(g=>g.vals)),sx=v=>(W-L-R)*v/max;
- let body=legend(vs.map((v,i)=>[{base:'現行',P1:'P1 読み取り内の重複除去',P2:'P2 走査線ラスタ',P1P2:'P1+P2'}[v]??v,colors[i]]),16,52);
+ let body=legend(vs.map((v,i)=>[{base:'現行',P1P2:'P1+P2（重複除去＋走査線）',P5:'P5（経済の再検証の索引）',P1P2P5:'P1+P2+P5'}[v]??v,colors[i]]),16,52);
  let y=top;for(const g of groups){body+=`<text x="${L-8}" y="${y+(vs.length*(bh+inner))/2+4}" font-size="12" fill="${C.text}" text-anchor="end">${esc(g.label)}</text>`;
   g.vals.forEach((v,i)=>{body+=`<rect x="${L}" y="${y}" width="${Math.max(1,sx(v))}" height="${bh}" rx="2" fill="${colors[i]}"/><text x="${L+sx(v)+6}" y="${y+11}" font-size="11" fill="${C.text}">${(v/1000).toFixed(2)} s</text>`;y+=bh+inner;});y+=gg;}
  body+=`<text x="16" y="${H-12}" font-size="11" fill="${C.sub}">Node・各版を別プロセスで交互に ${d.rounds} 巡 × ${d.reps} 回。中央値。どの版も保存文字列は入力と同一、wire のハッシュも同一。</text>`;
- await writeFile(`${OUT}/save-prototypes.svg`,svg(W,H,body,'保存・復帰の試作（P1／P2）と現行'));}
+ await writeFile(`${OUT}/save-prototypes.svg`,svg(W,H,body,'保存・復帰の試作と現行'));}
 console.log('wrote',OUT);
