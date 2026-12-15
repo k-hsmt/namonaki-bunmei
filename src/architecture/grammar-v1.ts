@@ -12,6 +12,7 @@ import {d2Inconsistencies,advancedBirthInconsistencies,isAdvancedStructure,pitch
 import {measureArchitecture,type ArchitectureEnvelope} from './draw-v1.js';
 import {sitePercentiles,type SiteAdaptationInputs,type PlotAdaptationInputs} from './adaptation-v1.js';
 import {ADAPTATION_REFERENCE_ID} from './adaptation-reference-v1.js';
+import {minimalForm,isMinimalForm,MINIMAL_FORM_AXES} from './minimal-form-v1.js';
 
 export const architecturePolicy=Object.freeze({id:'architecture-policy-v1',vocab:ARCHITECTURE_VOCAB_ID,constraints:ARCHITECTURE_CONSTRAINTS_ID,
  useRules:'architecture-use-rules-v1',envelope:'architecture-envelope-v2',adaptation:'architecture-adaptation-v1',adaptationReference:ADAPTATION_REFERENCE_ID,introducedYear:0} as const);
@@ -161,11 +162,14 @@ export type BuildingRef=
  |{readonly kind:'housing';readonly siteId:ArchitectureSite;readonly blockId:string;readonly parts:{readonly from:number;readonly to:number}};
 /** 'rebuilt' (D4): v9's rebuild at v8's recovery of a ruin (facility reused / housing repaired after ruin). */
 export interface BirthSource {readonly kind:'built'|'expanded'|'rebuilt';readonly year:number;readonly seq?:number;readonly recordId?:string}
+/** The fallback stage a birth fitted at: 1-5 give up the roof, 6 is the minimal form (Issue #164, D5-3b-2). */
+export type EnvelopeStage=1|2|3|4|5|6;
+export const ENVELOPE_STAGES:readonly EnvelopeStage[]=Object.freeze([1,2,3,4,5,6]);
 export interface Substitution {readonly axis:string;readonly from:string|number;readonly to:string|number;readonly reason:'constraint'|'envelope'}
 export interface BirthStyle<E=ArchitectureEnvelope> {
  readonly status:'ok';readonly ref:BuildingRef;readonly source:BirthSource;readonly use:Use;readonly traditionSite:ArchitectureSite;
  readonly features:Omit<ArchitectureSpec,'use'|'faded'>;readonly envelope:E;
- readonly adjustments:readonly string[];readonly substitutions:readonly Substitution[];readonly envelopeStage:1|2|3|4|5;
+ readonly adjustments:readonly string[];readonly substitutions:readonly Substitution[];readonly envelopeStage:EnvelopeStage;
 }
 export interface BirthHold {readonly status:'hold';readonly ref:BuildingRef;readonly source:BirthSource;readonly reason:'envelope'|'constraint';readonly detail:string}
 export interface BirthInput {
@@ -319,15 +323,17 @@ function composeBirth(input:BirthInput):Composed|BirthHold {
 const featuresOf=(x:PartialSpec&{use:Use})=>{const {use:_,faded:__,...features}=x as ArchitectureSpec;return {...features,ornaments:[...features.ornaments]};};
 const lowerRoof:Readonly<Record<RoofFamily,RoofFamily>>={R01:'R03',R02:'R03',R08:'R03',R03:'R05',R04:'R05',R06:'R05',R05:'R05'};
 /**
- * Full birth with the air-space fallback chain (D2-b2). `fits` is required. `measure` turns a candidate
+ * Full birth with the air-space fallback chain (D2-b2). `fits` is required; it also receives the stage it is asked for
+ * (1-6; stage 1 may be asked twice when a storey added for the town's scale is given up), for diagnostics only. `measure` turns a candidate
  * spec into its envelope; the default is the relative D1 bounds, production passes the absolute
  * air-space geometry of airspace-v1.
  */
-export function deriveBirthStyle<E=ArchitectureEnvelope>(input:BirthInput,fits:(e:E)=>boolean,measure:(spec:PartialSpec&{use:Use})=>E=measureArchitecture as unknown as (spec:PartialSpec&{use:Use})=>E):BirthStyle<E>|BirthHold {
+export function deriveBirthStyle<E=ArchitectureEnvelope>(input:BirthInput,fits:(e:E,stage:EnvelopeStage)=>boolean,measure:(spec:PartialSpec&{use:Use})=>E=measureArchitecture as unknown as (spec:PartialSpec&{use:Use})=>E):BirthStyle<E>|BirthHold {
  if(typeof fits!=='function')throw Error('architecture: the envelope fit test is required');
  const composed=composeBirth(input);if('status' in composed)return composed;
  const {ref,source,use,tradition}=input,{spec:s,adjustments,subs,advanced}=composed;
- // envelope fallback chain (architecture-envelope-v2, D2 §6.2). Stage 5 may still fail: fail closed.
+ // envelope fallback chain (architecture-envelope-v2, D2 §6.2). Stages 1-5 give up the roof; stage 6 (D5-3b-2) is the
+ // minimal form itself, tried only when stages 1-5 are all refused by `fits`.
  const stages:((x:PartialSpec&{use:Use})=>void)[]=[
   ()=>{},
   x=>{if(x.eaves==='deep'){subs.push({axis:'eaves',from:'deep',to:'normal',reason:'envelope'});x.eaves='normal';}},
@@ -344,10 +350,26 @@ export function deriveBirthStyle<E=ArchitectureEnvelope>(input:BirthInput,fits:(
   try{repair(work,subs,'constraint',advanced);}catch(e){return {status:'hold',ref,source,reason:'constraint',detail:String((e as Error).message)};}
   let envelope=measure(work);
   // D5: a storey added for the town's scale is the first thing given up when the air above is taken
-  if(stage===0&&!fits(envelope)&&work.storeys===2&&adjustments.includes('scale:two-storeys')){
+  if(stage===0&&!fits(envelope,1)&&work.storeys===2&&adjustments.includes('scale:two-storeys')){
    subs.push({axis:'storeys',from:2,to:1,reason:'envelope'});work.storeys=1;envelope=measure(work);
   }
-  if(fits(envelope))return {status:'ok',ref,source,use,traditionSite:tradition.siteId,features:featuresOf(work),envelope,adjustments,substitutions:subs,envelopeStage:(stage+1) as 1|2|3|4|5};
+  if(fits(envelope,(stage+1) as EnvelopeStage))return {status:'ok',ref,source,use,traditionSite:tradition.siteId,features:featuresOf(work),envelope,adjustments,substitutions:subs,envelopeStage:(stage+1) as EnvelopeStage};
  }
- return {status:'hold',ref,source,reason:'envelope',detail:'no fallback stage fits the air above the plot'};
+ // Stage 6 (Issue #164, D5-3b-2, Human decisions Q1/Q2 on D5-3b-1): stages 1-5 change only the roof, so a form they
+ // cannot reduce (an inherited upper storey of a non-hall building) may still exceed the minimal form and be refused
+ // although Human decision A guarantees the minimal form. Stage 6 applies the shared minimal form to the stage-5 form,
+ // records every axis it changes (reason 'envelope', in MINIMAL_FORM_AXES order), repairs, and must then BE the
+ // minimal form; anything else is an internal inconsistency and holds (fail closed). Not reached when a stage 1-5 fits.
+ const target=minimalForm(work);
+ for(const axis of MINIMAL_FORM_AXES){
+  if(work[axis]===target[axis])continue;
+  if(axis==='storeys')subs.push({axis,from:work.storeys!,to:target.storeys!,reason:'envelope'});
+  else subs.push({axis,from:String(work[axis]),to:String(target[axis]),reason:'envelope'});
+  (work as Record<string,unknown>)[axis]=target[axis];
+ }
+ try{repair(work,subs,'constraint',advanced);}catch(e){return {status:'hold',ref,source,reason:'constraint',detail:'stage 6: '+String((e as Error).message)};}
+ if(!isMinimalForm(work))return {status:'hold',ref,source,reason:'constraint',detail:'stage 6: the repaired form is not the minimal form'};
+ const envelope=measure(work);
+ if(fits(envelope,6))return {status:'ok',ref,source,use,traditionSite:tradition.siteId,features:featuresOf(work),envelope,adjustments,substitutions:subs,envelopeStage:6};
+ return {status:'hold',ref,source,reason:'envelope',detail:'no fallback stage fits the air above the plot, not even the minimal form (stage 6)'};
 }

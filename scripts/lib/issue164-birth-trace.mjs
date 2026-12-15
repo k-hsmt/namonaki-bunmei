@@ -96,10 +96,11 @@ function birthOf(A,world,grammar,traditions,c,standing,changes,capabilities,inhe
  // the stage-5 form of this birth: the chain itself run with every stage refused (so its repair and the storey given up
  // for the town's scale apply as they would); what is left there over the minimal form is what "the last stage always
  // fits" would have to tolerate (investigation measure, no effect on the birth)
- if(T&&r.status==='ok'){let last=null;A.grammar.deriveBirthStyle(input,()=>false,spec=>{last={...spec};return A.air.withExcess(rectOf(spec),rectOf(A.air.minimalForm(spec)));});
+ // (D5-3b-2: the chain now has a stage 6, so the form is taken where the chain asks for stage 5, not the last one measured)
+ if(T&&r.status==='ok'){let last=null,pending=null;A.grammar.deriveBirthStyle(input,(_e,stage)=>{if(stage===5)last=pending;return false;},spec=>{pending={...spec};return A.air.withExcess(rectOf(spec),rectOf(A.air.minimalForm(spec)));});
   if(last){const e=A.air.withExcess(rectOf(last),rectOf(A.air.minimalForm(last)));info.residual=e.excess;info.residualHits=hitsOf(e);info.stage5={storeys:last.storeys,roofMaterial:last.roofMaterial,entrance:last.entrance};}}
  if(r.status==='ok')return {...r,...info};
- // investigation only (案 A′ of §14.8): one more stage, the minimal form of the last stage's spec
+ // investigation only (案 A′ of §14.8, on code without stage 6): one more stage, the minimal form of the last stage's spec
  if(variant.extraStage&&T&&T.length){
   const last=T[T.length-1].spec,m=A.air.minimalForm(last),e=measure(m);
   if(fits(e))return {status:'ok',ref:c.ref,source:c.source,use:c.use,features:m,envelope:e,envelopeStage:6,...info,extraStage:true};

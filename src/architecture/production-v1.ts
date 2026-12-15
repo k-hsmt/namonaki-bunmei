@@ -12,8 +12,9 @@
  *   drawing geometry) and the fallback stage that made it fit. A construction is checked against the
  *   envelopes of constructions from EARLIER YEARS in its site, never the same year, so a construction
  *   added in an already recorded year (e.g. resolving a choice) cannot change an earlier record.
- *   Only the excess over the minimal form is tested (Human decision A), so the last stage always fits;
- *   a constraint HOLD still fails the advance closed and the old root is kept.
+ *   Only the excess over the minimal form is tested (Human decision A); stage 6 (Issue #164, D5-3b-2) is the minimal
+ *   form itself, so the air space alone never stops a birth. A constraint HOLD, or a stage 6 that is not the minimal
+ *   form, still fails the advance closed (ArchitectureBirthHold, with a diagnostic) and the old root is kept.
  * - Not connected to the common world-save dispatch, browser keys or UI (D2-d, together with D3).
  */
 import type {TerrainProductionWorld} from '../terrain/terrain-production-types-v1.js';
@@ -25,7 +26,8 @@ import {readOwnedRecordPhysics} from '../terrain/owned-record-physics.js';
 import {measureSiteAdaptation,measurePlotAdaptation} from './adaptation-v1.js';
 import {architecturePolicy,createWorldGrammar,createRegionalTradition,deriveBirthStyle,
  type ArchitectureSite,type WorldArchitecturalGrammar,type RegionalArchitecturalTradition,type BirthStyle,type BuildingRef,type BirthSource} from './grammar-v1.js';
-import {ENVELOPE_ID,facilityAirspace,housingAirspace,airspaceConflict,minimalForm,withExcess,type AirspaceRect} from './airspace-v1.js';
+import {ENVELOPE_ID,DEPTH_BAND,facilityAirspace,housingAirspace,airspaceConflict,withExcess,type AirspaceRect} from './airspace-v1.js';
+import {minimalForm,isMinimalForm} from './minimal-form-v1.js';
 import type {ResidentialBlock} from '../story/housing-history.js';
 import {siteAt} from '../story/settlement-history.js';
 /** `rebuild` (D4): the generation (2 = first rebuild), the chosen way, and the v8 ruin it recovered from. */
@@ -62,6 +64,28 @@ export interface ArchitectureProductionWorld {
 }
 
 const fail=(m:string):never=>{throw Error('architecture production: '+m);};
+
+/**
+ * Issue #164 (D5-3b-2, Human decision Q5): what a birth that cannot be confirmed tried, for developers only. Built
+ * only on the failure path, from what the caller already holds (never stored in a ledger, a save, a reference or a
+ * derived hash; never shown in the chronicle or the observation views). Unknown facts are left out, not guessed.
+ */
+export interface BirthHoldDiagnostic {
+ readonly seed:number;
+ /** The v8 year being confirmed when the birth was derived, and the last confirmed year (when the caller knows it). */
+ readonly computing:number;lastConfirmedYear?:number;
+ readonly constructionYear:number;readonly site:string;readonly ref:BuildingRef;
+ readonly reason:string;readonly detail:string;
+ readonly attempts:readonly {readonly stage:number;readonly rect:{readonly x0:number;readonly x1:number;readonly y0:number;readonly y1:number;readonly ground:number};
+  readonly excess:boolean;readonly minimalForm:boolean;readonly why:string|null;readonly partners:readonly {readonly key:string;readonly year:number}[]}[];
+}
+export class ArchitectureBirthHold extends Error {
+ constructor(message:string,readonly diagnostic:BirthHoldDiagnostic){super('architecture production: '+message);this.name='ArchitectureBirthHold';}
+}
+export type Standing={readonly key:string;readonly year:number;readonly rect:AirspaceRect};
+const overlaps=(a:{x0:number;x1:number;y0:number;y1:number},b:{x0:number;x1:number;y0:number;y1:number})=>a.x0<b.x1&&b.x0<a.x1&&a.y0<b.y1&&b.y0<a.y1;
+/** The standing envelopes an excess piece meets in its depth band (the 'neighbour' rule of airspaceConflict). */
+const partnersOf=(e:AirspaceRect,earlier:readonly Standing[])=>earlier.filter(o=>Math.abs(o.rect.ground-e.ground)<=DEPTH_BAND&&(e.excess??[e]).some(p=>p.y1>p.y0&&overlaps(p,o.rect))).map(o=>({key:o.key,year:o.year}));
 const deepFreeze=<T>(o:T):T=>{if(o&&typeof o==='object'&&!Object.isFrozen(o)){Object.values(o).forEach(deepFreeze);Object.freeze(o);}return o;};
 const worlds=new WeakSet<object>();
 function own(world:ArchitectureProductionWorld):ArchitectureProductionWorld {knownTerrainProductionWorldInternal(world.terrain);deepFreeze(world.architecture);Object.freeze(world);worlds.add(world);return world;}
@@ -150,7 +174,7 @@ function grammarAndTraditions(world:TerrainProductionWorld){
  const traditions=sites.map(site=>createRegionalTradition(grammar,site,measureSiteAdaptation(readOwnedRecordPhysics(initial.sites[site].physics),vegetation.initial[site])));
  return {grammar,traditions};
 }
-function birthOf(world:TerrainProductionWorld,grammar:WorldArchitecturalGrammar,traditions:readonly RegionalArchitecturalTradition[],c:Construction,earlier:readonly AirspaceRect[],changes:readonly TraditionChange[],capabilities:readonly CapabilityEvent[],inherit?:{features:RecordedBirth['features'];mode:RebuildMode}):RecordedBirth {
+function birthOf(world:TerrainProductionWorld,grammar:WorldArchitecturalGrammar,traditions:readonly RegionalArchitecturalTradition[],c:Construction,earlier:readonly Standing[],changes:readonly TraditionChange[],capabilities:readonly CapabilityEvent[],inherit?:{features:RecordedBirth['features'];mode:RebuildMode}):RecordedBirth {
  // D3-b: the tradition in force in the construction year, not the year-0 tradition.
  const initial=traditions[sites.indexOf(c.ref.siteId)]!,now=traditionAt(grammar,initial,changes,c.source.year);
  const tradition:RegionalArchitecturalTradition={...initial,choices:now.choices,shared:now.shared as WorldArchitecturalGrammar['shared']};
@@ -161,10 +185,37 @@ function birthOf(world:TerrainProductionWorld,grammar:WorldArchitecturalGrammar,
  const rectOf=(spec:Parameters<typeof facilityAirspace>[0])=>c.ref.kind==='housing'?housingAirspace(spec,c.block??fail('housing construction without its block')):facilityAirspace(spec,c.plot,civic);
  // Human decision A on D2-b2: only the excess over the minimal form is tested.
  const measure=(spec:Parameters<typeof facilityAirspace>[0])=>withExcess(rectOf(spec),rectOf(minimalForm(spec)));
- const r=deriveBirthStyle({grammar,tradition,ref:c.ref,source:c.source,use:c.use,plot:measurePlotAdaptation(raster,c.plot),technologies:technologiesAt(capabilities,c.ref.siteId,c.source.year),scale:scaleAt(world,c.ref.siteId,c.source.year),...(inherit?{inherit}:{})},
-  e=>airspaceConflict(e,{earlier,decks,raster,plot:c.plot})===null,measure);
- if(r.status!=='ok')return fail('birth HOLD ('+r.reason+') for '+JSON.stringify(c.ref)+': '+r.detail);
+ const rects=earlier.map(x=>x.rect),why=(e:AirspaceRect)=>airspaceConflict(e,{earlier:rects,decks,raster,plot:c.plot});
+ const input={grammar,tradition,ref:c.ref,source:c.source,use:c.use,plot:measurePlotAdaptation(raster,c.plot),technologies:technologiesAt(capabilities,c.ref.siteId,c.source.year),scale:scaleAt(world,c.ref.siteId,c.source.year),...(inherit?{inherit}:{})};
+ const r=deriveBirthStyle(input,e=>why(e)===null,measure);
+ if(r.status!=='ok')return hold(r.reason,r.detail);
+ if(stage6LeftExcessInternal(r))return hold('envelope','stage 6 left an excess over the minimal form');
  return r;
+ function hold(reason:string,detail:string):never {
+  const diagnostic=diagnoseBirthHoldInternal(input,why,measure,earlier,{seed:world.review.state.seed,computing:world.review.state.year,reason,detail});
+  throw new ArchitectureBirthHold('birth HOLD ('+reason+') for '+JSON.stringify(c.ref)+': '+detail+summarizeBirthHold(diagnostic),diagnostic);
+ }
+}
+/** Stage 6 must be the minimal form in the production measure: no excess may remain (Human decision Q2 on D5-3b-1). */
+export function stage6LeftExcessInternal(r:BirthStyle<AirspaceRect>):boolean {
+ return r.envelopeStage===6&&(r.envelope.excess??[r.envelope]).some(p=>p.y1>p.y0);
+}
+/**
+ * Failure path only (Human decision Q5): replays the same derivation with a recording test. The derivation is pure and
+ * deterministic, so it asks the same questions; nothing here runs for a birth that is confirmed.
+ */
+export function diagnoseBirthHoldInternal(input:Parameters<typeof deriveBirthStyle>[0],why:(e:AirspaceRect)=>string|null,measure:(spec:Parameters<typeof facilityAirspace>[0])=>AirspaceRect,
+ earlier:readonly Standing[],facts:{readonly seed:number;readonly computing:number;readonly reason:string;readonly detail:string}):BirthHoldDiagnostic {
+ const attempts:BirthHoldDiagnostic['attempts'][number][]=[],specs:Parameters<typeof facilityAirspace>[0][]=[];
+ try{deriveBirthStyle<AirspaceRect>(input,(e,stage)=>{const w=why(e),spec=specs.at(-1);
+  attempts.push({stage,rect:{x0:e.x0,x1:e.x1,y0:e.y0,y1:e.y1,ground:e.ground},excess:(e.excess??[e]).some(p=>p.y1>p.y0),minimalForm:spec?isMinimalForm(spec):false,why:w,partners:w==='neighbour'?partnersOf(e,earlier):[]});
+  return w===null;},spec=>{specs.push({...spec});return measure(spec);});}
+ catch{/* a measure or test that throws is reported by the caller's own error; the attempts so far are kept */}
+ return {...facts,constructionYear:input.source.year,site:input.ref.siteId,ref:input.ref,attempts};
+}
+function summarizeBirthHold(d:BirthHoldDiagnostic):string {
+ const last=d.attempts.at(-1);if(!last)return '';
+ return ' [tried stages '+[...new Set(d.attempts.map(a=>a.stage))].join(',')+'; last: '+(last.why??'fits')+(last.partners.length?' with '+last.partners.map(p=>p.key+'@'+p.year).join(','):'')+(last.minimalForm?'; minimal form':'')+(last.excess?'; excess':'; no excess')+']';
 }
 /** Births in construction order. Each is checked against the envelopes of earlier years in its site. */
 const AXES=['structure','wall','foundation','roofMaterial','window','entrance','palette','roofFamily','eaves','pitch','ornaments'] as const;
@@ -187,7 +238,7 @@ function birthsFor(world:TerrainProductionWorld,grammar:WorldArchitecturalGramma
    inherit={features:prev.features,mode};meta={generation,mode,changedAxes,ruinRecordId:c.ruinRecordId??fail('rebuild without its ruin record')};
    generations.set(key,generation);
   }
-  const earlier=site.filter(x=>x.alive&&x.year<c.source.year&&!(inherit&&x.key===key)).map(x=>x.rect);
+  const earlier=site.filter(x=>x.alive&&x.year<c.source.year&&!(inherit&&x.key===key));
   const born=birthOf(world,grammar,traditions,c,earlier,changes,capabilities,inherit),b:RecordedBirth=meta?{...born,rebuild:meta}:born;
   if(inherit)for(const x of site)if(x.key===key)x.alive=false;
   site.push({key,year:c.source.year,rect:b.envelope,alive:true});bySite.set(c.ref.siteId,site);out.push(b);
@@ -272,7 +323,9 @@ function next(previous:ArchitectureProductionWorld,terrain:TerrainProductionWorl
  // changes and capability events already recorded must reappear unchanged (decided only from confirmed years)
  if(JSON.stringify(traditionChanges.slice(0,old.traditionChanges.length))!==JSON.stringify(old.traditionChanges))fail('a recorded tradition change changed');
  if(JSON.stringify(capabilityEvents.slice(0,old.capabilityEvents.length))!==JSON.stringify(old.capabilityEvents))fail('a recorded capability event changed');
- const recomputed=birthsFor(terrain,grammar,traditions,traditionChanges,capabilityEvents);
+ let recomputed:RecordedBirth[];
+ try{recomputed=birthsFor(terrain,grammar,traditions,traditionChanges,capabilityEvents);}
+ catch(e){if(e instanceof ArchitectureBirthHold)e.diagnostic.lastConfirmedYear=previous.terrain.review.state.year;throw e;}
  const interaction=interactionNow;verifyInteraction(interaction,terrain,0);
  return own({format:ARCHITECTURE_WORLD_FORMAT,status:'production',terrain,architecture:{...old,births:mergeBirths(old.births,recomputed),interaction,traditionChanges,capabilityEvents}});
 }

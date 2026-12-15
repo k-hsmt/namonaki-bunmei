@@ -18,7 +18,7 @@ const [shard,shards]=(process.env.HISTORY40_SHARD??'0/1').split('/').map(Number)
 const commit=execSync('git rev-parse --short HEAD').toString().trim();
 if(MERGE){const rows=[];for(let i=0;i<MERGE;i++)rows.push(...JSON.parse(await readFile(`${OUT}/survey-${SET}-${i}.json`,'utf8')).worlds);
  const sum=k=>rows.reduce((a,r)=>a+(r[k]??0),0),out={set:SET,commit,worlds:rows.length,totals:Object.fromEntries(['facilityBirths','housingBirths','abandoned','reused','rebuiltFacilities','rebuiltHousing','generation3plus','refused','refusedNeighbour','refusedWater','refusedBridge','stage2plus','inheritedUpperStorey','inheritedUpperStoreyStage2plus','irreducible','residual','residualMeets','holds','replicaMismatch'].map(k=>[k,sum(k)])),
-  stages:[1,2,3,4,5].map(s=>rows.reduce((a,r)=>a+(r.stages[s-1]??0),0)),cases:rows.flatMap(r=>r.cases.map(c=>({world:r.id,seed:r.seed,...c}))),rows};
+  stage6:rows.flatMap(r=>(r.stage6??[]).map(x=>({world:r.id,seed:r.seed,...x}))),stages:[1,2,3,4,5,6].map(s=>rows.reduce((a,r)=>a+(r.stages[s-1]??0),0)),cases:rows.flatMap(r=>r.cases.map(c=>({world:r.id,seed:r.seed,...c}))),rows};
  await writeFile(`${OUT}/survey-${SET}.json`,JSON.stringify(out,null,1));console.log(JSON.stringify({worlds:out.worlds,totals:out.totals,stages:out.stages}));process.exit(0);}
 const allocation=allocateSeeds({tuning:10,acceptance:20});
 const cases=SET==='AB'?['acceptance','tuning'].flatMap(g=>BIOME_KINDS.flatMap(b=>allocation.biomes[b][g].slice(0,10).map((seed,rank)=>({id:`${g==='acceptance'?'A':'B'}:${b}-${rank+1}`,seed,horizon:5000}))))
@@ -36,7 +36,7 @@ for(const c of mine){const t=Date.now();
  const replica=checkReplica(A,w.terrain,L);
  const births=tracedBirths(A,w.terrain,L,{trace:()=>true,stopAtHold:false});
  const row={id:c.id,seed:c.seed,year:s.year,facilityBirths:0,housingBirths:0,rebuiltFacilities:0,rebuiltHousing:0,generation3plus:0,refused:0,refusedNeighbour:0,refusedWater:0,refusedBridge:0,
-  stage2plus:0,stages:[0,0,0,0,0],residual:0,residualMeets:0,inheritedUpperStorey:0,inheritedUpperStoreyStage2plus:0,irreducible:0,holds:0,replicaMismatch:replica.firstDifference===null?0:1,cases:[]};
+  stage2plus:0,stages:[0,0,0,0,0,0],stage6:[],residual:0,residualMeets:0,inheritedUpperStorey:0,inheritedUpperStoreyStage2plus:0,irreducible:0,holds:0,replicaMismatch:replica.firstDifference===null?0:1,cases:[]};
  const kindOf=new Map();for(const o of s.observation.sites)for(const ch of o.buildingChanges)kindOf.set(ch.building.id,ch.building.kind);
  row.abandoned=s.history.filter(h=>h.kind==='building-abandoned'&&!['field','bridge'].includes(kindOf.get(h.buildingId))).length;
  row.reused=s.history.filter(h=>h.kind==='building-reused'&&!['field','bridge'].includes(kindOf.get(h.buildingId))).length;
@@ -44,7 +44,9 @@ for(const c of mine){const t=Date.now();
   b.ref.kind==='facility'?row.facilityBirths++:row.housingBirths++;
   if(b.rebuild){b.ref.kind==='facility'?row.rebuiltFacilities++:row.rebuiltHousing++;if(b.rebuild.generation>=3)row.generation3plus++;}
   if(b.status!=='ok'){row.holds++;row.cases.push({kind:'hold',key:keyOf(b),year:b.source.year,reason:b.reason});continue;}
+  if(!Number.isInteger(b.envelopeStage)||b.envelopeStage<1||b.envelopeStage>6)throw Error('unknown envelope stage '+b.envelopeStage);
   row.stages[b.envelopeStage-1]++;if(b.envelopeStage>1)row.stage2plus++;
+  if(b.envelopeStage===6)row.stage6.push({key:keyOf(b),site:b.ref.siteId,year:b.source.year,generation:b.rebuild?.generation??1,mode:b.rebuild?.mode??null,storeys:b.features.storeys,roof:b.features.roofFamily});
   for(const t of b.trace??[])if(t.why){row.refused++;if(t.why==='neighbour')row.refusedNeighbour++;else if(t.why==='water')row.refusedWater++;else if(t.why==='bridge')row.refusedBridge++;}
   // the upper storey reproduced by an 'old' rebuild (no scale tag): the chain has no stage that gives it up
   const upper=b.inherit?.mode==='old'&&b.features.storeys===2&&b.use!=='hall'&&!b.adjustments.includes('scale:two-storeys');
@@ -56,6 +58,6 @@ for(const c of mine){const t=Date.now();
    pieces:b.residual,meets:b.residualHits.map(h=>h.with+'@'+h.year)});if(b.residualHits.length)row.residualMeets++;}
   if(irreducible.length){row.irreducible++;row.cases.push({kind:'irreducible',key:keyOf(b),site:b.ref.siteId,year:b.source.year,generation:b.rebuild?.generation??1,mode:b.rebuild?.mode??null,stage:b.envelopeStage,axes:irreducible,upper});}
  }
- row.ms=Date.now()-t;rows.push(row);console.error(c.id,row.year,'replica',replica.firstDifference,'reused',row.reused,'rebuilt',row.rebuiltFacilities,'stage2+',row.stage2plus,'upper',row.inheritedUpperStorey,'irreducible',row.irreducible,'residual',row.residual,'meets',row.residualMeets,'holds',row.holds,row.ms+'ms');
+ row.ms=Date.now()-t;rows.push(row);console.error(c.id,row.year,'replica',replica.firstDifference,'reused',row.reused,'rebuilt',row.rebuiltFacilities,'stage2+',row.stage2plus,'upper',row.inheritedUpperStorey,'irreducible',row.irreducible,'residual',row.residual,'meets',row.residualMeets,'holds',row.holds,'stage6',row.stage6.length,row.ms+'ms');
 }
 await writeFile(`${OUT}/survey-${SET}-${shard}.json`,JSON.stringify({set:SET,commit,shard,shards,worlds:rows},null,1));
