@@ -2742,7 +2742,19 @@ D5-2a とは独立した工程。調査と詳細設計を先に行い、実装�
 ### 40.4 検証と CI
 
 - 通常 CI（PR #165、run 49424541338、92aaac6）の記録は、調査書 §8 にある。
-- 試作に対する照合：
+- 試作に対する照合（作業環境、Node v22.23.5。試作の作業ツリーで実行）：
+  - 参照 C（`SET=C MODE=check`、4 分割）：7 世界すべて ok、各分割 fails 0。
+  - 結合の段は、分割の結果を読まずに全世界を計算し直した。4/7 世界が ok の時点で、実行時間の上限により止められた。CI の結合（分割の成果物を読む）とは手順が違う。7 世界の照合は分割で済んでいる。
+  - 保存基準（`audit-issue40-d5-3a-save.mjs check`）：PASSED、failures 0、21 世界。
+  - 全テスト：657/658。失敗 1 件は、現行の停止を記録する再現試験の意図した変化。
+  - 未実施：参照 A・B、画素、E1、D1a-v2。
+- ブランチの通常 CI（2 回目）：run 49430559275（https://github.com/k-hsmt/namonaki-bunmei/actions/runs/49430559275）、event pull_request。
+  - head 6f7822d。checkout はマージコミット a56c35e（6f7822d と main 59ef608 のマージ。木はブランチと同一）。
+  - scope mode=full（559 ファイル）。00:36:11Z–00:46:27Z、success。
+  - node 658/658（skip 0）、browser 82/82（skip 0）、reference-c 0〜3 と結合 success、save-base success、pixels success（00:36:28–00:39:09）。
+  - reference-ab・d1a-v2・ab-merge は skipped（手動の full だけで走る）。
+  - **この CI は本番の `src/`（試作を含まない）を検証したもので、試作の検証ではない。**
+
 
 ### 40.5 ロードマップ
 
