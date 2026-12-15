@@ -44,6 +44,8 @@ for(const arg of process.argv.slice(2)){
  await page.evaluate(()=>window.__frames());result.openLongTasks=await ltSince(page,0);
  result.counts=await page.evaluate(()=>({records:Number(/（(\d+)件）/.exec(document.getElementById('toggle-all').textContent)?.[1]??0),year:document.getElementById('year').textContent,
   pending:!document.getElementById('choice').hidden,domNodes:document.getElementsByTagName('*').length}));
+ // the world ends at year 10000: there the step button does nothing (forward() stops), so step and autoplay are not measured
+ result.atEnd=Number(String(result.counts.year).replace(/[^0-9]/g,""))>=10000;
  // one measured in-page action
  const measure=async(key,action,reps=REPS,prep=null)=>{const sync=[],frame=[],lts=[];
   for(let i=0;i<reps;i++){if(prep)await prep(i);
@@ -88,7 +90,7 @@ for(const arg of process.argv.slice(2)){
   await measure('pending-redraw',SITE);
  }
  // a step (advance one year: v8 + terrain + architecture + the candidate check + render)
- if(!result.counts.pending){const step=[];
+ if(!result.counts.pending&&!result.atEnd){const step=[];
   for(let i=0;i<Math.min(REPS,5);i++){const y0=await page.locator('#year').textContent();const t0=await page.evaluate(()=>performance.now());const w0=Date.now();
    await page.click('#step');await page.waitForFunction(y=>document.getElementById('year').textContent!==y&&!document.getElementById('step').disabled,y0,{timeout:600000,polling:10});await page.evaluate(()=>window.__frames());
    step.push(Date.now()-w0);result.ops.stepLongTasks=(result.ops.stepLongTasks??[]).concat([(await ltSince(page,t0)).max]);}
@@ -102,7 +104,7 @@ for(const arg of process.argv.slice(2)){
    await page.click('#load');await feedback('保存された歴史を開きました');await page.evaluate(()=>window.__frames());load.push(Date.now()-w0);lstall.push(await page.evaluate(()=>window.__gap.stop()));}
   result.ops.load={total:stats(load),longestFrameGap:stats(lstall)};console.error(MODE,name,'save',JSON.stringify(result.ops.save.total),'load',JSON.stringify(result.ops.load.total));}
  // autoplay at the rapid speed for 8 s, then stop
- if(!result.counts.pending){
+ if(!result.counts.pending&&!result.atEnd){
   await page.selectOption('#speed','rapid');
   const auto=await page.evaluate(async()=>{const label=document.getElementById('scene-year'),year=document.getElementById('year'),times=[],t0=performance.now(),y0=year.textContent;let last=label.textContent;
    const o=new MutationObserver(()=>{if(label.textContent!==last){last=label.textContent;times.push(Math.round(performance.now()-t0));}});o.observe(label,{childList:true,characterData:true,subtree:true});
@@ -139,7 +141,7 @@ for(const arg of process.argv.slice(2)){
   await page.evaluate(()=>{document.getElementById('return-now')?.click();});
   const idle=()=>page.waitForFunction(()=>!document.getElementById('step').disabled&&document.getElementById('play').textContent.includes('自動で見守る')&&document.getElementById('choice').hidden,null,{timeout:120000,polling:20});
   await idle();
-  await prof('step',async()=>{const y0=await page.locator('#year').textContent();await page.click('#step');await page.waitForFunction(y=>document.getElementById('year').textContent!==y&&!document.getElementById('step').disabled,y0,{timeout:600000,polling:10});});
+  if(!result.atEnd)await prof('step',async()=>{const y0=await page.locator('#year').textContent();await page.click('#step');await page.waitForFunction(y=>document.getElementById('year').textContent!==y&&!document.getElementById('step').disabled,y0,{timeout:600000,polling:10});});
   await prof('save',async()=>{await page.click('#save');await page.waitForFunction(()=>!document.getElementById('save').disabled,null,{timeout:900000,polling:20});});
   await prof('load',async()=>{await page.evaluate(()=>{document.getElementById('feedback').textContent='';});await page.click('#load');await feedback('保存された歴史を開きました');});
  }
