@@ -73,6 +73,12 @@ for(const arg of process.argv.slice(2)){
    await measure('open-e1',"document.querySelector('[data-e1-entry]').click();",REPS,async()=>{await page.keyboard.press('Escape');await page.evaluate(r=>document.querySelector(`#timeline li[data-record="${r}"]`).click(),record);});
    await page.keyboard.press('Escape');
   }
+  // E1 is derived at the observed year (the record's year), so the cost grows with the year: also a recent record
+  {const recent=await page.evaluate(ids=>{for(const id of ids){document.querySelector(`#timeline li[data-record="${id}"]`).click();if(document.querySelector('[data-e1-entry]'))return id;}return null;},records.slice(-80).reverse());
+   result.recentRecord=recent;
+   if(recent){result.recentRecordYear=await page.evaluate(()=>document.getElementById('rewind-year').value);
+    await measure('open-e1-recent',"document.querySelector('[data-e1-entry]').click();",REPS,async()=>{await page.keyboard.press('Escape');await page.evaluate(r=>document.querySelector(`#timeline li[data-record="${r}"]`).click(),recent);});
+    await page.keyboard.press('Escape');}}
   await page.evaluate(()=>{document.getElementById('return-now')?.click();if(document.getElementById('toggle-all').textContent.includes('最近'))document.getElementById('toggle-all').click();});
   // the inspector's history of one building
   await page.evaluate(()=>{document.getElementById('inspect-toggle').click();const s=document.getElementById('site-select');s.value='1';s.dispatchEvent(new Event('change'));document.getElementById('inspector-records').open=true;});
@@ -101,9 +107,14 @@ for(const arg of process.argv.slice(2)){
   const auto=await page.evaluate(async()=>{const label=document.getElementById('scene-year'),year=document.getElementById('year'),times=[],t0=performance.now(),y0=year.textContent;let last=label.textContent;
    const o=new MutationObserver(()=>{if(label.textContent!==last){last=label.textContent;times.push(Math.round(performance.now()-t0));}});o.observe(label,{childList:true,characterData:true,subtree:true});
    window.__gap.start();document.getElementById('play').click();await new Promise(r=>setTimeout(r,8000));o.disconnect();
-   const gap=window.__gap.stop();const ys=year.textContent;const s0=performance.now();document.getElementById('play').click();const stopSync=performance.now()-s0;await window.__frames();const stopFrame=performance.now()-s0;
+   // the stop request: the play button is disabled while a year is being computed (setBusy), and a click on a disabled
+   // button does nothing, so a user has to wait for it; poll until the button is usable and the click takes effect
+   const gap=window.__gap.stop();const play=document.getElementById('play');const s0=performance.now();const busyAtRequest=play.disabled;let clicks=0,clickableMs=null,stopSync=null;
+   while(!play.textContent.includes('自動で見守る')&&performance.now()-s0<120000){if(!play.disabled){clickableMs??=performance.now()-s0;const c0=performance.now();play.click();clicks++;stopSync??=performance.now()-c0;}else await new Promise(r=>setTimeout(r,5));}
+   const stopEffect=performance.now()-s0;const ys=year.textContent;await window.__frames();const stopFrame=performance.now()-s0;
    const lt=window.__lt.filter(([s])=>s>=t0);
-   return {labelChanges:times,yearBefore:y0,yearAtStop:ys,sceneAtStop:label.textContent,stopSyncMs:Math.round(stopSync),stopFrameMs:Math.round(stopFrame),longestFrameGap:Math.round(gap),
+   return {labelChanges:times,yearBefore:y0,yearAtStop:ys,sceneAtStop:label.textContent,stopped:play.textContent.includes('自動で見守る'),busyAtStopRequest:busyAtRequest,stopClicks:clicks,
+    stopClickableMs:Math.round(clickableMs??-1),stopSyncMs:Math.round(stopSync??-1),stopEffectMs:Math.round(stopEffect),stopFrameMs:Math.round(stopFrame),longestFrameGap:Math.round(gap),
     longTasks:{count:lt.length,sum:Math.round(lt.reduce((a,[,d])=>a+d,0)),max:Math.round(Math.max(0,...lt.map(([,d])=>d)))}};});
   const num=s=>Number(String(s).replace(/,/g,'').replace(/[^0-9]/g,' ').trim().split(/\s+/)[0]);auto.yearsAdvanced=num(auto.yearAtStop)-num(auto.yearBefore);
   auto.gaps=auto.labelChanges.slice(1).map((x,i)=>x-auto.labelChanges[i]);
@@ -112,6 +123,7 @@ for(const arg of process.argv.slice(2)){
   const s0=Date.now();await page.waitForFunction(()=>{const y=document.getElementById('year').textContent,s=document.getElementById('step');const w=window.__idle??={y,t:performance.now()};
    if(w.y!==y||s.disabled){window.__idle={y,t:performance.now()};return false;}return performance.now()-w.t>=300;},null,{timeout:600000,polling:20});
   auto.stopToIdleMs=Date.now()-s0-300;await page.evaluate(()=>{delete window.__idle;});result.ops.autoplay=auto;
+  if(!auto.stopped)throw Error(`${name}: autoplay did not stop`);
   await measure('after-stop-redraw-site',SITE,1);console.error(MODE,name,'autoplay',JSON.stringify({years:auto.yearsAdvanced,redraws:auto.labelChanges.length,gaps:auto.gaps,lt:auto.longTasks,stop:auto.stopFrameMs}));
  }
  // CPU profiles of single runs
@@ -122,7 +134,11 @@ for(const arg of process.argv.slice(2)){
   await page.evaluate(()=>{if(!document.getElementById('toggle-all').textContent.includes('最近'))document.getElementById('toggle-all').click();});
   if(result.record)await prof('open-record',()=>page.evaluate(r=>{document.querySelector(`#timeline li[data-record="${r}"]`).click();return window.__frames();},result.record));
   if(result.record)await prof('open-e1',()=>page.evaluate(()=>{document.querySelector('[data-e1-entry]').click();return window.__frames();}));await page.keyboard.press('Escape');
+  if(result.recentRecord){await page.evaluate(r=>document.querySelector(`#timeline li[data-record="${r}"]`).click(),result.recentRecord);
+   await prof('open-e1-recent',()=>page.evaluate(()=>{document.querySelector('[data-e1-entry]').click();return window.__frames();}));await page.keyboard.press('Escape');}
   await page.evaluate(()=>{document.getElementById('return-now')?.click();});
+  const idle=()=>page.waitForFunction(()=>!document.getElementById('step').disabled&&document.getElementById('play').textContent.includes('自動で見守る')&&document.getElementById('choice').hidden,null,{timeout:120000,polling:20});
+  await idle();
   await prof('step',async()=>{const y0=await page.locator('#year').textContent();await page.click('#step');await page.waitForFunction(y=>document.getElementById('year').textContent!==y&&!document.getElementById('step').disabled,y0,{timeout:600000,polling:10});});
   await prof('save',async()=>{await page.click('#save');await page.waitForFunction(()=>!document.getElementById('save').disabled,null,{timeout:900000,polling:20});});
   await prof('load',async()=>{await page.evaluate(()=>{document.getElementById('feedback').textContent='';});await page.click('#load');await feedback('保存された歴史を開きました');});
