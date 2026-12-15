@@ -40,7 +40,12 @@ for(const arg of process.argv.slice(2)){
    // why the key changed: which top-level parts of sceneMotionVisualKey differ
    let keyParts=null;if(prev&&!keySame){try{const a=JSON.parse(M.sceneMotionVisualKey(prev.o)),b=JSON.parse(M.sceneMotionVisualKey(o));keyParts=a.map((x,i)=>JSON.stringify(x)!==JSON.stringify(b[i])?i:-1).filter(i=>i>=0);
     if(M.sceneMotionVisualKey(prev.o)===M.sceneMotionVisualKey(o))keyParts='flora-or-fauna';}catch{keyParts='unparsed';}}
-   return {row:{year,site,observeMs:obs.ms,keyMs:k.ms,keyLength:k.v.length,terrainSame,keySame,rebuild:prev?!(terrainSame&&keySame):true,keyParts,
+   // R1 check: when the key is unchanged but the terrain object is a new one, would the previous year's prepared layers
+   // draw the same pixels as the new ones? (frame at the same motion time, both from fresh prepares)
+   let reusePixelsSame=null;if(prev&&keySame&&!terrainSame&&prev.o.ground.terrain.revisionId===o.ground.terrain.revisionId){
+    const a=document.createElement('canvas'),b=document.createElement('canvas');M.drawSceneMotion(a,M.prepareSceneMotion(prev.o,painter),1.25);M.drawSceneMotion(b,prep.v,1.25);
+    const da=a.getContext('2d').getImageData(0,0,320,180).data,db=b.getContext('2d').getImageData(0,0,320,180).data;reusePixelsSame=da.every((v,i)=>v===db[i]);}
+   return {row:{year,site,reusePixelsSame,observeMs:obs.ms,keyMs:k.ms,keyLength:k.v.length,terrainSame,keySame,rebuild:prev?!(terrainSame&&keySame):true,keyParts,
     terrainFormat:o.ground.terrain.format,terrainRevision:o.ground.terrain.revisionId??null,prepareMs:prep.ms,prepareMax:prep.max,frameMs:frame.ms,stillMs:still.ms,stillMax:still.max},o,k:k.v};};
   const years=[];let prev=null;
   for(let y=Math.max(0,latest-LAST+1);y<=latest;y++){const s=step(prev,y,0);years.push(s.row);prev=s;}
@@ -52,9 +57,22 @@ for(const arg of process.argv.slice(2)){
   for(const [y,site] of [...Array.from({length:Math.min(LAST,latest+1)},(_,i)=>[latest-Math.min(LAST,latest+1)+1+i,0]),[latest,1],[latest,0],[past,0],[latest,0]]){
    const b=player.preparations,t0=performance.now();player.show(session,y,site,0);const ms=performance.now()-t0;shows.push({year:y,site,showMs:+ms.toFixed(1),prepared:player.preparations-b});}
   player.dispose();
+  // the parts of prepareSceneMotion for the latest year (the same calls in the same order; the remainder is masks/plans)
+  const DR=await import('/scene/draw-generated-review.js'),FL=await import('/scene/flora-draw.js'),MP=await import('/scene/motion-plan.js');
+  const parts=[];for(const site of [0,1,2]){const o=V.observeGeneratedWorldSession(session,latest,site),painter=V.worldStructurePainter(session);const row={site};let t0;
+   for(let r=0;r<3;r++){const t={};t0=performance.now();const paint=painter?.flora?DR.withoutLandscapePlants(DR.projectScenePaint(o)):DR.projectScenePaint(o);t.paint=performance.now()-t0;
+    const backdrop=document.createElement('canvas'),structures=document.createElement('canvas');t0=performance.now();DR.drawGeneratedSceneReview(backdrop,o,'backdrop',paint,painter);t.backdrop=performance.now()-t0;
+    t0=performance.now();DR.drawGeneratedSceneReview(structures,o,'structures',paint,painter);t.structures=performance.now()-t0;
+    t0=performance.now();const fv=painter?.flora?painter.flora(o):null;t.floraView=performance.now()-t0;
+    t0=performance.now();const flora=fv?FL.prepareSceneFlora(backdrop,structures,o,fv,paint.presentation,DR.sceneStructureDrawer(paint,painter)):null;t.flora=performance.now()-t0;
+    t0=performance.now();MP.planSceneMotion(o,paint);t.plan=performance.now()-t0;
+    t0=performance.now();if(painter?.fauna&&flora)painter.fauna(o,{structures,flora});t.fauna=performance.now()-t0;
+    t0=performance.now();M.prepareSceneMotion(o,painter);t.whole=performance.now()-t0;
+    for(const [k,v] of Object.entries(t))(row[k]??=[]).push(+v.toFixed(1));}
+   parts.push(row);}
   // three still drawings of one year (what verifyWorldCandidate does for the candidate world in main.ts)
   const three=time(()=>{for(let s=0;s<3;s++)V.drawWorldSession(canvas,session,latest,s);},3);
-  return {latest,sites,years,siteRows,shows,verifyThreeStillMs:{ms:three.ms,min:three.min,max:three.max}};
+  return {latest,sites,years,siteRows,shows,prepareParts:parts,verifyThreeStillMs:{ms:three.ms,min:three.min,max:three.max}};
  },[json,LAST,REPS]);
  const out={name,file,commit:execSync('git rev-parse --short HEAD').toString().trim(),srcIdentity:execSync('git rev-parse HEAD:src').toString().trim(),chromium:browser.version(),errors,...result};
  await writeFile(`${OUT}/render-${name}.json`,JSON.stringify(out,null,1));
