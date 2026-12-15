@@ -1,4 +1,4 @@
-// Issue #40 D5-3c-1 prototype S3 (docs/issue40-d5-3c-design.md): rasterizeRecordShapes with the point-in-polygon test done
+// Issue #40 D5-3c-1 prototype P2 (docs/issue40-d5-3c-design.md): rasterizeRecordShapes with the point-in-polygon test done
 // once per row instead of once per cell. NOT production code; src/ is unchanged.
 //
 // The production test (src/terrain/terrain-record-raster-v1.ts `contains`) is, for a cell centre (x+.5, y+.5):

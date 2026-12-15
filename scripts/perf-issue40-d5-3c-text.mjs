@@ -1,9 +1,9 @@
 // Issue #40 D5-3c-0 (docs/issue40-d5-3c-performance-inventory.md), areas H and E: the chronicle wording (ui/history-text),
 // the rebuild lines of the chronicle (worldArchitectureChronicle, run on every render in main.ts) and the E1 derivation
 // (associationsE1, run when the background panel opens), in Node on v11 slot strings. Read-only.
-//   node --expose-gc scripts/perf-issue40-d5-3c-text.mjs NAME=FILE ...  [REPS=10]
+//   node --expose-gc scripts/perf-issue40-d5-3c-text.mjs NAME=FILE ...  [REPS=10] [PROFILE=NAME: CPU profile of associationsE1 there]
 // Output: artifacts/issue40-d5-3c/text.json (one row per world)
-import {performance} from 'node:perf_hooks';import {readFile,writeFile,mkdir} from 'node:fs/promises';import {execSync} from 'node:child_process';import path from 'node:path';
+import {performance} from 'node:perf_hooks';import {readFile,writeFile,mkdir} from 'node:fs/promises';import {execSync} from 'node:child_process';import path from 'node:path';import {Session} from 'node:inspector/promises';import {summarizeProfile} from './lib/perf-profile.mjs';
 const D=path.resolve('dist'),imp=p=>import(path.join(D,p)),REPS=Number(process.env.REPS??10);
 const {openWorldSaveText}=await imp('story/production-storage.js'),{restoreWorldSaveV11}=await imp('story/world-save-v11.js');
 const V=await imp('story/world-view.js'),{associationsE1,e1RoleOf}=await imp('story/association-e1.js'),{HistoryText}=await imp('ui/history-text.js');
@@ -23,7 +23,9 @@ for(const arg of process.argv.slice(2)){
  const roles=time(()=>{let n=0;for(const r of s.history)if(e1RoleOf(r,latest,lookup))n++;return n;});
  const e1Latest=time(()=>associationsE1(s,latest),Math.max(3,Math.ceil(REPS/2))),e1Past=time(()=>associationsE1(s,past),Math.max(3,Math.ceil(REPS/2)));
  const e1=e1Latest.v;
- rows.push({name,file,year:latest,records:s.history.length,housingEvents:s.housing?.events?.length??null,
+ let e1Profile=null;if(process.env.PROFILE===name){const ss=new Session();ss.connect();await ss.post('Profiler.enable');await ss.post('Profiler.setSamplingInterval',{interval:50});await ss.post('Profiler.start');
+  for(let i=0;i<5;i++)associationsE1(s,latest);const {profile}=await ss.post('Profiler.stop');ss.disconnect();e1Profile={runs:5,...summarizeProfile(profile,{top:20})};}
+ rows.push({name,file,year:latest,e1Profile,records:s.history.length,housingEvents:s.housing?.events?.length??null,
   historyTextNew:ht,titlesAll:titles,textsAndRelationsAll:allTexts,timelineTitlesCached:timelineTitles,worldArchitectureChronicle:{...chronicle,v:chronicle.v.length},
   e1Roles:{...roles},e1Latest:{first:e1Latest.first,warm:e1Latest.warm},e1Past:{year:past,first:e1Past.first,warm:e1Past.warm},
   e1Shape:Object.fromEntries(Object.entries(e1).map(([k,v])=>[k,Array.isArray(v)?v.length:typeof v==='object'&&v?Object.keys(v).length:v]))});

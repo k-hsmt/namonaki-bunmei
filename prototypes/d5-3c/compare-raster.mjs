@@ -1,4 +1,4 @@
-// Issue #40 D5-3c-1: identity and time of prototype S3 (raster-scanline.mjs) against the production rasterizer (dist/).
+// Issue #40 D5-3c-1: identity and time of prototype P2 (raster-scanline.mjs) against the production rasterizer (dist/).
 //   node prototypes/d5-3c/compare-raster.mjs SAVE.txt ...   [RANDOM=2000]
 // Inputs: every way the production code rasterizes — each site's whole shape list (validateTerrainRecord, with hillGrade for
 // the hill side) and each shape alone (river reaches and irrigation geometry) — of the initial terrain of each save, plus

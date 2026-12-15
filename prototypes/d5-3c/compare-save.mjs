@@ -1,4 +1,4 @@
-// Issue #40 D5-3c-1: time and identity of the S1/S3 prototypes (make-variant.mjs) against dist/, on v11 slot strings.
+// Issue #40 D5-3c-1: time and identity of the P1/P2 prototypes (make-variant.mjs) against dist/, on v11 slot strings.
 //   node prototypes/d5-3c/compare-save.mjs ROUNDS NAME=DIST ... -- SAVE.txt ...
 // Each round runs every variant once, in turn (before/after alternate), each in a fresh process: one warm-up open, then
 // open (decode + read + restore) and checked save (prepareCheckedWorldSave) REPS times. Identity: the checked save of the
