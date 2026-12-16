@@ -1,11 +1,10 @@
 /**
- * Issue #40 D5-3c-2 (docs/issue40-d5-3c-design.md §4 and §13.1, R4 and H1).
+ * Issue #40 D5-3c-2 (docs/issue40-d5-3c-design.md §4, §13.1 and §15; R4, R2 and opening a record).
  * R4: a stop pressed while a step is being computed is accepted at once. The step in progress completes and is adopted
  * (exactly one step, the same world as advancing it outside the page), a step not yet computing is not computed, no
  * further step starts, a choice reached by that
  * step is kept, and the button tells "accepted" apart from "stopped". Repeated presses and a failed step are covered.
- * H1: opening a record shows the card at once and scrolls in a later frame; a scroll still waiting is dropped when the
- * observed year changes first.
+ * Opening a record keeps its original behaviour (H1, a deferred scroll, was withdrawn in D5-3c-2d).
  * The step is held open by a delay injected into the served production module (as in terrain-ui.test.mjs); the timing of
  * acceptance in a real computation is measured separately (scripts/perf-issue40-d5-3c-stop.mjs).
  */
@@ -121,26 +120,22 @@ test('without automatic progress the button stays unavailable during a step (no 
  assert.equal(await p.evaluate(()=>window.stepCalls),1);
 });
 
-test('H1: a record opens at once and is scrolled to in a later frame; a stale scroll is dropped',async t=>{
+// Opening a record (the original behaviour; the deferred scroll H1 was withdrawn in D5-3c-2d, design §15): the card is
+// filled and the scroll to it is requested in the click itself, by pointer and by keyboard; the focus stays on the record.
+test('opening a record fills the card and scrolls to it in the same click; the keyboard uses the same path',async t=>{
  const p=await pageFor(t,await wire(normal),{width:390,height:844});
  const target=await p.locator('#timeline li[data-record]').first();const id=await target.getAttribute('data-record');
  const record=normal.state.history.find(r=>r.id===id);
  await p.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
- // the card is filled in the click itself; the scroll has not started yet
- const atClick=await p.evaluate(id=>{document.querySelector(`#timeline li[data-record="${id}"]`).click();return {top:document.querySelector('.paper').getBoundingClientRect().top,headline:document.getElementById('headline').textContent,year:document.getElementById('scene-year').textContent};},id);
- assert.ok(atClick.top<-1000,'no scroll inside the click (the scroll anchoring of the redrawn page may move it slightly)');assert.ok(atClick.headline.length>0);
+ const atClick=await p.evaluate(id=>{document.querySelector(`#timeline li[data-record="${id}"]`).click();return {headline:document.getElementById('headline').textContent,year:document.getElementById('scene-year').textContent};},id);
+ assert.ok(atClick.headline.length>0);
  assert.match(atClick.year,new RegExp(`世界暦 ${new Intl.NumberFormat('ja-JP').format(record.year)}年`));
  await p.waitForFunction(()=>Math.abs(document.querySelector('.paper').getBoundingClientRect().top)<2,null,{timeout:10000});
- // a record opened and then another year chosen in the same task: the waiting scroll is dropped
- await p.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));const bottom=await p.evaluate(()=>window.scrollY);
- await p.evaluate(id=>{document.querySelector(`#timeline li[data-record="${id}"]`).click();const r=document.getElementById('rewind-year');r.value=String(Number(r.max)-1);r.dispatchEvent(new Event('input',{bubbles:true}));},id);
- await p.waitForTimeout(600);const top=await p.evaluate(()=>document.querySelector('.paper').getBoundingClientRect().top);
- assert.ok(top<-1000,`the stale scroll was not made (the paper stays ${top} px above the view; the page was at ${bottom})`);
  // keyboard opening uses the same path
  await p.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
  await p.locator(`#timeline li[data-record="${id}"]`).focus();await p.keyboard.press('Enter');const focused=await p.evaluateHandle(()=>document.activeElement);
  await p.waitForFunction(()=>Math.abs(document.querySelector('.paper').getBoundingClientRect().top)<2,null,{timeout:10000});
- assert.equal(await p.evaluate(f=>document.activeElement===f,focused),true,'the later scroll does not move the focus');
+ assert.equal(await p.evaluate(f=>document.activeElement===f,focused),true,'the scroll does not move the focus');
 });
 
 // R2: opening a save or a file draws the opened world once (the timeline is rebuilt once per drawing), and the controls
