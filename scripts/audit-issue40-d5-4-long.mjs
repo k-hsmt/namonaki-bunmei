@@ -26,6 +26,10 @@
 //
 //   SET=PILOT|L HISTORY40_D54_SHARD=i/n node --expose-gc scripts/audit-issue40-d5-4-long.mjs
 //   SET=PILOT|L HISTORY40_D54_MERGE=n   node scripts/audit-issue40-d5-4-long.mjs   -> artifacts/issue40-d5-4/<SET>/report.json
+//  HISTORY40_D54_RESUME=1 keeps the worlds an earlier run of the same shard finished (its shard file) and runs the rest;
+//  HISTORY40_D54_BUDGET_MIN=m starts no new world after m minutes. Each run of a shard is recorded in meta.runs (commit,
+//  the tree of src, worlds); the merge requires one tree of src and one set of conditions over all runs. A world cut off
+//  by a stopped process is not in the shard file and is run again from its start (the run is deterministic).
 import {createHash} from 'node:crypto';
 import {mkdir,writeFile,readFile} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
@@ -207,11 +211,14 @@ async function world(c){const row={id:c.id,group:c.group,biome:c.biome,seed:c.se
   const fs=await prepareCheckedWorldSave(A);row.finalSaveChars=(fs.stored??fs.file).length;row.finalSaveForm=fs.stored?'slot':'file';}
  row.ms=ms(t0);row.maxRssMB=Math.round(process.resourceUsage().maxRSS/1024);return row;}
 
-const git=()=>({commit:execSync('git rev-parse HEAD').toString().trim(),dirty:execSync('git status --porcelain -- src scripts').toString().trim().length>0});
+const git=()=>({commit:execSync('git rev-parse HEAD').toString().trim(),dirty:execSync('git status --porcelain -- src scripts').toString().trim().length>0,srcTree:execSync('git rev-parse HEAD:src').toString().trim(),srcDirty:execSync('git status --porcelain -- src').toString().trim().length>0});
 
 if(MERGE){const rows=[],metas=[];await mkdir(OUT,{recursive:true});
  for(let i=0;i<MERGE;i++){const f=`${OUT}/shard-${i}.json`;if(!check(existsSync(f),`shard ${i} is missing`))continue;const d=JSON.parse(await readFile(f,'utf8'));metas.push(d.meta);rows.push(...d.rows);fails.push(...d.fails);}
- for(const [i,m] of metas.entries()){check(m.shard===i&&m.shards===MERGE,`shard ${i}: written as ${m.shard}/${m.shards}`);check(m.commit===metas[0].commit&&m.dirty===metas[0].dirty,`shard ${i}: another commit`);check(J(m.conditions)===J(conditions),`shard ${i}: other conditions`);}
+ const runs=metas.flatMap(m=>m.runs??[{commit:m.commit,dirty:m.dirty,srcTree:m.srcTree??null,srcDirty:m.srcDirty??m.dirty,shard:m.shard,worlds:null}]);
+ for(const [i,m] of metas.entries()){check(m.shard===i&&m.shards===MERGE,`shard ${i}: written as ${m.shard}/${m.shards}`);check(J(m.conditions)===J(conditions),`shard ${i}: other conditions`);}
+ for(const r of runs){check(!r.srcDirty,`shard ${r.shard}: a run with src changed in the working tree`);if(r.srcTree)check(r.srcTree===runs.find(q=>q.srcTree)?.srcTree,`shard ${r.shard}: a run on another tree of src`);
+  else check(execSync(`git rev-parse ${r.commit}:src`).toString().trim()===runs.find(q=>q.srcTree)?.srcTree||runs.every(q=>!q.srcTree&&q.commit===runs[0].commit),`shard ${r.shard}: a run on another tree of src`);}
  for(const c of CASES)check(rows.filter(r=>r.id===c.id).length===1,`${c.id}: ${rows.filter(r=>r.id===c.id).length} rows (exactly one expected)`);
  rows.sort((a,b)=>CASES.findIndex(c=>c.id===a.id)-CASES.findIndex(c=>c.id===b.id));
  const ok=rows.filter(r=>r.status==='ok');
@@ -223,13 +230,17 @@ if(MERGE){const rows=[],metas=[];await mkdir(OUT,{recursive:true});
   stage6:{worlds:rows.filter(r=>r.issue164?.stage6?.length).length,births:rows.reduce((a,r)=>a+(r.issue164?.stage6?.length??0),0),sameYear:rows.flatMap(r=>(r.issue164?.sameYearStage6??[]).map(x=>({id:r.id,...x}))),
    savedWithStage6:rows.filter(r=>r.issue164?.savedWithStage6?.length).length,stages:[0,1,2,3,4,5].map(i=>rows.reduce((a,r)=>a+(r.issue164?.stages?.[i]??0),0)),holdsInReplica:rows.reduce((a,r)=>a+(r.issue164?.holdsInReplica??0),0),
    holdsInRuns:rows.flatMap(r=>r.failures.filter(f=>f.name==='ArchitectureBirthHold').map(f=>({id:r.id,...f})))}};
- const meta={...git(),node:process.version,set:SET,conditions};
+ const meta={...git(),node:process.version,set:SET,conditions,runs};
  await writeFile(`${OUT}/report.json`,J({meta,summary,fails,rows},null,1));
  console.log(J(summary).slice(0,3000));console.log('fails',fails.length);process.exitCode=fails.length?1:0;}
 else{
  await mkdir(OUT,{recursive:true});ARCH=await loadArchitecture(process.cwd());
- const mine=CASES.filter((_,i)=>i%shards===shard),rows=[];
- for(const c of mine){const r=await world(c);rows.push(r);
+ const mine=CASES.filter((_,i)=>i%shards===shard),f=`${OUT}/shard-${shard}.json`,t0=performance.now(),budget=Number(process.env.HISTORY40_D54_BUDGET_MIN??Infinity)*60000;
+ const prev=process.env.HISTORY40_D54_RESUME&&existsSync(f)?JSON.parse(await readFile(f,'utf8')):null;
+ if(prev){if(J(prev.meta.conditions)!==J(conditions)||prev.meta.shard!==shard||prev.meta.shards!==shards)throw Error(`${f}: written under other conditions`);fails.push(...prev.fails);}
+ const rows=prev?prev.rows.filter(r=>mine.some(c=>c.id===r.id)):[],runs=[...(prev?.meta.runs??(prev?[{commit:prev.meta.commit,dirty:prev.meta.dirty,srcTree:prev.meta.srcTree??null,srcDirty:prev.meta.srcDirty??prev.meta.dirty,shard,worlds:prev.rows.map(r=>r.id)}]:[])),{...git(),shard,worlds:[]}];
+ for(const c of mine){if(rows.some(r=>r.id===c.id))continue;if(performance.now()-t0>budget){console.error('budget reached');break;}
+  const r=await world(c);rows.push(r);runs.at(-1).worlds.push(c.id);
   console.error(c.id,r.status,'ms',r.ms,'A',r.A?.ms,'B',r.B?.ms,'C',r.C?.ms,'eqB',r.bulkEqualsSplit,'eqC',r.bulkEqualsStop,'past',r.pastObservation?.agree+'/'+r.pastObservation?.years,'stage6',r.issue164?.stage6?.length,'saveChars',r.finalSaveChars);
-  await writeFile(`${OUT}/shard-${shard}.json`,J({meta:{...git(),node:process.version,shard,shards,conditions},fails,rows}));}
- console.log('shard',shard,'worlds',rows.length,'fails',fails.length);}
+  await writeFile(f,J({meta:{...git(),node:process.version,shard,shards,conditions,runs},fails,rows}));}
+ console.log('shard',shard,'worlds',rows.length,'of',mine.length,'fails',fails.length);}
