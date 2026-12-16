@@ -13,14 +13,20 @@
 // RECORD: a record id whose card has causes/relations and an E1 entry (found by search when omitted).
 // PROFILE=1: also a CPU profile (CDP, 100 µs sampling) of one run of the main operations.  MEMORY=1: heap over 20 cycles.
 // Output: artifacts/issue40-d5-3c/browser-<MODE>-<NAME>.json
-import {spawn,execSync} from 'node:child_process';import {once} from 'node:events';import {readFile,writeFile,mkdir} from 'node:fs/promises';import path from 'node:path';import os from 'node:os';
-import {chromium} from 'playwright';
+// ENGINE=webkit (D5-3c-2d, design §15.8; reference values only): the same operations in Playwright's WebKit, MODE=normal or
+// mobile; no DevTools protocol there, so no throttle4, PROFILE or MEMORY. Output: browser-webkit-<MODE>-<NAME>.json.
+// CHROMIUM_PATH: the Chromium to use (default /opt/pw-browsers/chromium when present, else Playwright's own).
+import {spawn,execSync} from 'node:child_process';import {existsSync} from 'node:fs';import {once} from 'node:events';import {readFile,writeFile,mkdir} from 'node:fs/promises';import path from 'node:path';import os from 'node:os';
+import {chromium,webkit} from 'playwright';
 import {summarizeProfile} from './lib/perf-profile.mjs';
 const ROOT=path.resolve(process.env.ROOT??'.'),MODE=process.env.MODE??'normal',REPS=Number(process.env.REPS??10),PORT=process.env.PORT??'5461';
 const OUT='artifacts/issue40-d5-3c';await mkdir(OUT,{recursive:true});
 const stats=a=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y),q=p=>s[Math.min(s.length-1,Math.floor(p*(s.length-1)+.5))];return {n:s.length,median:+q(.5).toFixed(1),min:+s[0].toFixed(1),max:+s.at(-1).toFixed(1),...(s.length>=10?{p95:+q(.95).toFixed(1)}:{})};};
 const server=spawn(process.execPath,['scripts/serve.mjs'],{cwd:ROOT,env:{...process.env,PORT},stdio:['ignore','pipe','inherit']});await once(server.stdout,'data');process.on('exit',()=>server.kill());
-const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH??'/opt/pw-browsers/chromium'});
+const ENGINE=process.env.ENGINE??'chromium';
+if(ENGINE!=='chromium'&&(ENGINE!=='webkit'||MODE==='throttle4'||process.env.PROFILE||process.env.MEMORY))throw Error('ENGINE=webkit runs MODE=normal or mobile, without PROFILE and MEMORY');
+const browser=ENGINE==='webkit'?await webkit.launch():await chromium.launch({executablePath:process.env.CHROMIUM_PATH??(existsSync('/opt/pw-browsers/chromium')?'/opt/pw-browsers/chromium':undefined)});
+const PREFIX=ENGINE==='webkit'?'webkit-':'';
 const contextOptions={normal:{viewport:{width:1280,height:900},deviceScaleFactor:1},throttle4:{viewport:{width:1280,height:900},deviceScaleFactor:1},
  mobile:{viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true}}[MODE];
 if(!contextOptions)throw Error('MODE');
@@ -33,7 +39,7 @@ for(const arg of process.argv.slice(2)){
  const [name,spec]=arg.split('=');const [file,givenRecord]=spec.split('@');
  const stored=await readFile(file,'utf8');
  const context=await browser.newContext({...contextOptions,reducedMotion:'no-preference',acceptDownloads:true});const page=await context.newPage();
- const cdp=await context.newCDPSession(page);if(MODE==='throttle4')await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
+ const cdp=ENGINE==='chromium'?await context.newCDPSession(page):null;if(MODE==='throttle4')await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(v=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.setItem('namonaki-story-v11',v);}},stored);
  await page.addInitScript(INIT);
@@ -160,8 +166,8 @@ for(const arg of process.argv.slice(2)){
   series.push({cycle:'after 5 loads',...await heap()});
   result.memory=series;console.error(MODE,name,'memory',JSON.stringify(series));
  }
- await writeFile(`${OUT}/browser-${MODE}-${name}.json`,JSON.stringify({...result,commit:execSync('git rev-parse --short HEAD',{cwd:ROOT}).toString().trim(),srcIdentity:execSync('git rev-parse HEAD:src',{cwd:ROOT}).toString().trim(),
-  env:{chromium:browser.version(),playwright:JSON.parse(await readFile('node_modules/playwright/package.json','utf8')).version,node:process.version,os:`${os.type()} ${os.release()}`,cores:os.cpus().length,...contextOptions,cpuThrottle:MODE==='throttle4'?4:1}},null,1));
+ await writeFile(`${OUT}/browser-${PREFIX}${MODE}-${name}.json`,JSON.stringify({...result,commit:execSync('git rev-parse --short HEAD',{cwd:ROOT}).toString().trim(),srcIdentity:execSync('git rev-parse HEAD:src',{cwd:ROOT}).toString().trim(),
+  env:{engine:ENGINE,chromium:browser.version(),playwright:JSON.parse(await readFile('node_modules/playwright/package.json','utf8')).version,node:process.version,os:`${os.type()} ${os.release()}`,cores:os.cpus().length,...contextOptions,cpuThrottle:MODE==='throttle4'?4:1}},null,1));
  await context.close();
 }
 await browser.close();server.kill();

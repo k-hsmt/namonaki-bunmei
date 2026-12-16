@@ -1,0 +1,95 @@
+name: Performance reference (manual)
+# Issue #40 D5-3c-2d (docs/issue40-d5-3c-design.md §15.8, Human review Q6): reference values of the main operations at
+# 1000 and 10000 years in WebKit, and in Chromium with a 4x CPU throttle and a mobile viewport. Manual runs only; not part
+# of the PR CI. The existing measurement scripts are reused (scripts/perf-issue40-d5-3c-saves.mjs and
+# scripts/perf-issue40-d5-3c-browser.mjs). There are no thresholds: a run fails only when a measurement cannot be made,
+# and the results are uploaded as artifacts. Browser differences found here are recorded, not fixed in this workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      reps:
+        description: repetitions of each operation
+        type: choice
+        required: true
+        default: '3'
+        options: ['3', '5', '10']
+
+concurrency:
+  group: perf-reference-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  saves:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: npm ci
+      - name: Type check and build
+        run: npm run build
+      # seed 3 at 1000 years, 9900 years (a late world that can still advance) and 10000 years
+      - name: Make the saved worlds
+        run: node scripts/perf-issue40-d5-3c-saves.mjs 3 1000,9900,10000
+      - uses: actions/upload-artifact@v4
+        with:
+          name: perf-reference-saves
+          path: artifacts/issue40-d5-3c/saves/
+          retention-days: 14
+
+  measure:
+    needs: saves
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {engine: webkit, mode: normal}
+          - {engine: webkit, mode: mobile}
+          - {engine: chromium, mode: throttle4}
+          - {engine: chromium, mode: mobile}
+          - {engine: chromium, mode: normal}
+    name: measure (${{ matrix.engine }}, ${{ matrix.mode }})
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: npm ci
+      - name: Type check and build
+        run: npm run build
+      # A failure here is a browser fetch failure (package mirrors, downloads), not an application failure.
+      - name: Fetch the browser
+        run: npx playwright install --with-deps ${{ matrix.engine }}
+        timeout-minutes: 15
+      - uses: actions/download-artifact@v4
+        with:
+          name: perf-reference-saves
+          path: artifacts/issue40-d5-3c/saves/
+      - name: Measure (reference values, no thresholds)
+        env:
+          ENGINE: ${{ matrix.engine }}
+          MODE: ${{ matrix.mode }}
+          REPS: ${{ inputs.reps }}
+        run: |
+          S=artifacts/issue40-d5-3c/saves
+          node scripts/perf-issue40-d5-3c-browser.mjs 3-1000=$S/3-1000.txt 3-10000=$S/3-10000.txt@320-89 3-9900=$S/3-9900.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-reference-${{ matrix.engine }}-${{ matrix.mode }}
+          path: artifacts/issue40-d5-3c/browser-*.json
+          if-no-files-found: warn
+          retention-days: 30
