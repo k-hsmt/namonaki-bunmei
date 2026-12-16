@@ -69,7 +69,8 @@ let viewedYear:number|null=null;
 /**
  * Issue #40 D5-3c-2 (R4): a stop during a year's computation is accepted at once. The timers and the queued next run stop,
  * the year being computed is completed and adopted as before (never a mid-year state, never a discarded result), and only
- * then is automatic progress shown as stopped (setBusy(false)); until then the button says the stop was accepted. Nothing
+ * then is automatic progress shown as stopped (setBusy(false)); until then the button says the stop was accepted. A step
+ * whose computation has not begun yet (its feedback still being painted) is not computed (forward()). Nothing
  * is drawn on acceptance: the operation in progress draws the confirmed year when it ends.
  */
 let stopping=false;
@@ -527,7 +528,10 @@ async function forward(){
  if(busy)return;if(viewedYear!==null){returnLive();return;}if(state.pending){render();scheduleChoice();return;}
  if(world.mode==='generated'&&world.review.format==='terrain-production-world-v1'&&lastObservedYear(state)>=10000){stop();render();return;}
  const source=world,ticket=++operation;setBusy(true);
- try{if(source.mode==='generated'&&source.review.format==='terrain-production-world-v1')await paintFeedback();const candidate=await advanceWorldSessionAsync(source);if(ticket!==operation||world!==source)return;adopt(candidate,true,true,true);stepped=true;}
+ try{if(source.mode==='generated'&&source.review.format==='terrain-production-world-v1')await paintFeedback();
+  // R4: a stop accepted before this year's computation began (while the feedback was painted) stops it here; nothing was computed
+  if(stopping)return;
+  const candidate=await advanceWorldSessionAsync(source);if(ticket!==operation||world!==source)return;adopt(candidate,true,true,true);stepped=true;}
  catch{if(ticket===operation&&world===source){stop();el('feedback').textContent='時を進められませんでした。現在の歴史は保持しています。';}}
  finally{if(ticket===operation){setBusy(false);if(stepped){stepped=false;renderStep();}else render();scheduleChoice();}}
 }

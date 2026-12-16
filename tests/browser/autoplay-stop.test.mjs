@@ -1,7 +1,8 @@
 /**
  * Issue #40 D5-3c-2 (docs/issue40-d5-3c-design.md §4 and §13.1, R4 and H1).
  * R4: a stop pressed while a step is being computed is accepted at once. The step in progress completes and is adopted
- * (exactly one step, the same world as advancing it outside the page), no further step starts, a choice reached by that
+ * (exactly one step, the same world as advancing it outside the page), a step not yet computing is not computed, no
+ * further step starts, a choice reached by that
  * step is kept, and the button tells "accepted" apart from "stopped". Repeated presses and a failed step are covered.
  * H1: opening a record shows the card at once and scrolls in a later frame; a scroll still waiting is dropped when the
  * observed year changes first.
@@ -72,6 +73,20 @@ test('a stop pressed during a step is accepted at once; that step is adopted and
  assert.equal((await exported(p)).payloadHash,await hashOf(stepped),'exactly the completed step was adopted');
  // the stopped view starts again normally
  await play(p).click();assert.equal(await play(p).textContent(),RUNNING);await play(p).click();
+});
+
+test('a stop accepted before the next step begins computing (while its feedback is painted) computes nothing',async t=>{
+ const p=await pageFor(t,await wire(normal));await p.locator('#speed').selectOption('rapid');
+ // the stop is pressed in the first microtask after the step marks the page busy (forward() then waits for the feedback)
+ await p.evaluate(()=>{const save=document.getElementById('save'),play=document.getElementById('play');window.stopSeen=null;
+  const o=new MutationObserver(()=>{if(save.disabled&&play.textContent.includes('停止')&&!play.textContent.includes('受け付け')){o.disconnect();window.stopSeen={calls:window.stepCalls??0};play.click();window.stopSeen.label=play.textContent;}});
+  o.observe(save,{attributes:true,attributeFilter:['disabled']});});
+ await play(p).click();await p.waitForFunction(()=>window.stopSeen!==null,null,{timeout:30000});await ready(p);
+ const seen=await p.evaluate(()=>window.stopSeen);assert.equal(seen.calls,0);assert.equal(seen.label,ACCEPTED);
+ await p.waitForTimeout(600);
+ assert.equal(await p.evaluate(()=>window.stepCalls??0),0,'the step was not computed');
+ assert.equal(await play(p).textContent(),PLAY);assert.equal(await play(p).isDisabled(),false);
+ assert.equal((await exported(p)).payloadHash,await hashOf(normal));
 });
 
 test('a choice reached by the step in progress is kept; the automatic choice does not run after the stop',async t=>{
