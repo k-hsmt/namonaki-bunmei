@@ -66,7 +66,17 @@ function scheduleChoice(){
 }
 
 let viewedYear:number|null=null;
-function stop(){clearChoiceTimer();if(timer!==null){clearInterval(timer);timer=null;}el('play').textContent='自動で見守る ▷';if(throttledRender!==null)render();}
+/**
+ * Issue #40 D5-3c-2 (R4): a stop during a year's computation is accepted at once. The timers and the queued next run stop,
+ * the year being computed is completed and adopted as before (never a mid-year state, never a discarded result), and only
+ * then is automatic progress shown as stopped (setBusy(false)); until then the button says the stop was accepted. Nothing
+ * is drawn on acceptance: the operation in progress draws the confirmed year when it ends.
+ */
+let stopping=false;
+const PLAY_LABEL='自動で見守る ▷',STOP_ACCEPTED_LABEL='停止を受け付けました（この年を確定して止まります）';
+function stop(){clearChoiceTimer();const running=timer!==null;if(running){clearInterval(timer!);timer=null;}
+ if(busy&&(running||stopping)){stopping=true;el('play').textContent=STOP_ACCEPTED_LABEL;(el('play') as HTMLButtonElement).disabled=true;return;}
+ el('play').textContent=PLAY_LABEL;if(throttledRender!==null)render();}
 function start(){if(timer!==null)clearInterval(timer);timer=setInterval(forward,speedDelays[speedInput.value]??850);el('play').textContent='自動進行を停止 Ⅱ';scheduleChoice();}
 function chapter(entries:RecordEntry[]){
  const has=(title:string)=>entries.some(e=>e.title===title);
@@ -473,7 +483,7 @@ function render(){
  {const entry=(viewingPast||!state.pending)?e1Entry(`card:${active.id}`,active,y,recordById):null;el('e1-entry').replaceChildren(...(entry?[entry]:[]));el('e1-entry').hidden=!entry;}
  slot.hidden=viewingPast||!state.pending;
  el('step').toggleAttribute('disabled',busy||Boolean(state.pending)&&!viewingPast);
- el('play').toggleAttribute('disabled',busy);
+ el('play').toggleAttribute('disabled',busy&&timer===null);
  el('step').innerHTML=viewingPast?'現在に戻る <span>→</span>':'時を進める <span>→</span>';
  if(state.pending&&pendingText){el('question').textContent=pendingText.question;el('context').textContent=state.pending.context;el('options').replaceChildren();
   // D5-2c-2 (§37 Q5): the act and the direction of its effect on the indicators; the choice is still made by its index
@@ -516,11 +526,14 @@ el('step').addEventListener('click',forward);
 speedInput.addEventListener('change',()=>{if(timer!==null)start();});
 autoChoiceInput.addEventListener('change',()=>{if(autoChoiceInput.checked)scheduleChoice();else clearChoiceTimer();});
 autoDelayInput.addEventListener('change',()=>{clearChoiceTimer();scheduleChoice();});
-el('play').addEventListener('click',()=>{if(busy)return;if(viewedYear!==null){returnLive();return;}if(timer!==null){stop();return;}start();});
+el('play').addEventListener('click',()=>{if(busy){if(timer!==null)stop();return;}if(viewedYear!==null){returnLive();return;}if(timer!==null){stop();return;}start();});
 el('return-now').addEventListener('click',returnLive);
 scrubber.addEventListener('input',()=>{stop();graphCandidate=null;const y=Number(scrubber.value);viewedYear=y===lastObservedYear(state)?null:y;graphEnd=viewedYear===null?null:graphEnd;active=[...state.history].reverse().find(e=>e.year<=y)??state.history[0]!;render();});
 el('toggle-all').addEventListener('click',()=>{expanded=!expanded;render();});
-function setBusy(value:boolean){busy=value;document.querySelectorAll<HTMLButtonElement>('#options button').forEach(b=>b.disabled=value);for(const id of ['save','load','export','import','old-saves','restart','random','step','play'])(el(id) as HTMLButtonElement).disabled=value;}
+function setBusy(value:boolean){busy=value;document.querySelectorAll<HTMLButtonElement>('#options button').forEach(b=>b.disabled=value);for(const id of ['save','load','export','import','old-saves','restart','random','step'])(el(id) as HTMLButtonElement).disabled=value;
+ // R4: while automatic progress runs, its stop stays available during the computation
+ (el('play') as HTMLButtonElement).disabled=value&&timer===null;
+ if(!value&&stopping){stopping=false;el('play').textContent=PLAY_LABEL;}}
 function adopt(candidate:WorldSession,keepObservation=false,keepArchive=false,deferRender=false){
  verifyWorldCandidate(candidate);graphCandidate=null;if(!keepObservation)graphEnd=null;const previous={world,state,viewedYear,expanded,active,input:input.value};
  if(!keepObservation){selected=null;candidates=[];hovered=null;pickNote='';pickCache=null;closeCompare();}
