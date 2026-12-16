@@ -1,4 +1,5 @@
 import type {ChannelState,ChannelSystem,ChannelEvent} from './review-types-v1.js';
+import {yieldToEventLoop} from '../story/event-loop-yield.js';
 import type {PatchState} from '../environment/model-v1.js';
 export type RecordedPrefixObserver=(year:number,prefix:{channel:ChannelState|null;systems:readonly ChannelSystem[];events:readonly ChannelEvent[];humidity:number;patchAt:(index:number)=>PatchState|null})=>void;
 import {assertProductionBoundary} from '../story/trial-boundary.js';
@@ -59,7 +60,7 @@ export function* verifyRecordedEnvironmentInternal(world:GeneratedBridgeReview,o
  }
 function* verification(world:GeneratedBridgeReview):Generator<void,GeneratedBridgeReview>{yield* verifyRecordedEnvironmentInternal(world);return ownProductionWorld(world);}
 export function validateProductionWorld(world:GeneratedBridgeReview):GeneratedBridgeReview {assertProductionBoundary(world);if(owned.has(world))return world;const task=verification(world);for(;;){const r=task.next();if(r.done)return r.value;}}
-export async function validateProductionWorldAsync(world:GeneratedBridgeReview):Promise<GeneratedBridgeReview>{assertProductionBoundary(world);if(owned.has(world))return world;const task=verification(world);let mark=performance.now();for(;;){const r=task.next();if(r.done)return r.value;if(performance.now()-mark>=8){await new Promise(resolve=>setTimeout(resolve,0));mark=performance.now();}}}
+export async function validateProductionWorldAsync(world:GeneratedBridgeReview):Promise<GeneratedBridgeReview>{assertProductionBoundary(world);if(owned.has(world))return world;const task=verification(world);let mark=performance.now();for(;;){const r=task.next();if(r.done)return r.value;if(performance.now()-mark>=8){await yieldToEventLoop();mark=performance.now();}}}
 export function productionChannelAt(world:GeneratedBridgeReview,year:number,site:RecordSite='river-bank'):ChannelView {
  const i=world.irrigation!;if(!Number.isSafeInteger(year)||year<0||year>i.confirmedThrough)throw Error('Unconfirmed production observation');
  const introduced=year>i.introducedYear,channel=site==='river-bank'&&introduced?channelStateAt(i.events,year):null,geometry=channel&&channel.status!=='retired'?i.systems.find(s=>s.id===channel.id)!.geometry:null;
