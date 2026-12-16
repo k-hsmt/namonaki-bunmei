@@ -122,18 +122,21 @@ test('without automatic progress the button stays unavailable during a step (no 
 
 // Opening a record (the original behaviour; the deferred scroll H1 was withdrawn in D5-3c-2d, design §15): the card is
 // filled and the scroll to it is requested in the click itself, by pointer and by keyboard; the focus stays on the record.
+// Each step waits for the page's scrolling to come to rest first: in Chromium a smooth scroll requested while an earlier
+// programmatic scroll (the previous smooth scroll, or the focus scroll) has not ended can be dropped (design §15.4).
+const scrollSettled=p=>p.evaluate(()=>new Promise(r=>{let last=null,same=0;const f=()=>{if(scrollY===last){if(++same>=5)return r();}else{same=0;last=scrollY;}requestAnimationFrame(f);};requestAnimationFrame(f);}));
 test('opening a record fills the card and scrolls to it in the same click; the keyboard uses the same path',async t=>{
  const p=await pageFor(t,await wire(normal),{width:390,height:844});
  const target=await p.locator('#timeline li[data-record]').first();const id=await target.getAttribute('data-record');
  const record=normal.state.history.find(r=>r.id===id);
- await p.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
+ await p.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await scrollSettled(p);
  const atClick=await p.evaluate(id=>{document.querySelector(`#timeline li[data-record="${id}"]`).click();return {headline:document.getElementById('headline').textContent,year:document.getElementById('scene-year').textContent};},id);
  assert.ok(atClick.headline.length>0);
  assert.match(atClick.year,new RegExp(`世界暦 ${new Intl.NumberFormat('ja-JP').format(record.year)}年`));
- await p.waitForFunction(()=>Math.abs(document.querySelector('.paper').getBoundingClientRect().top)<2,null,{timeout:10000});
+ await p.waitForFunction(()=>Math.abs(document.querySelector('.paper').getBoundingClientRect().top)<2,null,{timeout:10000});await scrollSettled(p);
  // keyboard opening uses the same path
- await p.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
- await p.locator(`#timeline li[data-record="${id}"]`).focus();await p.keyboard.press('Enter');const focused=await p.evaluateHandle(()=>document.activeElement);
+ await p.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await scrollSettled(p);
+ await p.locator(`#timeline li[data-record="${id}"]`).focus();await scrollSettled(p);await p.keyboard.press('Enter');const focused=await p.evaluateHandle(()=>document.activeElement);
  await p.waitForFunction(()=>Math.abs(document.querySelector('.paper').getBoundingClientRect().top)<2,null,{timeout:10000});
  assert.equal(await p.evaluate(f=>document.activeElement===f,focused),true,'the scroll does not move the focus');
 });
