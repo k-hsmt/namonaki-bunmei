@@ -2,6 +2,7 @@
 import {wireObject,sameWire} from '../story/generated-state-review.js';
 import {verifyRecordedEnvironmentInternal} from './production-history-v1.js';
 import {canonicalWire} from './wire-v1.js';
+import {yieldToEventLoop} from '../story/event-loop-yield.js';
 import {economyEffectCalculator} from './economy-effect-core-v1.js';
 import {irrigationSourcesFromWorld} from './sources-v1.js';
 import {coupledAnnualModifier} from '../story/coupled-economy-policy-internal.js';
@@ -25,7 +26,7 @@ const fail=(message:string):never=>{throw Error(message);};
 const nat=(n:unknown,max=10000):n is number=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0&&n<=max;
 const u32=(n:unknown):n is number=>nat(n,0xffffffff);
 const compare=(a:unknown,b:unknown,message:string)=>{if(!sameWire(a,b))throw Error(message);};
-async function drain<T>(task:Generator<void,T>):Promise<T>{let mark=performance.now();for(;;){const r=task.next();if(r.done)return r.value;if(performance.now()-mark>=8){await new Promise(r=>setTimeout(r,0));mark=performance.now();}}}
+async function drain<T>(task:Generator<void,T>):Promise<T>{let mark=performance.now();for(;;){const r=task.next();if(r.done)return r.value;if(performance.now()-mark>=8){await yieldToEventLoop();mark=performance.now();}}}
 function normalized(e:{title:string;body:string;causes:readonly string[];relatedIds?:readonly string[]}){return {title:e.title,body:e.body,causes:e.causes,relatedIds:e.relatedIds??[]};}
 function phaseProof(t:RecordedEconomicHistory,origin:GeneratedWorldSave){
  let confirmed=t.introducedYear,year=origin.state.year,pending=!!origin.state.pending,rng=origin.state.rngState,total=0,choiceCursor=origin.state.decisions.length,lastTemplate=origin.state.lastDecisionId,drought=origin.state.drought;
@@ -65,6 +66,21 @@ function phaseProof(t:RecordedEconomicHistory,origin:GeneratedWorldSave){
  for(const key of ['name','homeland','trait','seed','version'] as const)compare(state[key],origin.state[key],'Immutable civilization origin changed');
  return {commitPhases,droughts};
 }
+/**
+ * Issue #40 D5-3c-2 (P5): the record of a district emptied by decline, as the replay used to find it by scanning the whole
+ * history for every replayed year and district:
+ *   history.find(h=>h.year===year&&h.tag==='地域'&&h.title===title&&h.causes[0]==='人口の減少')
+ * The history's 地域 records are grouped once by (year, title), keeping history order, and a lookup runs that unchanged
+ * predicate on its group. Every record the predicate accepts is in that group, in history order, so the first match (or
+ * none) is the same. Nothing is dropped: a record of another year, tag or title is only outside the group it could never
+ * match, and the predicate still checks every field. The groups live as long as the returned function (one replay).
+ * tests/economic-decline-index.test.mjs compares it with the scan on generated and adversarial histories.
+ */
+export function declineRecordFinderInternal<H extends {readonly year:number;readonly tag:string;readonly title:string;readonly causes:readonly string[]}>(history:readonly H[]):(year:number,title:string)=>H|undefined {
+ const groups=new Map<string,H[]>();
+ for(const h of history)if(h.tag==='地域'){const key=h.year+'\u0000'+h.title,group=groups.get(key);if(group)group.push(h);else groups.set(key,[h]);}
+ return (year,title)=>(groups.get(year+'\u0000'+title)??[]).find(h=>h.year===year&&h.tag==='地域'&&h.title===title&&h.causes[0]==='人口の減少');
+}
 export async function verifyRecordedEconomyInternal(t:RecordedEconomicHistory,origin:GeneratedWorldSave):Promise<void>{
  compare(t.initialEconomy,origin.state.economy??createRegionalEconomy(),'Coupled initial economy differs');
  for(const key of ['schemaVersion','ruleId','introducedYear','seed'] as const)compare(t.world.environment![key],origin.environment![key],'Coupled climate policy changed');
@@ -77,6 +93,7 @@ export async function verifyRecordedEconomyInternal(t:RecordedEconomicHistory,or
  for(const block of world.review.state.observation!.blocks){let p=[...block.population];populations.set(block.year,p);for(const [i,d]of block.changes.entries()){p=p.map((n,j)=>n+d[j]!);populations.set(block.year+i+1,p);}}
  for(const [index,s]of world.review.state.observation!.sites!.entries()){let n=0,active=false;for(let y=2;y<=t.confirmedThrough;y++){while(n<s.practiceChanges.length&&s.practiceChanges[n]!.year<=y-1){active=s.practiceChanges[n++]!.practices.some(p=>p.kind==='granary'&&p.active);}if(active)granaries[y]!|=1<<index;}}if(t.confirmedThrough>=1)granaries[1]=-1;
  for(const r of records.values())if(r.kind==='flood')for(let y=r.year;y<=Math.min(t.confirmedThrough,r.year+2);y++)floods.set(y,r.id);
+ const findDecline=t.ruleEconomy?declineRecordFinderInternal(t.world.review.state.history):undefined;
  let economy=structuredClone(t.initialEconomy),seen=0,prefixYear=-1,prefix:Parameters<NonNullable<Parameters<typeof verifyRecordedEnvironmentInternal>[1]>>[1],checkpoint=0;
  const requirePrefix=(year:number)=>{if(year!==prefixYear)throw Error('Coupled effect reads a different prefix');};
  const effect=economyEffectCalculator(world.review,source,{channelAt:y=>{requirePrefix(y);return prefix.channel;},system:id=>prefix.systems.find(s=>s.id===id),eventsAt:y=>{requirePrefix(y);return prefix.events;},environmentAt:y=>{requirePrefix(y);return prefix;}},t.introducedYear);
@@ -95,7 +112,7 @@ export async function verifyRecordedEconomyInternal(t:RecordedEconomicHistory,or
    for(let i=0;i<3;i++)factors[i]=factors[i]!*v2.q[i]!;
    const before=populations.get(r.year-1);
    for(let i=0;i<3;i++){
-    const decline=world.review.state.history.find(h=>h.year===r.year&&h.tag==='地域'&&h.title===`${v2.siteNames[i]}に人が住まなくなる`&&h.causes[0]==='人口の減少');
+    const decline=findDecline!(r.year,`${v2.siteNames[i]}に人が住まなくなる`);
     if(decline){if(people[i]!==0||!before||before[i]===0)throw Error('A decline record without its emptying');economy.vacated={...economy.vacated,[i]:decline.id};}
     const id=economy.vacated?.[i];if(people[i]===0&&id!==undefined&&records.get(id)?.year===r.year)busy.push(i);
    }
