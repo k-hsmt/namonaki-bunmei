@@ -7,6 +7,8 @@
 //                (state hash), save it (prepareCheckedWorldSave) → artifacts/issue40-d5-4/gallery/worlds.json, saves/<id>.txt
 // PHASE=render : the page at each chosen year and district → png/<id>-<year>-<site>.png, shots.json
 // PHASE=html   : gallery.html (WebP, prototypes/d5-2c/to-webp.py)
+// PHASE=files  : 10,000-year save files (the form 「記録ファイルを開く」 reads) for the device check
+//                (docs/issue40-d5-4-device-check.md §2) → artifacts/issue40-d5-4/device-files/; SEEDS=s,s,... (default 473,736,144)
 import {mkdir,writeFile,readFile} from 'node:fs/promises';import {existsSync} from 'node:fs';import {spawn,execSync,execFileSync} from 'node:child_process';import {once} from 'node:events';
 import {createHash} from 'node:crypto';
 const PHASE=process.env.PHASE??'worlds',SET=process.env.SET??'L',OUT='artifacts/issue40-d5-4/gallery',HORIZON=10000;
@@ -17,6 +19,7 @@ const H=s=>createHash('sha256').update(s).digest('hex');
 const median=a=>{const b=[...a].sort((x,y)=>x-y);return b[Math.floor((b.length-1)/2)];};
 
 /** The rules (decided before any image is made). Each world once; a rule whose world is taken takes its next one. */
+const notOccurred=[];
 function choose(rows){const ok=rows.filter(r=>r.status==='ok'&&r.d4d),picked=[],taken=new Set();
  const add=(rule,list,why)=>{const r=list.find(x=>!taken.has(x.id));if(!r)return;taken.add(r.id);picked.push({id:r.id,seed:r.seed,biome:r.biome,rule,why:why(r)});};
  const BIOMES=[...new Set(ok.map(r=>r.biome))];
@@ -26,7 +29,12 @@ function choose(rows){const ok=rows.filter(r=>r.status==='ok'&&r.d4d),picked=[],
  add('最大の衰退（100年以内の人口の落ち込みが最大）',by(r=>r.d4d.maxFall100),r=>`100年で ${Math.round(r.d4d.maxFall100*100)}% 減（${r.d4d.maxFallAt}年）、回復 ${r.d4d.recoverIn===null?'なし':r.d4d.recoverIn+'年'}`);
  add('回復しない衰退（落ち込みの後、元の95%に戻らない世界のうち落ち込みが最大）',by(r=>r.d4d.recoverIn===null?r.d4d.maxFall100:-1),r=>`100年で ${Math.round(r.d4d.maxFall100*100)}% 減（${r.d4d.maxFallAt}年）、回復なし`);
  const resettled=r=>(r.d1?.sites??[]).reduce((a,s)=>a+(s.resettled??0),0);
- add('廃墟と再定住（地区が無人になり、再び住まわれた回数が最多）',by(resettled),r=>`再定住 ${resettled(r)} 回、無人化 ${(r.d1?.sites??[]).reduce((a,s)=>a+(s.abandoned??0),0)} 回`);
+ // a rule with nothing to show takes no world (it is reported as not occurring), never an arbitrary one
+ const abandoned=r=>(r.d1?.sites??[]).reduce((a,s)=>a+(s.abandoned??0),0);
+ if(ok.some(r=>resettled(r)+abandoned(r)>0))add('廃墟と再定住（地区が無人になり、再び住まわれた回数が最多）',by(r=>resettled(r)*1000+abandoned(r)),r=>`再定住 ${resettled(r)} 回、無人化 ${abandoned(r)} 回`);
+ else notOccurred.push('廃墟と再定住：どの世界・地区でも無人化と再定住が起きていない');
+ const downs=r=>(r.d1?.sites??[]).reduce((a,s)=>a+(s.scaleDowns??0),0);
+ add('地区の縮小（集落の規模が下がった回数が最多）',by(downs),r=>`規模の低下 ${downs(r)} 回`);
  add('単調（1001年以降の文明の記録が最も少ない）',by(r=>r.d4d.density,1),r=>`100年あたり ${r.d4d.density} 件`);
  add('長い空白（文明の記録のない期間が最長）',by(r=>r.d4d.civGap),r=>`${r.d4d.civGap}年（${r.d4d.civGapEnd-r.d4d.civGap+1}〜${r.d4d.civGapEnd}年）`);
  add('最も栄えた（後期人口が最大）',by(r=>r.d4d.popLate),r=>`後期人口 ${r.d4d.popLate}`);
@@ -50,7 +58,7 @@ if(PHASE==='worlds'){
    const civ=s.history.filter(x=>x.tag!=='地域'&&x.year<=y).slice(-3).map(x=>({year:x.year,title:x.title}));
    return {year:y,site,population:o.population,residents:res,recent:civ};});
   out.push({...p,state:r.final.state,popAt:r.d4d.popAt,shots});console.error(p.id,p.rule,shots.length);}
- await writeFile(`${OUT}/worlds.json`,JSON.stringify({set:SET,commit:execSync('git rev-parse --short HEAD').toString().trim(),worlds:out},null,1));console.log(out.length,'worlds');}
+ await writeFile(`${OUT}/worlds.json`,JSON.stringify({set:SET,commit:execSync('git rev-parse --short HEAD').toString().trim(),notOccurred,worlds:out},null,1));console.log(out.length,'worlds');}
 
 if(PHASE==='render'){
  const {chromium}=await import('playwright');const PORT=process.env.PORT??'5396';
@@ -74,10 +82,10 @@ if(PHASE==='render'){
  await browser.close();await writeFile(`${OUT}/shots.json`,JSON.stringify({commit,shots},null,1));}
 
 if(PHASE==='html'){
- const {worlds,commit,set}=JSON.parse(await readFile(`${OUT}/worlds.json`,'utf8')),{shots}=JSON.parse(await readFile(`${OUT}/shots.json`,'utf8'));
+ const {worlds,commit,set,notOccurred=[]}=JSON.parse(await readFile(`${OUT}/worlds.json`,'utf8')),{shots}=JSON.parse(await readFile(`${OUT}/shots.json`,'utf8'));
  const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
  const img=f=>existsSync(f)?`<img loading="lazy" alt="" src="data:image/webp;base64,${execFileSync('python3',['-I','prototypes/d5-2c/to-webp.py',f,'1'],{maxBuffer:1<<28}).toString('base64')}">`:'<p>（画像なし）</p>';
- let body='';
+ let body=notOccurred.length?`<p class="rule">起きていない場面（規則に当てはまる世界がなく、画像はない）：${notOccurred.map(esc).join('／')}</p>`:'';
  for(const w of worlds){body+=`<section><h2>${esc(w.id)} · seed ${w.seed} · ${esc(w.biome)}</h2><p class="rule">${esc(w.rule)}：${esc(w.why)}</p><p class="meta">人口（1000年ごと）：${Object.entries(w.popAt).map(([y,v])=>`${y}年 ${v}`).join(' / ')}</p><div class="row">`;
   for(const s of w.shots){const t=shots.find(x=>x.id===w.id&&x.year===s.year&&x.site===s.site)??{};
    body+=`<figure>${img(`${OUT}/png/${t.file}`)}<figcaption><b>${s.year}年 · ${SITES[s.site]}</b>（文明全体 ${s.population}人、地区 ${s.residents.join('/')}）<br>${esc(t.phase)} · ${esc(t.atmosphere)}<br><span class="rec">この年の記録：${esc(t.headline)}</span><br><span class="rec">直前の文明の記録：${s.recent.map(r=>`${r.year}年 ${esc(r.title)}`).join(' / ')||'なし'}</span></figcaption></figure>`;}
@@ -87,3 +95,14 @@ if(PHASE==='html'){
 .row{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}figure{margin:0;background:#fff;border:1px solid #e1dfd5;padding:6px;min-width:0}img{width:100%;height:auto;display:block}figcaption{font-size:12px;line-height:1.5;margin-top:4px}.rec{color:#52695d}</style></head>
 <body><h1>Issue #40 D5-4b — 1万年の世界の風景と記録</h1><p class="meta">D5-4a 監査（集合 ${esc(set)}）の世界から、指標に基づく固定の規則で選んだ世界（画像を見て選んでいない）。commit ${esc(commit)} の本番ビルドの画面（Chromium、PC 幅）。保存した 10,000年の世界をブラウザの保存枠から開き、画面の年のスライダーで年を合わせ、その年に最も人の多い地区を表示。全て実例（合成の場面なし）。画像は WebP。</p>${body}</body></html>`;
  await writeFile(`${OUT}/gallery.html`,html);console.log(`${OUT}/gallery.html`,Math.round(html.length/1024),'KB');}
+
+if(PHASE==='files'){
+ const {createCivilizationV2World,advanceCivilizationV2World}=await import('../dist/story/civilization-rule-v2.js');
+ const {prepareCheckedWorldSave,openWorldSaveText}=await import('../dist/story/production-storage.js');
+ // the seeds alone make the files (no audit report needed); where this gallery's worlds.json exists, each re-run is checked against the audit
+ const worlds=existsSync(`${OUT}/worlds.json`)?JSON.parse(await readFile(`${OUT}/worlds.json`,'utf8')).worlds:[],dir='artifacts/issue40-d5-4/device-files';await mkdir(dir,{recursive:true});
+ for(const seed of (process.env.SEEDS??'473,736,144').split(',').map(Number)){
+  const w=await advanceCivilizationV2World(await createCivilizationV2World(seed),HORIZON,'automatic'),known=worlds.find(x=>x.seed===seed);
+  if(known&&H(J(w.terrain.review.state))!==known.state)throw Error(`${known.id}: the re-run differs from the audit`);
+  const saved=await prepareCheckedWorldSave(w);await openWorldSaveText(saved.file);
+  const f=`${dir}/namonaki-${seed}-10000.json`;await writeFile(f,saved.file);console.log(known?.id??'(not in the gallery)',f,saved.file.length,known?'same as the audit':'');}}
