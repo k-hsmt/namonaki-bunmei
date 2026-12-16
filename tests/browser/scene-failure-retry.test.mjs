@@ -47,9 +47,11 @@ async function pageFor(t,raw){
 async function exported(p){const waiting=p.waitForEvent('download');await p.locator('#export').click();const file=await waiting;await ready(p);return openWorldSaveText(await readFile(await file.path(),'utf8'));}
 const lastDrawn=p=>p.evaluate(()=>window.drawn?.at(-1));
 let firstRecord;// the first record listed on the timeline (an earlier year than the latest)
-async function openRecord(p){
+// the failure is set in the same task as the click: the moving view's own frames (requestAnimationFrame) cannot take it first
+async function openRecord(p,fail=null){
  const target=p.locator('#timeline li[data-record]').first();const id=await target.getAttribute('data-record');
- firstRecord=normal.state.history.find(r=>r.id===id);assert.ok(firstRecord.year<normal.state.year);await target.evaluate(e=>e.click());
+ firstRecord=normal.state.history.find(r=>r.id===id);assert.ok(firstRecord.year<normal.state.year);
+ await target.evaluate((e,fail)=>{if(fail==='prepare')window.failPrepare=1;else if(fail==='draw')window.failDraw=1;e.click();},fail);
 }
 
 for(const kind of ['prepare','draw'])
@@ -57,8 +59,7 @@ for(const kind of ['prepare','draw'])
   const {p,errors}=await pageFor(t,await wire(normal));
   assert.equal(await p.locator('#scene-motion').isChecked(),true,'the moving view is used');
   await p.waitForFunction(y=>window.drawn?.at(-1)===y,normal.state.year,{timeout:10000});
-  await p.evaluate(kind=>{if(kind==='prepare')window.failPrepare=1;else window.failDraw=1;},kind);
-  await openRecord(p);
+  await openRecord(p,kind);
   assert.deepEqual(errors,[`injected ${kind} failure`]);
   assert.notEqual(await lastDrawn(p),firstRecord.year,'the failed year has not been drawn');
   // the same record again: the same world, year and site
