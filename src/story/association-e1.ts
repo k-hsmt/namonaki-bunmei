@@ -121,22 +121,35 @@ export function associationsE1(s:Readonly<CivilizationState>,Y:number,G=E1_GROUP
  const through=s.episodes?Math.min(Y,s.episodes.committedThrough):null;
  const episodes=through===null?[]:episodesAt(s,through);
  const citesShortage=(r:RecordEntry)=>(r.relatedIds??[]).some(id=>shortageIds.has(id));
+ // Issue #40 D5-3c-2 (P4): every series used to scan all the records of year ≤ Y three times, classifying each record
+ // again each time. The same classification (districtOf, kindOf, citesShortage, the shortage ids) is read once per call
+ // here, and each list below is built from these positions in record order with the same filters, so each value is the
+ // one the scans built. Nothing is kept after the call.
+ const district=recs.map(districtOf),kind=recs.map(kindOf),cites=recs.map(citesShortage);
  const unclassified=new Set<string>();
- for(const r of recs)if(citesShortage(r)&&kindOf(r)!=='choice'&&districtOf(r)===null)unclassified.add(r.id);
- const series=groups.map(({district,list}):E1Series=>{
+ recs.forEach((r,i)=>{if(cites[i]&&kind[i]!=='choice'&&district[i]===null)unclassified.add(r.id);});
+ // shortage id → positions of the records naming it (record order); district → positions of its records that are neither
+ // a shortage record nor citing one (record order).
+ const citedBy=new Map<string,number[]>(),plain=new Map<number,number[]>();
+ recs.forEach((r,i)=>{
+  for(const id of r.relatedIds??[])if(shortageIds.has(id)){const at=citedBy.get(id);if(!at)citedBy.set(id,[i]);else if(at[at.length-1]!==i)at.push(i);}
+  const d=district[i]!;if(d!==null&&!shortageIds.has(r.id)&&!cites[i]){const at=plain.get(d);if(at)at.push(i);else plain.set(d,[i]);}
+ });
+ const series=groups.map(({district:d,list}):E1Series=>{
   const ids=new Set(list.map(r=>r.id)),first=list[0]!.year,last=list[list.length-1]!.year;
-  const next=groups.find(g=>g.district===district&&g.list[0]!.year>last)?.list[0]!.year??null;
+  const next=groups.find(g=>g.district===d&&g.list[0]!.year>last)?.list[0]!.year??null;
   const laterUntil=next===null?Y:next-1;
-  const citing=recs.filter(r=>!ids.has(r.id)&&(r.relatedIds??[]).some(id=>ids.has(id))).map(r=>view(r,(r.relatedIds??[]).filter(id=>ids.has(id))));
+  const naming=new Set<number>();for(const id of ids)for(const i of citedBy.get(id)??[])naming.add(i);
+  const citing=[...naming].sort((a,b)=>a-b).filter(i=>!ids.has(recs[i]!.id)).map(i=>{const r=recs[i]!;return view(r,(r.relatedIds??[]).filter(id=>ids.has(id)));});
   const citingCounts={migration:0,housing:0,building:0,'public-space':0,choice:0,scale:0,other:0} as Record<E1RecordKind,number>;
   for(const id of new Set(citing.map(r=>r.id)))citingCounts[citing.find(r=>r.id===id)!.kind]++;
-  const uncited=(from:number,to:number,ok:(k:E1RecordKind)=>boolean)=>recs.filter(r=>r.year>=from&&r.year<=to&&!shortageIds.has(r.id)&&!citesShortage(r)&&districtOf(r)===district&&ok(kindOf(r))).map(r=>view(r));
+  const uncited=(from:number,to:number,ok:(k:E1RecordKind)=>boolean)=>(plain.get(d)??[]).filter(i=>recs[i]!.year>=from&&recs[i]!.year<=to&&ok(kind[i]!)).map(i=>view(recs[i]!));
   const uncitedSamePeriod=uncited(first,last,k=>k==='migration'||isChange(k));
   const laterUncited=uncited(last+1,laterUntil,isChange);
   const links:E1EpisodeLink[]=[];for(const e of episodes){const cited=new Set<string>();for(const t of e.transitions)for(const x of t.evidence)if(x.type==='record'&&ids.has(x.id))cited.add(x.id);
    if(cited.size)links.push(Object.freeze({episodeId:e.id,kind:e.kind as string,status:e.status as string,citedShortages:Object.freeze([...cited].sort()),transitions:Object.freeze(e.transitions.map(t=>Object.freeze({id:t.id,year:t.year,kind:t.kind as string})))}));}
   const inEp=new Set(links.flatMap(l=>l.citedShortages));
-  return Object.freeze({id:list[0]!.id,district,first,last,shortages:Object.freeze(list.map(r=>Object.freeze({id:r.id,year:r.year}))),citing:Object.freeze(citing),
+  return Object.freeze({id:list[0]!.id,district:d,first,last,shortages:Object.freeze(list.map(r=>Object.freeze({id:r.id,year:r.year}))),citing:Object.freeze(citing),
    citingCounts:Object.freeze(citingCounts),uncitedSamePeriod:Object.freeze(uncitedSamePeriod),laterUncited:Object.freeze(laterUncited),laterUntil,
    yearsSinceLast:Y-last,nextSeriesFirst:next,open:next===null&&Y-last<=G,episodes:Object.freeze(links),shortagesInEpisodes:[...ids].filter(id=>inEp.has(id)).length});
  });
