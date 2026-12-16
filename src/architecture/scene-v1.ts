@@ -88,7 +88,25 @@ export function createArchitecturePainter(births:readonly BirthFeatures[],ruins:
   }
   for(const [x,y,w,h,col] of rects){c.fillStyle=col;c.fillRect(x,y,w,h);}
  };
+ /**
+  * Issue #40 D5-3c-2 (R1): the painter's own state for a year that the prepared layers depend on, beyond the observation,
+  * written out by content: every birth built by the year (which generation of a building is shown and how it is styled),
+  * each state timeline's confirmed changes by the year and its weathering clocks (ruinClocksAt), and — while any building
+  * is vacant or ruined — the exact year, which the plants reclaiming abandoned ground follow. Two years (of any world) with
+  * the same key draw every building, its weathering and the reclaimed plants alike.
+  */
+ const layerKey=(year:number):string=>{
+  const built=births.filter(b=>b.source.year<=year);
+  const timelines:unknown[]=[];let open=false;
+  for(const [kind,map] of [['housing',ruins.timelines.housing],['facility',ruins.timelines.facilities]] as const)for(const [id,changes] of map){
+   const confirmed=[];for(const c of changes){if(c.year>year)break;confirmed.push(c);}
+   const clocks=ruinClocksAt(changes,year,kind);if(clocks.abandonedYears!==null)open=true;
+   timelines.push([kind,id,confirmed,clocks]);
+  }
+  return JSON.stringify([built,timelines,open?year:null]);
+ };
  return {
+  layerKey,
   residentialRoofs(c,scene,depth){
    const parts=scene.residentialBlocks.flatMap(b=>b.roofParts).filter(p=>p.depth===depth)
     .sort((a,b)=>a.y-b.y||a.x-b.x||a.partId.localeCompare(b.partId));
