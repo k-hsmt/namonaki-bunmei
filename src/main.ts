@@ -527,6 +527,13 @@ function adopt(candidate:WorldSession,keepObservation=false,keepArchive=false,de
  try{world=candidate;state=world.state;viewedYear=keepObservation?previous.viewedYear:null;expanded=keepArchive?previous.expanded:false;active=keepObservation?(state.history.find(r=>r.id===previous.active.id)??state.history[0]!):state.history[0]!;input.value=String(state.seed);if(!deferRender)render();}
  catch(error){world=previous.world;state=previous.state;viewedYear=previous.viewedYear;expanded=previous.expanded;active=previous.active;input.value=previous.input;try{render();}catch{}throw error;}
 }
+/**
+ * Issue #40 D5-3c-2 (R2): opening a save or a file draws the opened world once. Nothing asynchronous is left after the
+ * candidate is checked, so the operation ends (busy off) just before adopt() and its drawing, which stays inside adopt's
+ * rollback, is the last one (busy is not set again after it: render() decides the step button from the choice). The
+ * finally block ends the operation and draws only when adopt() was not reached or failed.
+ */
+function adoptOpened(candidate:WorldSession){setBusy(false);adopt(candidate);}
 async function restart(seed:number){
  if(busy)return;stop();setBusy(true);const source=world,ticket=++operation;el('feedback').textContent='新しい土地を探しています。';
  try{await paintFeedback();const {createNewArchitectureWorld:createNewWorld}=await import('./story/new-world.js');const candidate=await createNewWorld(seed);if(ticket!==operation||world!==source)return;adopt(candidate);el('feedback').textContent='新しい文明が生まれました。';}
@@ -557,16 +564,16 @@ el('save').addEventListener('click',async()=>{
  finally{if(ticket===operation){refreshStoredSavesButton();setBusy(false);render();}}
 });
 el('load').addEventListener('click',async()=>{
- if(busy)return;stop();setBusy(true);const source=world,ticket=++operation;el('feedback').textContent='歴史を開いています。';
+ if(busy)return;stop();setBusy(true);const source=world,ticket=++operation;let opened=false;el('feedback').textContent='歴史を開いています。';
  try{
   await paintFeedback();const slots=inspectWorldSlots(k=>localStorage.getItem(k));
   if(slots.current===null){el('feedback').textContent=slots.old.length?OPEN_NOTES.oldSlot:'保存された記録がありません。';return;}
   let candidate:WorldSession;
   try{candidate=architectureProductionSession(restoreWorldSaveV11(await openWorldSaveText(slots.current)));}
   catch{if(ticket===operation){currentSlotBad=true;el('feedback').textContent=OPEN_NOTES.badSlot;}return;}
-  if(ticket!==operation||world!==source)return;adopt(candidate);lastGoodSlot=slots.current;currentSlotBad=false;el('feedback').textContent='保存された歴史を開きました。';
+  if(ticket!==operation||world!==source)return;adoptOpened(candidate);opened=true;lastGoodSlot=slots.current;currentSlotBad=false;el('feedback').textContent='保存された歴史を開きました。';
  }catch{if(ticket===operation)el('feedback').textContent=OPEN_NOTES.badSlot;}
- finally{if(ticket===operation){refreshStoredSavesButton();setBusy(false);render();}}
+ finally{if(ticket===operation){refreshStoredSavesButton();if(!opened){setBusy(false);render();}}}
 });
 el('export').addEventListener('click',async()=>{
  if(busy)return;stop();setBusy(true);const source=world,ticket=++operation;el('feedback').textContent='歴史を書き出しています（書き出す内容から同じ世界を復元できるか確かめています）。';
@@ -579,9 +586,10 @@ el('import').addEventListener('click',()=>{if(!busy)file.click();});
 file.addEventListener('change',async()=>{
  const selected=file.files?.[0];if(!selected||busy)return;stop();setBusy(true);const source=world,ticket=++operation;
  el('feedback').textContent='記録ファイルを開いています。';
- try{await paintFeedback();const candidate=await openFileWorld(selected);if(ticket!==operation||world!==source)return;adopt(candidate);el('feedback').textContent='記録ファイルを開きました。';}
+ let opened=false;
+ try{await paintFeedback();const candidate=await openFileWorld(selected);if(ticket!==operation||world!==source)return;adoptOpened(candidate);opened=true;el('feedback').textContent='記録ファイルを開きました。';}
  catch(error){if(ticket===operation)el('feedback').textContent=fileNote(error);}
- finally{if(ticket===operation){file.value='';setBusy(false);render();}}
+ finally{if(ticket===operation){file.value='';if(!opened){setBusy(false);render();}}}
 });
 el('old-saves').addEventListener('click',async()=>{if(busy)return;stop();setBusy(true);try{await manageStoredSaves();}finally{setBusy(false);render();}});
 input.value=String(state.seed);render();
