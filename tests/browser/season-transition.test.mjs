@@ -47,7 +47,7 @@ test('D3: a step that changes the season phase blends it; same phase, past obser
 test('D3: at the rapid speed the scene and its year label are redrawn together at most every 1400 ms; stopping shows the latest year',async t=>{
  const p=await browser.newPage({reducedMotion:'no-preference'});t.after(()=>p.close());const errors=[];p.on('pageerror',e=>errors.push(e.message));t.after(()=>assert.deepEqual(errors,[]));
  await p.addInitScript(v=>{if(!sessionStorage.getItem('seeded')){localStorage.clear();localStorage.setItem('namonaki-story-v11',v);sessionStorage.setItem('seeded','1');}},json);
- await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('save').disabled,{timeout:120000});
+ await p.goto(origin);await p.waitForFunction(()=>!document.getElementById('save').disabled,null,{timeout:120000});
  await p.selectOption('#speed','rapid');await p.click('#play');
  // D5-2b-2 (§34.7.1): the time of each redraw is taken when the label changes (a MutationObserver), not by polling every
  // 40 ms; under load a late poll moved one change later and shortened the next gap. The criterion is unchanged.

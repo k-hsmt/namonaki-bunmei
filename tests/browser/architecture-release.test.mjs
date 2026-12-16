@@ -29,7 +29,7 @@ const open=async(t,key,value,motion=false)=>{
  const page=await browser.newPage({reducedMotion:motion?'no-preference':'reduce'});t.after(()=>page.close());
  const errors=[];page.on('pageerror',e=>errors.push(e.message));t.after(()=>assert.deepEqual(errors,[]));
  await page.addInitScript(([k,v])=>{if(!sessionStorage.getItem('seeded')){localStorage.clear();localStorage.setItem(k,v);sessionStorage.setItem('seeded','1');}},[key,value]);
- await page.goto(origin);await page.waitForFunction(()=>!document.getElementById('save').disabled,{timeout:120000});
+ await page.goto(origin);await page.waitForFunction(()=>!document.getElementById('save').disabled,null,{timeout:120000});
  return page;
 };
 const pixels=page=>page.locator('#scene').evaluate(e=>e.toDataURL());
@@ -38,7 +38,7 @@ test('release UI: 現行の世界は記録された様式で描き、再読込�
  const v9=await open(t,V11,v9json);
  assert.match(await v9.locator('#year').textContent(),/1,100年/);
  const a=await pixels(v9);
- await v9.reload();await v9.waitForFunction(()=>!document.getElementById('save').disabled,{timeout:120000});
+ await v9.reload();await v9.waitForFunction(()=>!document.getElementById('save').disabled,null,{timeout:120000});
  assert.equal(await pixels(v9),a,'same pixels after reload');
  // switching sites and back keeps the same view
  await v9.selectOption('#site-select','2');await v9.selectOption('#site-select','0');assert.equal(await pixels(v9),a);
@@ -86,12 +86,12 @@ test('B2a UI: 気候の記録がない以前の版（v9）の保存は開かず�
  const errors=[];page.on('pageerror',e=>errors.push(e.message));t.after(()=>assert.deepEqual(errors,[]));
  await page.addInitScript(v=>{if(!sessionStorage.getItem('seeded')){localStorage.clear();localStorage.setItem('namonaki-story-v9',v);sessionStorage.setItem('seeded','1');}},preClimateJson);
  await page.goto(origin);
- await page.waitForFunction(()=>document.getElementById('feedback').textContent.includes('以前の版'),{timeout:120000});
+ await page.waitForFunction(()=>document.getElementById('feedback').textContent.includes('以前の版'),null,{timeout:120000});
  // D5-3a/D5-2a: the current wording for an earlier-version slot (§21.8)
  assert.match(await page.locator('#feedback').textContent(),/以前の版の保存データです.*この版では開けません.*保存データはそのまま残しています/);
  assert.equal(await page.evaluate(()=>localStorage.getItem('namonaki-story-v9')),preClimateJson,'the old save is kept as it was');
  assert.equal(await page.evaluate(()=>localStorage.getItem('namonaki-story-v10')),null);
  await page.locator('#random').click();
- await page.waitForFunction(()=>!document.getElementById('save').disabled,{timeout:120000});
+ await page.waitForFunction(()=>!document.getElementById('save').disabled,null,{timeout:120000});
  assert.equal(await page.evaluate(()=>localStorage.getItem('namonaki-story-v9')),preClimateJson);
 });
