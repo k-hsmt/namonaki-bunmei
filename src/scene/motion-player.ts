@@ -80,7 +80,10 @@ export class SceneMotionPlayer {
    this.terrain=terrain;this.visualKey=key;this.observation=observation;this.snapshot=observation.snapshot;
   }else{this.stopClock();this.prepared=null;this.visualKey=null;this.terrain=null;this.observation=null;this.painter=undefined;this.season=null;this.pendingTransition=null;this.snapshot=drawWorldSession(this.canvas,world,year,site);}
   this.world=world;this.year=year;this.site=site;
-  this.configure();return this.snapshot;
+  // Issue #40 D5-3c-2d (design §15.4): a failed preparation or drawing is not "shown"; the same world, year and site
+  // shown again prepares and draws it (layers already prepared for it are kept).
+  try{this.configure();}catch(error){this.year=-1;throw error;}
+  return this.snapshot;
  }
  dispose(){this.disposed=true;this.stopClock();this.control.removeEventListener('change',this.change);this.media.removeEventListener('change',this.configure);document.removeEventListener('visibilitychange',this.visibility);this.prepared=null;this.transition=null;this.pendingTransition=null;this.observation=null;this.world=null;this.snapshot=null;this.terrain=null;this.visualKey=null;}
 }
