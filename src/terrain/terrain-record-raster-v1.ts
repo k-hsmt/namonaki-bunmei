@@ -2,18 +2,27 @@
 import type {RecordShape,RecordPhysics,RecordCell,CellRun} from './terrain-record-types.js';
 export interface RecordRaster {surface:Uint8Array;grade:Uint8Array;bearing:Uint8Array;elevation:Uint8Array}
 export function emptyRecordRaster():RecordRaster{return {surface:new Uint8Array(57600),grade:new Uint8Array(57600),bearing:new Uint8Array(57600),elevation:new Uint8Array(57600)};}
-function contains(p:RecordShape['polygon'],x:number,y:number):boolean {
- let on=false;for(let i=0,j=p.length-1;i<p.length;j=i++){
-  const a=p[i]!,b=p[j]!;if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])on=!on;
- }return on;
+/**
+ * Crossings of the horizontal line through a row of cell centres (y = row + .5) with the polygon edges, in edge order.
+ * The frozen v1 test is: a cell centre (x, y) is inside when the number of edges (a, b) with (a.y>y)!==(b.y>y) and
+ * x < (b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x is odd. The right-hand side does not depend on x, so it is computed here once per row
+ * with the same expression and the same operation order; insideRow then counts, for each cell, exactly the edges the
+ * per-cell test counts. Issue #40 D5-3c-2 (P2): the result, its meaning and what it accepts or rejects are unchanged
+ * (tests/terrain-record-raster-identity.test.mjs compares it with the previous per-cell implementation).
+ */
+function rowCrossings(p:RecordShape['polygon'],y:number):number[] {
+ const xs:number[]=[];for(let i=0,j=p.length-1;i<p.length;j=i++){
+  const a=p[i]!,b=p[j]!;if((a[1]>y)!==(b[1]>y))xs.push((b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0]);
+ }return xs;
 }
+function insideRow(xs:readonly number[],x:number):boolean {let on=false;for(const xc of xs)if(x<xc)on=!on;return on;}
 export function rasterizeRecordShapes(shapes:readonly RecordShape[],hillGrade:boolean):RecordRaster {
  const r=emptyRecordRaster();
  for(const s of shapes){
   const minX=Math.max(0,Math.floor(Math.min(...s.polygon.map(p=>p[0])))),maxX=Math.min(320,Math.ceil(Math.max(...s.polygon.map(p=>p[0]))));
   const minY=Math.max(95,Math.floor(Math.min(...s.polygon.map(p=>p[1])))),maxY=Math.min(180,Math.ceil(Math.max(...s.polygon.map(p=>p[1]))));
-  for(let y=minY;y<maxY;y++)for(let x=minX;x<maxX;x++){
-  if(!contains(s.polygon,x+.5,y+.5))continue;
+  for(let y=minY;y<maxY;y++){const xs=rowCrossings(s.polygon,y+.5);if(!xs.length)continue;for(let x=minX;x<maxX;x++){
+  if(!insideRow(xs,x+.5))continue;
   const i=y*320+x;if(s.applyTo==='land'&&r.surface[i]!==1||s.applyTo==='freshwater'&&r.surface[i]!==2)continue;
   let elevation=s.elevation;
   if(s.profile){
@@ -23,7 +32,7 @@ export function rasterizeRecordShapes(shapes:readonly RecordShape[],hillGrade:bo
   }
   r.surface[i]=s.kind==='freshwater'?2:s.kind==='sea'?3:1;
   r.bearing[i]=s.kind==='cliff'?2:s.kind==='sandbar'?1:0;r.elevation[i]=elevation;
- }}
+ }}}
  for(let y=95;y<180;y++)for(let x=0;x<320;x++){
   const i=y*320+x;if(r.bearing[i]===2){r.grade[i]=2;continue;}
   if(!hillGrade||r.surface[i]!==1||y<96)continue;
