@@ -38,11 +38,11 @@ for(const [name,file] of process.argv.slice(2).map(a=>a.split('='))){
   // wait for a computation (busy) to start, then click at a random delay inside it
   await page.waitForFunction(()=>document.getElementById('save').disabled,null,{timeout:60000,polling:1});
   const delay=Math.floor(rnd()*300);await page.waitForTimeout(delay);
-  const busyAtClick=await page.evaluate(()=>document.getElementById('save').disabled);
+  const [busyAtClick,yearAtClick]=await page.evaluate(()=>[document.getElementById('save').disabled,Number(document.getElementById('rewind-year').max)]);
   await page.mouse.click(x,y);
   await page.waitForFunction(()=>document.getElementById('play').textContent.includes('自動で見守る'),null,{timeout:300000,polling:'raf'});
   const shown=await page.evaluate(async()=>{await window.__frames();return performance.now();});
-  const yearAtStop=await page.locator('#year').textContent();
+  const yearAtStop=await page.locator('#year').textContent(),confirmedAtStop=await page.evaluate(()=>Number(document.getElementById('rewind-year').max));
   await page.waitForTimeout(WATCH);
   const r=await page.evaluate(()=>({log:window.__log,down:window.__down,year:document.getElementById('year').textContent,busy:document.getElementById('save').disabled}));
   const accepted=r.log.find(([k,,v])=>k==='label'&&v.includes('受け付け'));
@@ -59,7 +59,7 @@ for(const [name,file] of process.argv.slice(2).map(a=>a.split('='))){
    acceptedWhileBusy:Boolean(accepted),
    acceptToShownMs:accepted?+(shown-accepted[1]).toFixed(1):null,
    inputToShownMs:r.down!==null?+(shown-r.down).toFixed(1):null,
-   newStepsAfterAccept,stepsStartedBetweenInputAndAccept:stepsBeforeAccept,yearChangesAfterStop,
+   yearAtClick,confirmedAtStop,stepsAdoptedAfterInput:r.down===null?null:new Set(r.log.filter(([k,t])=>k==='year'&&t>r.down).map(([,,v])=>v)).size,newStepsAfterAccept,stepsStartedBetweenInputAndAccept:stepsBeforeAccept,yearChangesAfterStop,
    noStepAfterAccept:newStepsAfterAccept===0&&yearChangesAfterStop===0&&r.year===yearAtStop&&!r.busy,
    yearAtStop,errors});
   await page.close();
@@ -69,6 +69,6 @@ for(const [name,file] of process.argv.slice(2).map(a=>a.split('='))){
   acceptedWhileBusy:`${ok.length}/${runs.length}`,inputToAccept:stats(ok.map(r=>r.inputToAcceptMs)),acceptToShown:stats(ok.map(r=>r.acceptToShownMs)),inputToShown:stats(runs.map(r=>r.inputToShownMs).filter(v=>v!==null)),
   noStepAfterAccept:runs.every(r=>r.noStepAfterAccept),runs};
  await writeFile(`${OUT}/stop-${name}.json`,JSON.stringify(out,null,1));
- console.log(JSON.stringify({name,acceptedWhileBusy:out.acceptedWhileBusy,inputToAccept:out.inputToAccept,acceptToShown:out.acceptToShown,inputToShown:out.inputToShown,noStepAfterAccept:out.noStepAfterAccept}));
+ console.log(JSON.stringify({name,acceptedWhileBusy:out.acceptedWhileBusy,inputToAccept:out.inputToAccept,acceptToShown:out.acceptToShown,inputToShown:out.inputToShown,noStepAfterAccept:out.noStepAfterAccept,stepsAdoptedAfterInput:runs.map(r=>r.stepsAdoptedAfterInput).join(',')}));
 }
 await browser.close();server.kill();
