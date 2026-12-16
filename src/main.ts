@@ -87,7 +87,17 @@ function chapter(entries:RecordEntry[]){
  return '小さな集落 · はじまりの時代';
 }
 function format(v:number){return new Intl.NumberFormat('ja-JP').format(Math.round(v));}
-function inspect(year:number,record?:RecordEntry){stop();graphCandidate=null;viewedYear=year;active=record??[...state.history].reverse().find(e=>e.year<=year)??state.history[0]!;render();document.querySelector('.paper')!.scrollIntoView({behavior:'smooth',block:'start'});}
+/**
+ * Issue #40 D5-3c-2 (H1): opening a record draws the card first and scrolls to it in a later frame (after the card has been
+ * painted), with the same scroll as before. A scroll still waiting is cancelled by the next one and dropped when the world
+ * or the observed year has changed by then.
+ */
+let paperScroll:number|null=null;
+function scrollToPaper(){
+ if(paperScroll!==null)cancelAnimationFrame(paperScroll);const w=world,y=viewedYear;
+ paperScroll=requestAnimationFrame(()=>{paperScroll=requestAnimationFrame(()=>{paperScroll=null;if(world===w&&viewedYear===y)document.querySelector('.paper')!.scrollIntoView({behavior:'smooth',block:'start'});});});
+}
+function inspect(year:number,record?:RecordEntry){stop();graphCandidate=null;viewedYear=year;active=record??[...state.history].reverse().find(e=>e.year<=year)??state.history[0]!;render();scrollToPaper();}
 /**
  * Issue #40 D5-2b-2 (design §33): 「この記録の背景」. The entry is decided without E1 (e1RoleOf); E1 at the observed year is
  * derived only when the panel opens, and dropped with it. Following a record goes through inspect() (its year becomes
