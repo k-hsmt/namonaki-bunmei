@@ -2,7 +2,8 @@
 // (CDP input through Playwright) while a year is being computed, measured in three parts:
 //   inputToAcceptMs   — from the pointerdown's timestamp (the browser's input time) to the second requestAnimationFrame
 //                       callback after the label says the stop was accepted (a frame with the label has been produced);
-//   noStepAfterAccept — no new year and no new computation after the accepted stop (watched for WATCH ms);
+//   noStepAfterAccept — no new computation (busy turning on) after the acceptance, and no year change after the stopped
+//                       label beyond the year in progress (watched for WATCH ms);
 //   acceptToShownMs   — from the acceptance to the frame after the year in progress is adopted and shown (busy off,
 //                       label back to 「自動で見守る」).
 // The click is sent at a random delay after a computation has started (the page is then busy, and the click can wait in
@@ -31,6 +32,7 @@ for(const [name,file] of process.argv.slice(2).map(a=>a.split('='))){
    new MutationObserver(()=>window.__log.push(['busy',performance.now(),save.disabled])).observe(save,{attributes:true,attributeFilter:['disabled']});
    new MutationObserver(()=>window.__log.push(['year',performance.now(),year.textContent])).observe(year,{childList:true,characterData:true,subtree:true});
    window.__down=null;play.addEventListener('pointerdown',e=>{window.__down??=e.timeStamp;},{capture:true});});
+  await page.locator('#play').scrollIntoViewIfNeeded();// mouse coordinates are in the viewport
   const box=await page.locator('#play').boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
   await page.mouse.click(x,y);// start
   // wait for a computation (busy) to start, then click at a random delay inside it
@@ -46,14 +48,19 @@ for(const [name,file] of process.argv.slice(2).map(a=>a.split('='))){
   const accepted=r.log.find(([k,,v])=>k==='label'&&v.includes('受け付け'));
   const acceptedFrame=r.log.find(([k,,v])=>k==='labelFrame'&&v.includes('受け付け'));
   const stoppedAt=r.log.findLast(([k,,v])=>k==='label'&&v.includes('自動で見守る'));
-  const afterStop=r.log.filter(([k,t])=>t>stoppedAt[1]&&(k==='busy'||k==='year'));
+  // a new computation after the acceptance shows as the busy state turning on again; the year in progress is drawn in the
+  // same task as the 「自動で見守る」 label, so a year change is a new step only when the year label changes again later
+  const newStepsAfterAccept=accepted?r.log.filter(([k,t,v])=>k==='busy'&&v===true&&t>accepted[1]).length:null;
+  const stepsBeforeAccept=accepted&&r.down!==null?r.log.filter(([k,t,v])=>k==='busy'&&v===true&&t>r.down&&t<accepted[1]).length:null;
+  const yearChangesAfterStop=r.log.filter(([k,t])=>k==='year'&&t>stoppedAt[1]+50).length;
   runs.push({rep,delay,busyAtClick,inputTime:r.down,
    inputToAcceptMs:acceptedFrame&&r.down!==null?+(acceptedFrame[1]-r.down).toFixed(1):null,
    inputToAcceptMutationMs:accepted&&r.down!==null?+(accepted[1]-r.down).toFixed(1):null,
    acceptedWhileBusy:Boolean(accepted),
    acceptToShownMs:accepted?+(shown-accepted[1]).toFixed(1):null,
    inputToShownMs:r.down!==null?+(shown-r.down).toFixed(1):null,
-   noStepAfterAccept:afterStop.length===0&&r.year===yearAtStop&&!r.busy,
+   newStepsAfterAccept,stepsStartedBetweenInputAndAccept:stepsBeforeAccept,yearChangesAfterStop,
+   noStepAfterAccept:newStepsAfterAccept===0&&yearChangesAfterStop===0&&r.year===yearAtStop&&!r.busy,
    yearAtStop,errors});
   await page.close();
  }
