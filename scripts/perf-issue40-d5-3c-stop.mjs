@@ -1,0 +1,67 @@
+// Issue #40 D5-3c-2 (R4, docs/issue40-d5-3c-design.md §13.1): the stop of automatic progress, pressed by real mouse input
+// (CDP input through Playwright) while a year is being computed, measured in three parts:
+//   inputToAcceptMs   — from the pointerdown's timestamp (the browser's input time) to the second requestAnimationFrame
+//                       callback after the label says the stop was accepted (a frame with the label has been produced);
+//   noStepAfterAccept — no new year and no new computation after the accepted stop (watched for WATCH ms);
+//   acceptToShownMs   — from the acceptance to the frame after the year in progress is adopted and shown (busy off,
+//                       label back to 「自動で見守る」).
+// The click is sent at a random delay after a computation has started (the page is then busy, and the click can wait in
+// the input queue for a synchronous part of the computation: that wait is in inputToAcceptMs).
+//   REPS=10 SPEED=rapid node scripts/perf-issue40-d5-3c-stop.mjs NAME=FILE ...      Output: artifacts/issue40-d5-3c/stop-<NAME>.json
+import {spawn} from 'node:child_process';import {once} from 'node:events';import {readFile,writeFile,mkdir} from 'node:fs/promises';import os from 'node:os';
+import {chromium} from 'playwright';
+const REPS=Number(process.env.REPS??10),PORT=process.env.PORT??'5464',SPEED=process.env.SPEED??'rapid',WATCH=Number(process.env.WATCH??3000);
+const OUT='artifacts/issue40-d5-3c';await mkdir(OUT,{recursive:true});
+const stats=a=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y),q=p=>s[Math.min(s.length-1,Math.floor(p*(s.length-1)+.5))];return {n:s.length,median:+q(.5).toFixed(1),min:+s[0].toFixed(1),max:+s.at(-1).toFixed(1),...(s.length>=10?{p95:+q(.95).toFixed(1)}:{})};};
+const server=spawn(process.execPath,['scripts/serve.mjs'],{env:{...process.env,PORT},stdio:['ignore','pipe','inherit']});await once(server.stdout,'data');process.on('exit',()=>server.kill());
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH??'/opt/pw-browsers/chromium'});
+let seed=11;const rnd=()=>(seed=(seed*1103515245+12345)>>>0)/2**32;
+for(const [name,file] of process.argv.slice(2).map(a=>a.split('='))){
+ const raw=await readFile(file,'utf8'),runs=[];
+ for(let rep=0;rep<REPS;rep++){
+  const page=await browser.newPage({viewport:{width:1280,height:900},deviceScaleFactor:1});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(raw=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.setItem('namonaki-story-v11',raw);}
+   window.__frames=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));},raw);
+  await page.goto(`http://127.0.0.1:${PORT}/`);await page.waitForFunction(()=>document.getElementById('feedback').textContent.includes('保存された歴史を開きました'),null,{timeout:300000});
+  await page.waitForFunction(()=>!document.getElementById('save').disabled,null,{timeout:300000});
+  await page.selectOption('#speed',SPEED);
+  // watchers: the label's changes, the busy state (the save button) and the year label, with their times
+  await page.evaluate(()=>{const play=document.getElementById('play'),save=document.getElementById('save'),year=document.getElementById('year');window.__log=[];
+   new MutationObserver(()=>{const text=play.textContent;window.__log.push(['label',performance.now(),text]);requestAnimationFrame(()=>requestAnimationFrame(()=>window.__log.push(['labelFrame',performance.now(),text])));}).observe(play,{childList:true,characterData:true,subtree:true});
+   new MutationObserver(()=>window.__log.push(['busy',performance.now(),save.disabled])).observe(save,{attributes:true,attributeFilter:['disabled']});
+   new MutationObserver(()=>window.__log.push(['year',performance.now(),year.textContent])).observe(year,{childList:true,characterData:true,subtree:true});
+   window.__down=null;play.addEventListener('pointerdown',e=>{window.__down??=e.timeStamp;},{capture:true});});
+  const box=await page.locator('#play').boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
+  await page.mouse.click(x,y);// start
+  // wait for a computation (busy) to start, then click at a random delay inside it
+  await page.waitForFunction(()=>document.getElementById('save').disabled,null,{timeout:60000,polling:1});
+  const delay=Math.floor(rnd()*300);await page.waitForTimeout(delay);
+  const busyAtClick=await page.evaluate(()=>document.getElementById('save').disabled);
+  await page.mouse.click(x,y);
+  await page.waitForFunction(()=>document.getElementById('play').textContent.includes('自動で見守る'),null,{timeout:300000,polling:'raf'});
+  const shown=await page.evaluate(async()=>{await window.__frames();return performance.now();});
+  const yearAtStop=await page.locator('#year').textContent();
+  await page.waitForTimeout(WATCH);
+  const r=await page.evaluate(()=>({log:window.__log,down:window.__down,year:document.getElementById('year').textContent,busy:document.getElementById('save').disabled}));
+  const accepted=r.log.find(([k,,v])=>k==='label'&&v.includes('受け付け'));
+  const acceptedFrame=r.log.find(([k,,v])=>k==='labelFrame'&&v.includes('受け付け'));
+  const stoppedAt=r.log.findLast(([k,,v])=>k==='label'&&v.includes('自動で見守る'));
+  const afterStop=r.log.filter(([k,t])=>t>stoppedAt[1]&&(k==='busy'||k==='year'));
+  runs.push({rep,delay,busyAtClick,inputTime:r.down,
+   inputToAcceptMs:acceptedFrame&&r.down!==null?+(acceptedFrame[1]-r.down).toFixed(1):null,
+   inputToAcceptMutationMs:accepted&&r.down!==null?+(accepted[1]-r.down).toFixed(1):null,
+   acceptedWhileBusy:Boolean(accepted),
+   acceptToShownMs:accepted?+(shown-accepted[1]).toFixed(1):null,
+   inputToShownMs:r.down!==null?+(shown-r.down).toFixed(1):null,
+   noStepAfterAccept:afterStop.length===0&&r.year===yearAtStop&&!r.busy,
+   yearAtStop,errors});
+  await page.close();
+ }
+ const ok=runs.filter(r=>r.acceptedWhileBusy);
+ const out={name,file,speed:SPEED,reps:REPS,watchMs:WATCH,env:{node:process.version,cpus:os.cpus().length,cpu:os.cpus()[0]?.model,chromium:browser.version()},
+  acceptedWhileBusy:`${ok.length}/${runs.length}`,inputToAccept:stats(ok.map(r=>r.inputToAcceptMs)),acceptToShown:stats(ok.map(r=>r.acceptToShownMs)),inputToShown:stats(runs.map(r=>r.inputToShownMs).filter(v=>v!==null)),
+  noStepAfterAccept:runs.every(r=>r.noStepAfterAccept),runs};
+ await writeFile(`${OUT}/stop-${name}.json`,JSON.stringify(out,null,1));
+ console.log(JSON.stringify({name,acceptedWhileBusy:out.acceptedWhileBusy,inputToAccept:out.inputToAccept,acceptToShown:out.acceptToShown,inputToShown:out.inputToShown,noStepAfterAccept:out.noStepAfterAccept}));
+}
+await browser.close();server.kill();
