@@ -114,6 +114,19 @@ export function createGeneratedSaveDraft(input:GeneratedBridgeReview):ValidatedG
  return validateGeneratedSaveDraft({format:'namonaki-generated-save-draft',version:5,schemaVersion:1,status:'review-only',initialTerrain:{schemaVersion:1,mode:'generated',record:r.terrain,hydrology:r.bridgeReview!.hydrology,plans:r.plans},
   progressionPolicy:{id:r.growthPattern==='organic-v3'?'generated-land-review-v3':r.growthPattern?'generated-land-review-v2':'generated-land-review-v1',reservationMode:r.reservationMode,limits:groundReviewLimits},rendererId:'generated-scene-review-v1',landHistory:captureGeneratedLandFoundations(source),state});
 }
-export function restoreGeneratedSaveDraft(raw:unknown):GeneratedBridgeReview {
- const d=validateGeneratedSaveDraft(raw),t=d.initialTerrain;return {format:'generated-bridge-review',status:'review-only',review:reviewFromParts(t.record,t.hydrology,t.plans,d.progressionPolicy.reservationMode,structuredClone(d.state),d.landHistory,d.progressionPolicy.id==='generated-land-review-v3'?'organic-v3':d.progressionPolicy.id==='generated-land-review-v2'?'organic-v2':undefined)};
+/**
+ * Issue #40 D5-3c-2 (S1-D): the restore from a draft this module has just validated. Module-private: it is reached only
+ * through the two public entries below, each of which runs the complete validateGeneratedSaveDraft on its raw input first,
+ * so no path restores a draft that was not validated here (a type is never taken as the proof).
+ */
+function restoreValidatedDraft(d:ValidatedGeneratedSaveDraft):GeneratedBridgeReview {
+ const t=d.initialTerrain;return {format:'generated-bridge-review',status:'review-only',review:reviewFromParts(t.record,t.hydrology,t.plans,d.progressionPolicy.reservationMode,structuredClone(d.state),d.landHistory,d.progressionPolicy.id==='generated-land-review-v3'?'organic-v3':d.progressionPolicy.id==='generated-land-review-v2'?'organic-v2':undefined)};
+}
+export function restoreGeneratedSaveDraft(raw:unknown):GeneratedBridgeReview {return restoreValidatedDraft(validateGeneratedSaveDraft(raw));}
+/**
+ * Issue #40 D5-3c-2 (S1-D): the validated draft and its restored world from one complete validation. It replaces
+ * validateGeneratedSaveDraft(raw) followed by restoreGeneratedSaveDraft(draft), which validated the same draft twice.
+ */
+export function validateAndRestoreGeneratedSaveDraft(raw:unknown):{readonly draft:ValidatedGeneratedSaveDraft;readonly world:GeneratedBridgeReview} {
+ const draft=validateGeneratedSaveDraft(raw);return {draft,world:restoreValidatedDraft(draft)};
 }

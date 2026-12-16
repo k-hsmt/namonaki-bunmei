@@ -6,11 +6,12 @@
  * same WeakMap: an environment save is owned in one place.
  */
 import {assertProductionBoundary} from './trial-boundary.js';
+import {yieldToEventLoop} from './event-loop-yield.js';
 import {validateCoupledVegetation,type EnvironmentHistory} from '../environment/history-v1.js';
 import {validateProductionWorldAsync} from '../irrigation/production-history-v1.js';
 import type {ProductionIrrigation} from '../irrigation/production-types-v1.js';
 import {freezeVegetation} from '../vegetation/history-v1.js';
-import {validateGeneratedSaveDraft,restoreGeneratedSaveDraft,generatedDraftMaxBytes,type GeneratedSaveDraftReview} from './generated-save-draft-review.js';
+import {validateAndRestoreGeneratedSaveDraft,generatedDraftMaxBytes,type GeneratedSaveDraftReview} from './generated-save-draft-review.js';
 import type {GeneratedBridgeReview} from './generated-bridge-review.js';
 import {wireObject,assertJsonWire} from './generated-state-review.js';
 import {compactPlacementPolicy,organicPlacementPolicy,productionPlacementPolicy} from '../terrain/placement-policy-v1.js';
@@ -33,7 +34,7 @@ export function productionCandidate(raw:unknown):{save:GeneratedWorldSave;world:
  const d=wireObject(JSON.parse(text),['format','version','schemaVersion','initialTerrain','progressionPolicy','rendererId','landHistory','state','vegetation','environment','irrigation'],['environmentAppearance']);
  const p=wireObject(d.progressionPolicy,['id','reservationMode','limits']);if(d.format!=='namonaki-world-save'||d.version!==6||d.schemaVersion!==1||d.rendererId!=='generated-scene-v6'||p.id!=='terrain-placement-v3'||p.reservationMode!=='field-only'||d.environmentAppearance!==undefined&&!['landscape-v2','landscape-v3'].includes(d.environmentAppearance as string))throw Error('Unknown production v6 contract');
  const {irrigation,environment,vegetation,environmentAppearance,...parts}=d;
- const draft=validateGeneratedSaveDraft({...parts,version:5,format:'namonaki-generated-save-draft',status:'review-only',rendererId:'generated-scene-review-v1',progressionPolicy:{...p,id:'generated-land-review-v3'}}),restored=restoreGeneratedSaveDraft(draft),v=validateCoupledVegetation(vegetation,restored.review);
+ const {draft,world:restored}=validateAndRestoreGeneratedSaveDraft({...parts,version:5,format:'namonaki-generated-save-draft',status:'review-only',rendererId:'generated-scene-review-v1',progressionPolicy:{...p,id:'generated-land-review-v3'}}),v=validateCoupledVegetation(vegetation,restored.review);
  const save={...promoteGenerated(draft),version:6,rendererId:'generated-scene-v6',vegetation:v,environment,irrigation,...(environmentAppearance?{environmentAppearance}:{})} as GeneratedWorldSave;
  return {save,world:{...restored,vegetation:v,environment:environment as EnvironmentHistory,irrigation:irrigation as ProductionIrrigation,...(environmentAppearance?{environmentAppearance:environmentAppearance as 'landscape-v2'|'landscape-v3'}:{})}};
 }
@@ -43,5 +44,5 @@ export function environmentSaveTemplate(save:object):GeneratedBridgeReview|undef
 export async function parseProductionV6Async(json:string):Promise<GeneratedWorldSave>{
  if(typeof json!=='string'||new TextEncoder().encode(json).length>generatedDraftMaxBytes)throw Error('World save exceeds 16MiB');const raw:unknown=JSON.parse(json);
  if(!raw||typeof raw!=='object'||!('version' in raw)||raw.version!==6)throw Error('Unknown production v6 contract');
- const candidate=productionCandidate(raw);await new Promise(resolve=>setTimeout(resolve,0));const world=await validateProductionWorldAsync(candidate.world);return ownEnvironmentSave(candidate.save,world);
+ const candidate=productionCandidate(raw);await yieldToEventLoop();const world=await validateProductionWorldAsync(candidate.world);return ownEnvironmentSave(candidate.save,world);
 }
