@@ -1,6 +1,7 @@
 /** Issue #36 D1a: the season prototype is appearance only, climate-driven and inert in the live game. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {architectureDigest} from './helpers/save-unavailable.mjs';
 import {readFileSync,readdirSync} from 'node:fs';
 import {generateClimateBaseline} from '../dist/climate/initial-climate-v1.js';
 import {PLANT_ARCHETYPES} from '../dist/flora/local-flora-v1.js';
@@ -60,7 +61,7 @@ test('D1a: without a season the plant layer is exactly the B2d layer',()=>{
 test('D2: the season uses no random source and is not read by civilisation code (only the drawing glue passes it)',()=>{
  for(const f of readdirSync('src/season'))assert.doesNotMatch(readFileSync('src/season/'+f,'utf8'),/Math\.random|Date\.now|performance\.now|new Date/,f);
  const walk=d=>readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(d+'/'+e.name):[d+'/'+e.name]);
- for(const file of walk('src').filter(f=>/\/(story|irrigation|terrain|architecture|engine|environment|vegetation|climate|economy)\//.test(f)&&!f.endsWith('world-session.ts')))
+ for(const file of walk('src').filter(f=>/\/(story|irrigation|terrain|architecture|engine|environment|vegetation|climate|economy)\//.test(f)&&!/world-(session|view)\.ts$/.test(f)))
   assert.doesNotMatch(readFileSync(file,'utf8'),/season\/season-|season:/,file+' must not set or read a season (appearance only)');
 });
 
@@ -82,7 +83,7 @@ test('D1b: tree snow sits on the upward edges of the seasonal sprite and never b
  }
 });
 
-test('D2: the live world shows the season of the observed confirmed year; saves and history do not change',async()=>{
+test('D2: the live world shows the season of the observed confirmed year; history does not change',async()=>{
  const {createNewArchitectureWorld}=await import('../dist/story/new-world.js'),{advanceArchitectureWorld}=await import('../dist/architecture/production-v1.js');
  const S=await import('../dist/story/world-session.js');
  const world=await advanceArchitectureWorld((await createNewArchitectureWorld(18)).architecture,130,'automatic'),session=S.architectureProductionSession(world),painter=S.worldStructurePainter(session);
@@ -90,11 +91,18 @@ test('D2: the live world shows the season of the observed confirmed year; saves 
   const f=painter.flora(S.observeGeneratedWorldSession(session,year,site));
   assert.deepEqual(f.season,seasonalViewOf(seasonPhaseOfYear(year),session.climate),'year '+year);
  }
- const save=await S.prepareWorldSessionSave(session);
- assert.deepEqual(Object.keys(save).sort(),['climate','flora','format','schemaVersion','version','world'],'D2 adds no save field');
+ // Observing every year and site leaves the world untouched (D5-1b: content digest; saving unavailable until v11).
+ const before=architectureDigest(world);for(let y=0;y<=130;y+=13)for(let i=0;i<3;i++)painter.flora(S.observeGeneratedWorldSession(session,y,i));
+ assert.equal(architectureDigest(world),before);
+});
+
+// D5-1b: split from the test above; the save half waits for v11.
+test('D2: seasons add nothing to the save',async()=>{
+ const {createNewArchitectureWorld}=await import('../dist/story/new-world.js'),{advanceArchitectureWorld}=await import('../dist/architecture/production-v1.js');
+ const S=await import('../dist/story/world-session.js');
+ const session=S.architectureProductionSession(await advanceArchitectureWorld((await createNewArchitectureWorld(18)).architecture,130,'automatic'));
+ const save=await (await import('./helpers/world-save-v11.mjs')).saveSession(session);
+ assert.deepEqual(Object.keys(save).sort(),['civilizationRule','derivedHashes','format','interaction','payloadHash','schemaVersion','version','world'],'D2 adds no save field (v11, D5-3a)');
  assert.equal(JSON.stringify(save).includes('season'),false,'nothing about seasons is saved');
- // Observing every year and site leaves the world untouched.
- const before=JSON.stringify(save);for(let y=0;y<=130;y+=13)for(let i=0;i<3;i++)painter.flora(S.observeGeneratedWorldSession(session,y,i));
- assert.equal(JSON.stringify(await S.prepareWorldSessionSave(session)),before);
 });
 

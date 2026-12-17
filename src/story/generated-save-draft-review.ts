@@ -1,12 +1,12 @@
 import {assertProductionBoundary} from './trial-boundary.js';
 /** D4-B v5 generated envelope proposal. No localStorage or game activation. */
 import type {CivilizationState} from './engine.js';
-import {lastObservedYear} from './engine.js';
+import {lastObservedYear} from './civilization-state-read.js';
 import type {GeneratedBridgeReview} from './generated-bridge-review.js';
 import type {GeneratedFacilityReview,ReviewFacilityPlacement} from './generated-facility-review.js';
 import {validateGeneratedState,wireObject,sameWire,assertJsonWire} from './generated-state-review.js';
 import {validateGeneratedBridgeLedger,type SavedReviewBridge} from './generated-bridge-history-review.js';
-import {validateGeneratedPublicSpaceLedger} from './generated-public-space-review.js';
+import {validateGeneratedPublicSpaceLedger} from './generated-public-space-ledger.js';
 import {captureGeneratedLandFoundations,type GeneratedLandFoundationsReview} from './generated-land-foundations-review.js';
 import {validateTerrainRecord,type ValidatedTerrainRecord} from '../terrain/terrain-record.js';
 import {validateRiverReaches,type ValidatedRiverReaches} from '../terrain/river-reaches-review.js';
@@ -14,7 +14,7 @@ import {validateBridgeGeometry} from '../terrain/bridge-geometry-review.js';
 import {decodeRecordPhysics} from '../terrain/terrain-record-raster-v1.js';
 import {groundReviewLimits,reviewPhysicalPlot,groundWalkWindows,groundDistances,reviewGroundAccess,southEntrance,type GroundPlot,type GroundPurpose} from '../terrain/ground-access-review.js';
 import {fixedFacilityLotReservations,siteAt} from './settlement-history.js';
-import {reviewFacilityAnchor,type ReviewFacilityPlan,type ReservationReviewMode} from '../terrain/facility-plan-review.js';
+import {reviewFacilityAnchor,type ReviewFacilityPlan,type ReservationReviewMode} from '../terrain/facility-reservation-review.js';
 import type {RecordSite,RecordPoint} from '../terrain/terrain-record-types.js';
 import type {GrowthPattern} from '../terrain/organic-placement-v2.js';
 const sites:readonly RecordSite[]=['river-bank','hill-side','coast-inlet'];
@@ -114,10 +114,19 @@ export function createGeneratedSaveDraft(input:GeneratedBridgeReview):ValidatedG
  return validateGeneratedSaveDraft({format:'namonaki-generated-save-draft',version:5,schemaVersion:1,status:'review-only',initialTerrain:{schemaVersion:1,mode:'generated',record:r.terrain,hydrology:r.bridgeReview!.hydrology,plans:r.plans},
   progressionPolicy:{id:r.growthPattern==='organic-v3'?'generated-land-review-v3':r.growthPattern?'generated-land-review-v2':'generated-land-review-v1',reservationMode:r.reservationMode,limits:groundReviewLimits},rendererId:'generated-scene-review-v1',landHistory:captureGeneratedLandFoundations(source),state});
 }
-export function restoreGeneratedSaveDraft(raw:unknown):GeneratedBridgeReview {
- const d=validateGeneratedSaveDraft(raw),t=d.initialTerrain;return {format:'generated-bridge-review',status:'review-only',review:reviewFromParts(t.record,t.hydrology,t.plans,d.progressionPolicy.reservationMode,structuredClone(d.state),d.landHistory,d.progressionPolicy.id==='generated-land-review-v3'?'organic-v3':d.progressionPolicy.id==='generated-land-review-v2'?'organic-v2':undefined)};
+/**
+ * Issue #40 D5-3c-2 (S1-D): the restore from a draft this module has just validated. Module-private: it is reached only
+ * through the two public entries below, each of which runs the complete validateGeneratedSaveDraft on its raw input first,
+ * so no path restores a draft that was not validated here (a type is never taken as the proof).
+ */
+function restoreValidatedDraft(d:ValidatedGeneratedSaveDraft):GeneratedBridgeReview {
+ const t=d.initialTerrain;return {format:'generated-bridge-review',status:'review-only',review:reviewFromParts(t.record,t.hydrology,t.plans,d.progressionPolicy.reservationMode,structuredClone(d.state),d.landHistory,d.progressionPolicy.id==='generated-land-review-v3'?'organic-v3':d.progressionPolicy.id==='generated-land-review-v2'?'organic-v2':undefined)};
 }
-export function serializeGeneratedSaveDraft(raw:GeneratedSaveDraftReview):string{return JSON.stringify(validateGeneratedSaveDraft(raw));}
-export function parseGeneratedSaveDraft(json:string):ValidatedGeneratedSaveDraft {
- if(typeof json!=='string'||new TextEncoder().encode(json).length>generatedDraftMaxBytes)throw Error('Generated draft exceeds 16MiB');return validateGeneratedSaveDraft(JSON.parse(json) as unknown);
+export function restoreGeneratedSaveDraft(raw:unknown):GeneratedBridgeReview {return restoreValidatedDraft(validateGeneratedSaveDraft(raw));}
+/**
+ * Issue #40 D5-3c-2 (S1-D): the validated draft and its restored world from one complete validation. It replaces
+ * validateGeneratedSaveDraft(raw) followed by restoreGeneratedSaveDraft(draft), which validated the same draft twice.
+ */
+export function validateAndRestoreGeneratedSaveDraft(raw:unknown):{readonly draft:ValidatedGeneratedSaveDraft;readonly world:GeneratedBridgeReview} {
+ const draft=validateGeneratedSaveDraft(raw);return {draft,world:restoreValidatedDraft(draft)};
 }

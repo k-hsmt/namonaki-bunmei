@@ -6,7 +6,7 @@
  * invalid year or a year the ledger never recorded is not readable (null). Nothing is derived from the live
  * `state.food` etc., which may hold a pending year's draft values. A corrupt ledger throws instead of being repaired.
  */
-import {lastObservedYear,type CivilizationState} from './engine.js';
+import {lastObservedYear,type CivilizationState} from './civilization-state-read.js';
 import {metricsAt,observationAt,populationTotalsBetween} from './observations.js';
 
 export const civilizationMetricKeys=['population','food','cohesion','knowledge','culture'] as const;

@@ -1,0 +1,142 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {RECOVERY_SETTINGS_D4C2,REOCCUPY,GROWTH,reoccupyDemand,stepGrowthD4c2,resetGrowthD4c2} from '../dist/story/settlement-recovery.js';
+import {housingAt} from '../dist/story/housing-history.js';
+import {proposeHousingLifecycle,appendHousingLifecycle} from '../dist/story/housing-lifecycle.js';
+import {observationAt} from '../dist/story/observations.js';
+import {createRuleWorld,advanceRuleWorld,chooseRuleWorld} from './helpers/rule-world.mjs';
+
+// Issue #40 D4c-2: reoccupation, the builds and the growth counting (docs/issue40-d4c2-design.md §10). D5-1b: rp-s1-hl1
+// (Rp, B0, S1, HL1) is part of civilization-rule-v2; the worlds are its production worlds (R1, B1/B2, S2/S3 and the review
+// saves were removed with their review worlds). D5-1b stage 3b removed the unadopted forms from the source too (R1, Rc,
+// B1, B2, S2, S3); their unit checks went with them.
+const run=async(seed,H,o)=>{let w=await createRuleWorld(seed);while(w.terrain.review.state.year<H||w.terrain.review.state.pending){const s=w.terrain.review.state;w=s.pending?await chooseRuleWorld(w,'random',o):await advanceRuleWorld(w,H-s.year,'automatic',o);}return w;};
+const block=(id,o={})=>({blockId:id,siteId:'hill-side',footprint:{x:10+(Number(id.slice(-1))*20),y:100,width:18,depth:8},builtYear:0,housingCount:3,condition:'sound',use:'occupied',styleId:'low',styleSeed:1,...o});
+const built=(id,year=0)=>({year,seq:Number(id.slice(-1)),kind:'built',blockId:id,after:block(id,{builtYear:year})});
+const history=events=>({introducedYear:0,legacyUntracked:false,events});
+const at=(id,year,seq,kind,o)=>({year,seq,kind,blockId:id,after:block(id,o)});
+const input=(h,o={})=>({history:h,year:100,siteId:'hill-side',population:2000,coverage:.95,shortageYears:0,...o});
+
+test('the setting and the trial values', () => {
+ assert.deepEqual(Object.keys(RECOVERY_SETTINGS_D4C2),['rp-s1-hl1']);
+ assert.deepEqual(RECOVERY_SETTINGS_D4C2['rp-s1-hl1'],{id:'rp-s1-hl1',reoccupy:'rp',growth:'s1',links:'hl1'});
+ assert.deepEqual([REOCCUPY.elapsed,REOCCUPY.coverage,REOCCUPY.population],[8,.92,900]);
+ assert.deepEqual([GROWTH.rise,GROWTH.coverage],[22,.9]);
+});
+
+test('the demand form Rp (O_pre = O_e + 1)', () => {
+ // entry: 3,000 people over 3 occupied blocks after the transition (O_pre 4)
+ assert.equal(reoccupyDemand(2250,2,3000,3),true);// 750 ≥ 750
+ assert.equal(reoccupyDemand(2249,2,3000,3),false);
+ // O_e = 0: O_pre is 1
+ assert.equal(reoccupyDemand(1500,0,1500,0),true);assert.equal(reoccupyDemand(1499,0,1500,0),false);
+ // a new block raises O: the same people no longer meet the demand
+ assert.equal(reoccupyDemand(2250,3,3000,3),false);
+});
+
+test('housingAt: reoccupied is only sound underused → occupied, nothing else changes; reused stays vacant-only', () => {
+ const base=[built('h1'),at('h1',10,0,'underused',{use:'underused'})];
+ assert.equal(housingAt(history([...base,at('h1',30,0,'reoccupied',{use:'occupied'})]),40).blocks[0].use,'occupied');
+ assert.throws(()=>housingAt(history([...base,at('h1',30,0,'reoccupied',{use:'occupied',housingCount:4})]),40),/再入居/);
+ assert.throws(()=>housingAt(history([built('h1'),at('h1',30,0,'reoccupied',{use:'occupied'})]),40),/再入居/);// from occupied
+ assert.throws(()=>housingAt(history([...base,at('h1',20,0,'vacated',{use:'vacant'}),at('h1',30,0,'reoccupied',{use:'occupied'})]),40),/再入居/);// from vacant
+ assert.throws(()=>housingAt(history([...base,at('h1',20,0,'damaged',{use:'underused',condition:'damaged'}),at('h1',30,0,'reoccupied',{use:'occupied',condition:'damaged'})]),40),/再入居/);
+ assert.throws(()=>housingAt(history([...base,at('h1',30,0,'reused',{use:'occupied'})]),40),/再利用/);
+ // underused, damaged and repaired: sound and still underused, so a reoccupation is valid
+ const repaired=[...base,at('h1',20,0,'damaged',{use:'underused',condition:'damaged'}),at('h1',30,0,'repaired',{use:'underused',lastRenovatedYear:30})];
+ assert.equal(housingAt(history([...repaired,at('h1',40,0,'reoccupied',{use:'occupied',lastRenovatedYear:30})]),40).blocks[0].use,'occupied');
+});
+
+test('the lifecycle proposes a reoccupation only with the option and every condition; one per district a year, block order', () => {
+ const h=history([built('h1'),built('h2'),at('h1',80,0,'underused',{use:'underused'}),at('h2',81,0,'underused',{use:'underused'})]);
+ const yes=()=>true;
+ assert.equal(proposeHousingLifecycle(input(h)),null);// production: no option
+ assert.deepEqual([proposeHousingLifecycle(input(h,{reoccupy:yes}))?.kind,proposeHousingLifecycle(input(h,{reoccupy:yes}))?.blockId],['reoccupied','h1']);
+ assert.equal(proposeHousingLifecycle(input(h,{reoccupy:yes,year:88}))?.kind,'reoccupied');// e = 8
+ assert.equal(proposeHousingLifecycle(input(h,{reoccupy:yes,year:87})),null);// e = 7 (h2: 6)
+ assert.equal(proposeHousingLifecycle(input(h,{reoccupy:yes,coverage:.9199})),null);
+ assert.equal(proposeHousingLifecycle(input(h,{reoccupy:yes,shortageYears:1})),null);
+ assert.equal(proposeHousingLifecycle(input(h,{reoccupy:yes,population:899})),null);
+ assert.equal(proposeHousingLifecycle(input(h,{reoccupy:b=>b.blockId==='h2'}))?.blockId,'h2');// demand fails for h1
+ assert.equal(proposeHousingLifecycle(input(h,{reoccupy:()=>false})),null);
+ // a damaged underused block is not reoccupied (the existing repair comes first)
+ const d=history([built('h1'),at('h1',80,0,'underused',{use:'underused'}),at('h1',85,0,'damaged',{use:'underused',condition:'damaged'})]);
+ assert.equal(proposeHousingLifecycle(input(d,{reoccupy:yes,coverage:.93})),null);
+ // the commit is checked by the reducer
+ const p=proposeHousingLifecycle(input(h,{reoccupy:yes}));const next=appendHousingLifecycle(h,100,p,'100-1');
+ assert.deepEqual(housingAt(next,100,'hill-side').blocks.map(b=>b.use),['occupied','underused']);
+});
+
+test('growth S1: thresholds, misses, resets, the rise year itself; a counter of another rule is rejected', () => {
+ const run=(form,seq)=>{const site={};let first=null;seq.forEach(([st,con,c],y)=>{if(stepGrowthD4c2(site,st,con,c)&&first===null)first=y;});return {first,site};};
+ const ok=n=>Array.from({length:n},()=>[true,false,.95]),miss=[true,false,.85];
+ assert.equal(run('s1',ok(22)).first,21);
+ // S1: one miss takes one year off: 21 good + 1 miss + 2 good = 22 on the 24th year
+ assert.equal(run('s1',[...ok(21),miss,...ok(2)]).first,23);
+ assert.equal(run('s1',[...ok(21),[false,false,.95],...ok(21)]).first,null);// structural failure resets
+ assert.equal(run('s1',[...ok(21),[true,true,.95],...ok(21)]).first,null);// contraction resets
+ assert.equal(run('s1',[...ok(21),[true,true,.95],...ok(22)]).first,43);
+ // 21 good years and then a miss: the count falls to 20, no rise
+ assert.equal(run('s1',[...ok(21),miss]).first,null);
+ const s={};stepGrowthD4c2(s,true,false,.95);stepGrowthD4c2(s,true,false,.95);assert.deepEqual(s,{growthRule:'s1',growthCount:2});
+ resetGrowthD4c2(s);assert.deepEqual(s,{growthRule:'s1',growthCount:0});
+ assert.throws(()=>stepGrowthD4c2({growthRule:'s2'},true,false,.95),/another setting/);
+});
+
+test('in a world: Rp reoccupations recomputed independently', async () => {
+ const caps=new Map(),w=await run(5,1800,{economy:c=>caps.set(c.year,c)});
+ const s=w.terrain.review.state,ev=s.housing.events,sites=['river-bank','hill-side','coast-inlet'];let checked=0;
+ for(const e of ev.filter(e=>e.kind==='reoccupied')){
+  const i=sites.indexOf(e.after.siteId),u=ev.filter(x=>x.blockId===e.blockId&&x.kind==='underused'&&x.year<e.year).at(-1),last=ev.filter(x=>x.blockId===e.blockId&&x.year<e.year).at(-1);
+  const occ=y=>housingAt(s.housing,y,e.after.siteId).blocks.filter(b=>b.condition==='sound'&&b.use==='occupied').length;
+  const Pe=observationAt(s.observation,u.year).residents[i].population,P0=observationAt(s.observation,e.year).residents[i].population;
+  const O=occ(e.year)-1;// the view after the reoccupation has this block occupied
+  const d=caps.get(e.year).economy.districts[i];
+  assert.ok(e.year-last.year>=8&&d.coverage>=.92&&d.shortageYears===0&&P0>=900,'conditions '+e.year);
+  // Rp: the people per block the reoccupation makes, against the people per block when it was left (O_pre = O_e + 1)
+  assert.ok(P0/(O+1)>=Pe/(occ(u.year)+1),'demand '+e.year);checked++;
+ }
+ assert.ok(checked>0,'no reoccupation in the world');
+});
+
+test('S1 counters: every settlement carries them; the same seed gives the same history', async () => {
+ const a=await run(9,1200),sites=a.terrain.review.state.observation.sites;
+ assert.ok(sites.every(x=>x.growthRule==='s1'),JSON.stringify(sites.map(x=>x.growthRule)));
+ const b=await run(9,1200);assert.equal(JSON.stringify(b.terrain.review.state),JSON.stringify(a.terrain.review.state));
+});
+
+// D5-1b: the production worlds of seeds 5 and 9 (were r1b2 and s1 review worlds); the save hash was read too (v11, D5-3a)
+test('the readers (past housing, records, settlement views) never run the D4c-2 producer functions', () => {
+ // Fact: historical-records and generated-state-review import engine.js, which statically loads every review module
+ // (D4a, D4b, D4c-1 and this one), so the module is loaded. A reader must not run it: after the worlds are made, the
+ // hook makes its functions throw, and the past observations are read again.
+ const code=String.raw`import{registerHooks}from'node:module';
+ registerHooks({load(u,c,n){const r=n(u,c);if(!u.endsWith('/settlement-recovery.js'))return r;const s=typeof r.source==='string'?r.source:Buffer.from(r.source).toString('utf8');
+  const m=s.replace(/export function (stepGrowthD4c2|resetGrowthD4c2|reoccupyDemand)\(([^)]*)\)(:[a-z]+)? \{/g,'$& if(globalThis.__blockD4c2)throw Error("blocked producer $1");');
+  if((m.match(/blocked producer/g)??[]).length!==3)throw Error('missing reader guard');return {...r,source:m};}});
+ const R=await import(new URL('../tests/helpers/rule-world.mjs',BASE).href),{historicalSourceOf,historicalSubjectAt,housingTargetOfRoofPart}=await import(new URL('../dist/story/historical-records.js',BASE).href);
+ const {housingAt}=await import(new URL('../dist/story/housing-history.js',BASE).href),{siteAt}=await import(new URL('../dist/story/settlement-history.js',BASE).href);
+ const out=[];
+ for(const [seed,H] of [[5,1800],[9,1500]]){let w=await R.createRuleWorld(seed);globalThis.__blockD4c2=false;
+  while(w.terrain.review.state.year<H||w.terrain.review.state.pending){const s=w.terrain.review.state;w=s.pending?await R.chooseRuleWorld(w,'random'):await R.advanceRuleWorld(w,H-s.year,'automatic');}
+  globalThis.__blockD4c2=true;const s=w.terrain.review.state,src=historicalSourceOf({architecture:w});
+  const e=s.housing.events.find(e=>e.kind==='reoccupied');
+  if(e){const sub=historicalSubjectAt(src,housingTargetOfRoofPart({blockId:e.blockId}),e.year);out.push(sub.history.at(-1).kind,housingAt(s.housing,e.year-1).blocks.find(b=>b.blockId===e.blockId).use);}
+  for(let y=0;y<=H;y+=100)for(const i of [0,1,2])siteAt(s.observation.sites,i,y);
+  try{await R.advanceRuleWorld(w,1,'automatic');out.push('ran');}catch(x){out.push(/blocked producer/.test(String(x))?'blocked':'other');}}
+ console.log(out.join(' '));`.replaceAll('BASE',JSON.stringify(import.meta.url));
+ // the advance after the block proves the guard is live: the producer does run on a new year
+ assert.equal(execFileSync(process.execPath,['--input-type=module','-e',code],{encoding:'utf8'}).trim(),'reoccupied underused blocked reoccupied underused blocked');
+});
+
+// D5-1b: HL1 was compared here with Rp + S1 without it (and with A + B), neither adopted; what stays is what HL1 cites
+test('HL1: each housing record cites its source (the underuse it reoccupies, or the district\'s shortage)', async () => {
+ const b=(await run(5,1800)).terrain.review.state;
+ const byId=new Map(b.history.map(r=>[r.id,r]));let n=0;
+ for(const r of b.history.filter(r=>/^housing-(underused|vacated|reoccupied)$/.test(r.kind))){n++;
+  const e=b.housing.events.find(e=>e.causeRecordId===r.id);assert.ok(e&&r.relatedIds?.length===1,r.id);const cited=byId.get(r.relatedIds[0]);
+  if(r.kind==='housing-reoccupied'){const u=b.housing.events.filter(x=>x.blockId===e.blockId&&x.kind==='underused'&&x.year<e.year).at(-1);assert.equal(cited.id,u.causeRecordId);}
+  else{assert.match(cited.title,/の食糧不足が続く$/);assert.ok(cited.year<=r.year&&cited.title.startsWith(r.title.slice(0,2)));}}
+ assert.ok(n>0);
+});

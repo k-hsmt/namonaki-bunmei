@@ -1,11 +1,11 @@
 /** As-of adapter. It supplies geometry inputs, never advances or edits the live world. */
 import type {GeneratedBridgeReview} from '../story/generated-bridge-review.js';
-import {lastObservedYear} from '../story/engine.js';
+import {lastObservedYear} from '../story/civilization-state-read.js';
 import {siteAt} from '../story/settlement-history.js';
 import {housingAt} from '../story/housing-history.js';
 import {publicSpacesAt} from '../story/public-space-history.js';
 import {withGeneratedBridgeAccess,validateGeneratedBridgeLedger} from '../story/generated-bridge-history-review.js';
-import {selectReviewReservations} from '../terrain/facility-plan-review.js';
+import {selectReviewReservations} from '../terrain/facility-reservation-review.js';
 import {southEntrance} from '../terrain/ground-access-review.js';
 import type {IrrigationContext} from './types-v1.js';
 export function irrigationContextAt(world:GeneratedBridgeReview,causeRecordId:string):IrrigationContext {

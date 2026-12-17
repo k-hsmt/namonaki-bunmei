@@ -1,7 +1,9 @@
 /** Issue #35 D3-c: district capabilities (architecture-technology-v1) and advanced-technology births. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNewTerrainWorld} from '../dist/story/new-world.js';
+import {checkArchitectureInMemory} from './helpers/save-unavailable.mjs';
+import {prepareWorldSaveV11,readWorldSaveV11,restoreWorldSaveV11,resealed,savedClaiming} from './helpers/world-save-v11.mjs';
+import {createCivilizationV2World} from '../dist/story/civilization-rule-v2.js';
 import * as G from '../dist/architecture/grammar-v1.js';
 import * as V from '../dist/architecture/vocab-v1.js';
 import * as T from '../dist/architecture/technology-v1.js';
@@ -100,7 +102,7 @@ test('D3-c: 技術の習得は交流のある相手からだけ。金属＋ガ�
 });
 
 test('D3-c/D5: 本番の記録に技術の出来事を持ち、読込で照合する（seed 15、1100年。町の条件は本当の規模）',async()=>{
- const w=await P.advanceArchitectureWorld(P.introduceArchitectureProduction((await createNewTerrainWorld(15)).review),1100,'automatic');
+ const w=await P.advanceArchitectureWorld(await createCivilizationV2World(15),1100,'automatic');
  const a=w.architecture;
  assert.equal(a.schemaVersion,7);assert.equal(a.technology,T.TECHNOLOGY_ID);
  assert.ok(a.capabilityEvents.length>0,'seed 15 establishes a technology before 1100');
@@ -111,9 +113,16 @@ test('D3-c/D5: 本番の記録に技術の出来事を持ち、読込で照合�
   if(tech)assert.ok(T.technologiesAt(a.capabilityEvents,b.ref.siteId,b.source.year).includes(tech.slice(11)));
   else assert.ok(!V.isAdvancedStructure(b.features.structure));
  }
- const json=JSON.stringify(await P.prepareArchitectureSave(w));
- assert.ok(await P.validateArchitectureSave(JSON.parse(json)));
- const mutate=f=>{const d=JSON.parse(json);f(d.architecture);return P.validateArchitectureSave(d);};
- await assert.rejects(mutate(x=>{x.capabilityEvents.pop();}),/does not match/);
- await assert.rejects(mutate(x=>{x.capabilityEvents[0].technology='metal-glass';}),/does not match/);
+ checkArchitectureInMemory(w);// D5-1b: the reader's recomputation in memory; the tamper half waits for v11 (below)
+});
+
+// D5-3a (§21.2): the capability events are part of the recomputed ledger; a save claiming changed ones is rejected.
+test('D3-c/D5: 読込で技術の出来事の改竄を拒否する（seed 15、1100年）',async()=>{
+ const w=await P.advanceArchitectureWorld(await createCivilizationV2World(15),1100,'automatic');
+ const packet=await prepareWorldSaveV11(w);
+ assert.ok(await readWorldSaveV11(JSON.parse(JSON.stringify(packet))));
+ assert.ok(w.architecture.capabilityEvents.length>0);
+ const claim=f=>{const a=structuredClone(w.architecture);f(a);return savedClaiming(packet,a).then(readWorldSaveV11);};
+ await assert.rejects(claim(x=>{x.capabilityEvents.pop();}),/rebuilt architecture differs/);
+ await assert.rejects(claim(x=>{x.capabilityEvents[0].technology='metal-glass';}),/rebuilt architecture differs/);
 });

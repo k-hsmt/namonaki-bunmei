@@ -1,7 +1,7 @@
 /** Strict generated-state boundary for the v5 draft; no migrations or inference. */
-import {checkStateHeader} from './legacy-terrain-save.js';
-import {validateHousingHistory} from './housing-save.js';
-import {lastObservedYear,type CivilizationState} from './engine.js';
+import {checkStateHeader} from './state-header-review.js';
+import {validateHousingHistory} from './housing-history-review.js';
+import {lastObservedYear,type CivilizationState} from './civilization-state-read.js';
 import {siteAt} from './settlement-history.js';
 import {validateConfirmedMetricLedger} from './observations.js';
 export const wireObject=(v:unknown,required:readonly string[],optional:readonly string[]=[]):Record<string,unknown>=>{

@@ -1,0 +1,44 @@
+{
+ "recordedAt": "23d8a55",
+ "rows": [
+  {
+   "name": "seed3-3000",
+   "note": "通常の確定した世界（参照 C desert-1）",
+   "form": "slot",
+   "bytes": 459269,
+   "textSha": "4611d9201b8bd7ad88ae559e9550710b2f0cd2d7ac30ab24ac2a6314f0a487e6",
+   "year": 3000,
+   "records": 1176,
+   "state": "a52ca6b913b8ee9e4342dd1739c7b681c18261dc0fb7435b5218502bad7d709b",
+   "history": "3968bd3b771e2f75fa2cf22a0c9c8ed1ca999d38ce3857d0ab9a345882e38d58",
+   "e1": "733bafa562789e6ec4e8cbd71857073d047a188aced3ea5a45c3809c48f5611c",
+   "pending": null
+  },
+  {
+   "name": "seed3-10000",
+   "note": "長期の歴史を持つ世界",
+   "form": "slot",
+   "bytes": 1356345,
+   "textSha": "5344e00fcb0f98e2e1916c09c9f0e0ab10dd6b9a97e59c4482fc1a0f148cdc56",
+   "year": 10000,
+   "records": 3753,
+   "state": "f4dd4cda3c288d6bf1d9022dbb572cb32bb2ddb9540e3f6d69ae71ebb8137eba",
+   "history": "bbf521c7f5fd6c44827f5814b20159f8097b2484404a25929ae79c531266fe5c",
+   "e1": "b39c357c44c1b205b40201ceda4ad782eca953a1f65638a1e403a96f1ee465d8",
+   "pending": null
+  },
+  {
+   "name": "seed3-pending",
+   "note": "選択待ちの世界（2600年まで自動、その後の最初の分かれ道で停止）",
+   "form": "slot",
+   "bytes": 425105,
+   "textSha": "a91256a3c3d19632d05db92f4b91e6c365c433728c04051d96cabf63c0c32f80",
+   "year": 2700,
+   "records": 1090,
+   "state": "6c3ba6f05a4d29e86cc71b03db912f7ea387a0430e22d537d913b833c1f9c9c0",
+   "history": "b800b1a9172ea1957ea0190912877eba31310731e6fa93480e1d7717568a42e9",
+   "e1": "4a6d3c4c30be3939edf4da8a5fecbfe3d7b1281e3907f2ef6e4b0a26eb822945",
+   "pending": "50ad76f9cf8cbcd8bbba967101c6688a16296f86e6f66d42c25c0d3e322aa938"
+  }
+ ]
+}

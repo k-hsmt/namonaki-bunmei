@@ -1,0 +1,29 @@
+diff --git a/src/architecture/grammar-v1.ts b/src/architecture/grammar-v1.ts
+index 3383c9e..eddf542 100644
+--- a/src/architecture/grammar-v1.ts
++++ b/src/architecture/grammar-v1.ts
+@@ -165,7 +165,7 @@ export interface Substitution {readonly axis:string;readonly from:string|number;
+ export interface BirthStyle<E=ArchitectureEnvelope> {
+  readonly status:'ok';readonly ref:BuildingRef;readonly source:BirthSource;readonly use:Use;readonly traditionSite:ArchitectureSite;
+  readonly features:Omit<ArchitectureSpec,'use'|'faded'>;readonly envelope:E;
+- readonly adjustments:readonly string[];readonly substitutions:readonly Substitution[];readonly envelopeStage:1|2|3|4|5;
++ readonly adjustments:readonly string[];readonly substitutions:readonly Substitution[];readonly envelopeStage:1|2|3|4|5|6;
+ }
+ export interface BirthHold {readonly status:'hold';readonly ref:BuildingRef;readonly source:BirthSource;readonly reason:'envelope'|'constraint';readonly detail:string}
+ export interface BirthInput {
+@@ -349,5 +349,15 @@ export function deriveBirthStyle<E=ArchitectureEnvelope>(input:BirthInput,fits:(
+   }
+   if(fits(envelope))return {status:'ok',ref,source,use,traditionSite:tradition.siteId,features:featuresOf(work),envelope,adjustments,substitutions:subs,envelopeStage:(stage+1) as 1|2|3|4|5};
+  }
++ // D5-3b prototype (A', Issue #164): stage 6 is the minimal form itself, tried only when stages 1-5 fail.
++ // It gives up what stages 1-5 cannot: an inherited upper storey of a non-hall building, thatch and E3.
++ // Its excess over the minimal form is empty, so it fits unless repair moves it off the minimal form.
++ {const x=work,set=(axis:keyof PartialSpec,to:string)=>{subs.push({axis,from:String(x[axis]),to,reason:'envelope'});(x as Record<string,unknown>)[axis]=to;};
++  if(x.roofMaterial==='thatch')set('roofMaterial','shingle');
++  if((x.storeys??1)>1&&x.use!=='hall'){subs.push({axis:'storeys',from:x.storeys!,to:1,reason:'envelope'});x.storeys=1;}
++  if(x.entrance==='E3')set('entrance',x.foundation==='F5'?'E5':'E1');
++  try{repair(work,subs,'constraint',advanced);}catch(e){return {status:'hold',ref,source,reason:'constraint',detail:String((e as Error).message)};}
++  const envelope=measure(work);
++  if(fits(envelope))return {status:'ok',ref,source,use,traditionSite:tradition.siteId,features:featuresOf(work),envelope,adjustments,substitutions:subs,envelopeStage:6};}
+  return {status:'hold',ref,source,reason:'envelope',detail:'no fallback stage fits the air above the plot'};
+ }

@@ -6,14 +6,14 @@ import {once} from 'node:events';
 import {chromium} from 'playwright';
 import {createNewArchitectureWorld} from '../../dist/story/new-world.js';
 import {advanceArchitectureWorld} from '../../dist/architecture/production-v1.js';
-import {architectureProductionSession,prepareWorldSessionSave} from '../../dist/story/world-session.js';
-import {encodeWorldSave} from '../../dist/story/world-storage.js';
+import {prepareCheckedWorldSave} from '../../dist/story/production-storage.js';
 
 const port=process.env.STRUCTURE_ORDER_TEST_PORT??'5243',origin='http://127.0.0.1:'+port;
 let server,browser,saves;
 test.before(async()=>{
  // seed 23 (coast inlet) and 44 (river bank, coast inlet): the first house stands in front of a field listed after it.
- saves=[];for(const seed of [23,44])saves.push((await encodeWorldSave(await prepareWorldSessionSave(architectureProductionSession(await advanceArchitectureWorld((await createNewArchitectureWorld(seed)).architecture,300,'automatic'))))).json);
+ // D5-2a (§25): v11 slot values, opened through the production reader and drawn through the world view
+ saves=[];for(const seed of [23,44])saves.push((await prepareCheckedWorldSave(await advanceArchitectureWorld((await createNewArchitectureWorld(seed)).architecture,300,'automatic'))).stored);
  server=spawn(process.execPath,['scripts/serve.mjs'],{env:{...process.env,PORT:port},stdio:['ignore','pipe','inherit']});
  await once(server.stdout,'data',{signal:AbortSignal.timeout(10000)});
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
@@ -24,10 +24,10 @@ test('B3: where a field and a building in front of it overlap, the building show
  const p=await browser.newPage();t.after(()=>p.close());const errors=[];p.on('pageerror',e=>errors.push(e.message));t.after(()=>assert.deepEqual(errors,[]));
  await p.route('**/order-test',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><title>order</title>'}));await p.goto(origin+'/order-test');
  const rows=await p.evaluate(async saves=>{
-  const {decodeWorldSave}=await import('/story/world-storage.js'),S=await import('/story/world-session.js'),D=await import('/scene/draw-generated-review.js'),M=await import('/scene/motion-frame.js');
+  const {openWorldSaveText}=await import('/story/production-storage.js'),{restoreWorldSaveV11}=await import('/story/world-save-v11.js'),S=await import('/story/world-view.js'),D=await import('/scene/draw-generated-review.js'),M=await import('/scene/motion-frame.js');
   const px=c=>c.getContext('2d').getImageData(0,0,320,180).data,out=[];
   for(const json of saves){
-   const session=S.restoreWorldSession(await decodeWorldSave(json)),painter=S.worldStructurePainter(session),year=session.state.year;
+   const session=S.architectureProductionSession(restoreWorldSaveV11(await openWorldSaveText(json))),painter=S.worldStructurePainter(session),year=session.state.year;
    for(let si=0;si<3;si++){
     const o=S.observeGeneratedWorldSession(session,year,si),paint=D.withoutLandscapePlants(D.projectScenePaint(o)),objects=o.snapshot.objects;
     const only=list=>{const o2={...o,snapshot:{...o.snapshot,objects:list},composition:{...o.composition,residentialBlocks:o.composition.residentialBlocks.map(b=>({...b,roofParts:[]}))}};

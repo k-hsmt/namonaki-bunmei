@@ -1,7 +1,7 @@
 import {assertProductionBoundary} from '../story/trial-boundary.js';
 /** Production writer. Imported only by progression/new-world entry points. */
 import type {GeneratedBridgeReview} from '../story/generated-bridge-review.js';
-import {lastObservedYear} from '../story/engine.js';
+import {lastObservedYear} from '../story/civilization-state-read.js';
 import {validateEnvironment,validateCoupledVegetation,baseVegetation} from '../environment/history-v1.js';
 import {coupleVegetation,climateTarget,calmClimateTarget} from '../environment/progression-v1.js';
 import {landUseEvents,type CoupledVegetation} from '../environment/model-v1.js';
@@ -23,4 +23,3 @@ export function advanceProductionEnvironment(input:GeneratedBridgeReview):Genera
  const world={...input,vegetation,environment:{...e,confirmedThrough:end,targets,uses:landUseEvents(input.review)},irrigation:{...previous.irrigation,confirmedThrough:end}},task=replayProduction(world,proposeIrrigation,previous);
  for(;;){const result=task.next();if(result.done)return ownProductionWorld({...world,...result.value});}
 }
-export function slowProductionClimate(input:GeneratedBridgeReview):GeneratedBridgeReview {assertProductionBoundary(input);const e=input.environment!;if(e.climateRule==='environment-coupled-v2')return input;return ownProductionWorld({...input,environment:{...e,climateRule:'environment-coupled-v2',climateStart:(Math.floor(e.confirmedThrough/100)+1)*100}});}

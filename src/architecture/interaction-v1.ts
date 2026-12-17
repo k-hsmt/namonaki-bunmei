@@ -15,7 +15,6 @@
 import type {InteractionCaptureInternal} from '../story/economy-observer.js';
 import {links} from '../story/regional-economy.js';
 import type {TerrainProductionWorld} from '../terrain/terrain-production-types-v1.js';
-import {terrainRevisionHash} from '../terrain/terrain-revision-wire-v1.js';
 
 export const INTERACTION_ID='architecture-interaction-v1';
 const SITES=3;
@@ -105,4 +104,3 @@ export function verifyInteraction(l:InteractionLedger,world:TerrainProductionWor
  for(const [year,,,id] of l.routeRecords)if(id!==null&&byId.get(id)!==year)fail('route record '+id+' is not in the history at '+year);
  for(const [year,,,] of l.migrations)if(year<=introducedYear||year>l.confirmedThrough)fail('migration outside the recorded years');
 }
-export async function interactionHash(l:InteractionLedger):Promise<string>{return terrainRevisionHash(l);}

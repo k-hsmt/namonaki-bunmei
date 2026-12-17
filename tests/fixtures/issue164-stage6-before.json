@@ -1,0 +1,700 @@
+{
+ "note": "Decisions of the code before stage 6 (D5-3b-2), from scripts/fixture-issue164-stage6.mjs",
+ "commit": "7bcacc7",
+ "results": [
+  {
+   "name": "4828",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "4828 hall as in 4264",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "4828 nothing standing",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "4828 one storey inherited",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R05\",\"eaves\":\"normal\",\"pitch\":\"mid\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":1},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":106,\"y1\":120,\"ground\":127,\"excess\":[]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[{\"axis\":\"pitch\",\"from\":\"high\",\"to\":\"mid\",\"reason\":\"envelope\"},{\"axis\":\"roofFamily\",\"from\":\"R04\",\"to\":\"R05\",\"reason\":\"envelope\"}],\"envelopeStage\":4}"
+  },
+  {
+   "name": "4828 mode current",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R05\",\"eaves\":\"normal\",\"pitch\":\"mid\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":1},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":106,\"y1\":120,\"ground\":127,\"excess\":[]},\"adjustments\":[\"rebuild:current\"],\"substitutions\":[{\"axis\":\"pitch\",\"from\":\"high\",\"to\":\"mid\",\"reason\":\"envelope\"},{\"axis\":\"roofFamily\",\"from\":\"R04\",\"to\":\"R05\",\"reason\":\"envelope\"}],\"envelopeStage\":4}"
+  },
+  {
+   "name": "4828 mode mixed",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R05\",\"eaves\":\"normal\",\"pitch\":\"mid\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":1},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":106,\"y1\":120,\"ground\":127,\"excess\":[]},\"adjustments\":[\"rebuild:mixed\"],\"substitutions\":[{\"axis\":\"pitch\",\"from\":\"high\",\"to\":\"mid\",\"reason\":\"envelope\"},{\"axis\":\"roofFamily\",\"from\":\"R04\",\"to\":\"R05\",\"reason\":\"envelope\"}],\"envelopeStage\":4}"
+  },
+  {
+   "name": "4828 new building (no inheritance)",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"built\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R05\",\"eaves\":\"normal\",\"pitch\":\"mid\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\"],\"storeys\":1},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":106,\"y1\":120,\"ground\":127,\"excess\":[]},\"adjustments\":[\"variation:ornaments\"],\"substitutions\":[{\"axis\":\"pitch\",\"from\":\"high\",\"to\":\"mid\",\"reason\":\"envelope\"},{\"axis\":\"roofFamily\",\"from\":\"R04\",\"to\":\"R05\",\"reason\":\"envelope\"}],\"envelopeStage\":4}"
+  },
+  {
+   "name": "stage 3 fits (blocker above y95)",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"mid\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":95,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":95,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[{\"axis\":\"pitch\",\"from\":\"high\",\"to\":\"mid\",\"reason\":\"envelope\"}],\"envelopeStage\":3}"
+  },
+  {
+   "name": "only the minimal form fits (blocker above y106)",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "thatch+E3 one storey, all air taken",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R05\",\"eaves\":\"normal\",\"pitch\":\"low\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E1\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":1},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":106,\"y1\":120,\"ground\":127,\"excess\":[]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[{\"axis\":\"eaves\",\"from\":\"deep\",\"to\":\"normal\",\"reason\":\"envelope\"},{\"axis\":\"entrance\",\"from\":\"E3\",\"to\":\"E1\",\"reason\":\"constraint\"},{\"axis\":\"pitch\",\"from\":\"high\",\"to\":\"mid\",\"reason\":\"envelope\"},{\"axis\":\"roofFamily\",\"from\":\"R01\",\"to\":\"R03\",\"reason\":\"envelope\"},{\"axis\":\"roofFamily\",\"from\":\"R03\",\"to\":\"R05\",\"reason\":\"envelope\"},{\"axis\":\"pitch\",\"from\":\"mid\",\"to\":\"low\",\"reason\":\"envelope\"},{\"axis\":\"roofMaterial\",\"from\":\"thatch\",\"to\":\"shingle\",\"reason\":\"constraint\"}],\"envelopeStage\":5}"
+  },
+  {
+   "name": "thatch+E3 two storeys, all air taken",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "thatch+E3 S01/F5 two storeys, all air taken",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R05\",\"eaves\":\"normal\",\"pitch\":\"low\",\"structure\":\"S01\",\"wall\":\"mixed\",\"foundation\":\"F5\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E5\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":1},\"envelope\":{\"x0\":71,\"x1\":92,\"y0\":104,\"y1\":120,\"ground\":127,\"excess\":[]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[{\"axis\":\"storeys\",\"from\":\"2\",\"to\":\"1\",\"reason\":\"constraint\"},{\"axis\":\"entrance\",\"from\":\"E3\",\"to\":\"E5\",\"reason\":\"constraint\"},{\"axis\":\"eaves\",\"from\":\"deep\",\"to\":\"normal\",\"reason\":\"envelope\"},{\"axis\":\"pitch\",\"from\":\"high\",\"to\":\"mid\",\"reason\":\"envelope\"},{\"axis\":\"roofFamily\",\"from\":\"R01\",\"to\":\"R03\",\"reason\":\"envelope\"},{\"axis\":\"roofFamily\",\"from\":\"R03\",\"to\":\"R05\",\"reason\":\"envelope\"},{\"axis\":\"pitch\",\"from\":\"mid\",\"to\":\"low\",\"reason\":\"envelope\"},{\"axis\":\"roofMaterial\",\"from\":\"thatch\",\"to\":\"shingle\",\"reason\":\"constraint\"}],\"envelopeStage\":5}"
+  },
+  {
+   "name": "thatch+E3 S07/F5 two storeys, all air taken",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R05\",\"eaves\":\"normal\",\"pitch\":\"low\",\"structure\":\"S07\",\"wall\":\"mixed\",\"foundation\":\"F5\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E5\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":1},\"envelope\":{\"x0\":71,\"x1\":92,\"y0\":104,\"y1\":120,\"ground\":127,\"excess\":[]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[{\"axis\":\"storeys\",\"from\":\"2\",\"to\":\"1\",\"reason\":\"constraint\"},{\"axis\":\"entrance\",\"from\":\"E3\",\"to\":\"E5\",\"reason\":\"constraint\"},{\"axis\":\"eaves\",\"from\":\"deep\",\"to\":\"normal\",\"reason\":\"envelope\"},{\"axis\":\"pitch\",\"from\":\"high\",\"to\":\"mid\",\"reason\":\"envelope\"},{\"axis\":\"roofFamily\",\"from\":\"R01\",\"to\":\"R03\",\"reason\":\"envelope\"},{\"axis\":\"roofFamily\",\"from\":\"R03\",\"to\":\"R05\",\"reason\":\"envelope\"},{\"axis\":\"pitch\",\"from\":\"mid\",\"to\":\"low\",\"reason\":\"envelope\"},{\"axis\":\"roofMaterial\",\"from\":\"thatch\",\"to\":\"shingle\",\"reason\":\"constraint\"}],\"envelopeStage\":5}"
+  },
+  {
+   "name": "hall two storeys, all air taken",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"hall\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R05\",\"eaves\":\"normal\",\"pitch\":\"mid\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":59,\"x1\":104,\"y0\":94,\"y1\":120,\"ground\":127,\"excess\":[]},\"adjustments\":[\"use:hall-ridge-ornament\",\"rebuild:old\"],\"substitutions\":[{\"axis\":\"pitch\",\"from\":\"high\",\"to\":\"mid\",\"reason\":\"envelope\"},{\"axis\":\"roofFamily\",\"from\":\"R04\",\"to\":\"R05\",\"reason\":\"envelope\"}],\"envelopeStage\":4}"
+  },
+  {
+   "name": "layout top 60 x 0-320",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 60 x 60-80",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 60 x 80-100",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 60 x 68-95",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 62 x 0-320",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 62 x 60-80",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 62 x 80-100",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 62 x 68-95",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 64 x 0-320",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 64 x 60-80",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 64 x 80-100",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 64 x 68-95",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 66 x 0-320",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 66 x 60-80",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 66 x 80-100",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 66 x 68-95",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 68 x 0-320",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 68 x 60-80",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 68 x 80-100",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 68 x 68-95",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 70 x 0-320",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 70 x 60-80",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 70 x 80-100",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 70 x 68-95",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 72 x 0-320",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 72 x 60-80",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 72 x 80-100",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 72 x 68-95",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 74 x 0-320",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 74 x 60-80",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 74 x 80-100",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 74 x 68-95",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 76 x 0-320",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 76 x 60-80",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 76 x 80-100",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 76 x 68-95",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 78 x 0-320",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 78 x 60-80",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 78 x 80-100",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 78 x 68-95",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 80 x 0-320",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 80 x 60-80",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 80 x 80-100",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 80 x 68-95",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 82 x 0-320",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 82 x 60-80",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 82 x 80-100",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 82 x 68-95",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 84 x 0-320",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 84 x 60-80",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 84 x 80-100",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 84 x 68-95",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 86 x 0-320",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 86 x 60-80",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 86 x 80-100",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 86 x 68-95",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 88 x 0-320",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 88 x 60-80",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 88 x 80-100",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 88 x 68-95",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 90 x 0-320",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 90 x 60-80",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 90 x 80-100",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 90 x 68-95",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 92 x 0-320",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 92 x 60-80",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 92 x 80-100",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 92 x 68-95",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"high\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":92,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[],\"envelopeStage\":1}"
+  },
+  {
+   "name": "layout top 94 x 0-320",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"mid\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":95,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":95,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[{\"axis\":\"pitch\",\"from\":\"high\",\"to\":\"mid\",\"reason\":\"envelope\"}],\"envelopeStage\":3}"
+  },
+  {
+   "name": "layout top 94 x 60-80",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"mid\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":95,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":95,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[{\"axis\":\"pitch\",\"from\":\"high\",\"to\":\"mid\",\"reason\":\"envelope\"}],\"envelopeStage\":3}"
+  },
+  {
+   "name": "layout top 94 x 80-100",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"mid\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":95,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":95,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[{\"axis\":\"pitch\",\"from\":\"high\",\"to\":\"mid\",\"reason\":\"envelope\"}],\"envelopeStage\":3}"
+  },
+  {
+   "name": "layout top 94 x 68-95",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R04\",\"eaves\":\"normal\",\"pitch\":\"mid\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":95,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":95,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[{\"axis\":\"pitch\",\"from\":\"high\",\"to\":\"mid\",\"reason\":\"envelope\"}],\"envelopeStage\":3}"
+  },
+  {
+   "name": "layout top 96 x 0-320",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R05\",\"eaves\":\"normal\",\"pitch\":\"mid\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":98,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":98,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[{\"axis\":\"pitch\",\"from\":\"high\",\"to\":\"mid\",\"reason\":\"envelope\"},{\"axis\":\"roofFamily\",\"from\":\"R04\",\"to\":\"R05\",\"reason\":\"envelope\"}],\"envelopeStage\":4}"
+  },
+  {
+   "name": "layout top 96 x 60-80",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R05\",\"eaves\":\"normal\",\"pitch\":\"mid\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":98,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":98,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[{\"axis\":\"pitch\",\"from\":\"high\",\"to\":\"mid\",\"reason\":\"envelope\"},{\"axis\":\"roofFamily\",\"from\":\"R04\",\"to\":\"R05\",\"reason\":\"envelope\"}],\"envelopeStage\":4}"
+  },
+  {
+   "name": "layout top 96 x 80-100",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R05\",\"eaves\":\"normal\",\"pitch\":\"mid\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":98,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":98,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[{\"axis\":\"pitch\",\"from\":\"high\",\"to\":\"mid\",\"reason\":\"envelope\"},{\"axis\":\"roofFamily\",\"from\":\"R04\",\"to\":\"R05\",\"reason\":\"envelope\"}],\"envelopeStage\":4}"
+  },
+  {
+   "name": "layout top 96 x 68-95",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R05\",\"eaves\":\"normal\",\"pitch\":\"mid\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":98,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":98,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[{\"axis\":\"pitch\",\"from\":\"high\",\"to\":\"mid\",\"reason\":\"envelope\"},{\"axis\":\"roofFamily\",\"from\":\"R04\",\"to\":\"R05\",\"reason\":\"envelope\"}],\"envelopeStage\":4}"
+  },
+  {
+   "name": "layout top 98 x 0-320",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R05\",\"eaves\":\"normal\",\"pitch\":\"mid\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":98,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":98,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[{\"axis\":\"pitch\",\"from\":\"high\",\"to\":\"mid\",\"reason\":\"envelope\"},{\"axis\":\"roofFamily\",\"from\":\"R04\",\"to\":\"R05\",\"reason\":\"envelope\"}],\"envelopeStage\":4}"
+  },
+  {
+   "name": "layout top 98 x 60-80",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R05\",\"eaves\":\"normal\",\"pitch\":\"mid\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":98,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":98,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[{\"axis\":\"pitch\",\"from\":\"high\",\"to\":\"mid\",\"reason\":\"envelope\"},{\"axis\":\"roofFamily\",\"from\":\"R04\",\"to\":\"R05\",\"reason\":\"envelope\"}],\"envelopeStage\":4}"
+  },
+  {
+   "name": "layout top 98 x 80-100",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R05\",\"eaves\":\"normal\",\"pitch\":\"mid\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":98,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":98,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[{\"axis\":\"pitch\",\"from\":\"high\",\"to\":\"mid\",\"reason\":\"envelope\"},{\"axis\":\"roofFamily\",\"from\":\"R04\",\"to\":\"R05\",\"reason\":\"envelope\"}],\"envelopeStage\":4}"
+  },
+  {
+   "name": "layout top 98 x 68-95",
+   "status": "ok",
+   "birth": "{\"status\":\"ok\",\"ref\":{\"kind\":\"facility\",\"siteId\":\"coast-inlet\",\"id\":\"coast-inlet-10\"},\"source\":{\"kind\":\"rebuilt\",\"year\":4828,\"recordId\":\"4828-2943\"},\"use\":\"house\",\"traditionSite\":\"coast-inlet\",\"features\":{\"roofFamily\":\"R05\",\"eaves\":\"normal\",\"pitch\":\"mid\",\"structure\":\"S06\",\"wall\":\"mixed\",\"foundation\":\"F4\",\"roofMaterial\":\"shingle\",\"window\":\"W5\",\"entrance\":\"E4\",\"palette\":\"P05\",\"ornaments\":[\"O5\",\"O8\"],\"storeys\":2},\"envelope\":{\"x0\":68,\"x1\":95,\"y0\":98,\"y1\":120,\"ground\":127,\"excess\":[{\"x0\":68,\"x1\":95,\"y0\":98,\"y1\":106}]},\"adjustments\":[\"rebuild:old\"],\"substitutions\":[{\"axis\":\"pitch\",\"from\":\"high\",\"to\":\"mid\",\"reason\":\"envelope\"},{\"axis\":\"roofFamily\",\"from\":\"R04\",\"to\":\"R05\",\"reason\":\"envelope\"}],\"envelopeStage\":4}"
+  },
+  {
+   "name": "layout top 100 x 0-320",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 100 x 60-80",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 100 x 80-100",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 100 x 68-95",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 102 x 0-320",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 102 x 60-80",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 102 x 80-100",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 102 x 68-95",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 104 x 0-320",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 104 x 60-80",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 104 x 80-100",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 104 x 68-95",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 106 x 0-320",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 106 x 60-80",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 106 x 80-100",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 106 x 68-95",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 108 x 0-320",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 108 x 60-80",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 108 x 80-100",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 108 x 68-95",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 110 x 0-320",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 110 x 60-80",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 110 x 80-100",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 110 x 68-95",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 112 x 0-320",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 112 x 60-80",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 112 x 80-100",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 112 x 68-95",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 114 x 0-320",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 114 x 60-80",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 114 x 80-100",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 114 x 68-95",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 116 x 0-320",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 116 x 60-80",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 116 x 80-100",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 116 x 68-95",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 118 x 0-320",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 118 x 60-80",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 118 x 80-100",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 118 x 68-95",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 120 x 0-320",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 120 x 60-80",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 120 x 80-100",
+   "status": "hold",
+   "reason": "envelope"
+  },
+  {
+   "name": "layout top 120 x 68-95",
+   "status": "hold",
+   "reason": "envelope"
+  }
+ ],
+ "minimal": {
+  "count": 7560,
+  "sha256": "34c1a625dc81c075dc9b3f738cda60037500171154c3fae3f9ae7299202279d2"
+ }
+}

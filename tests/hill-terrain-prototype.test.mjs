@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createHash} from 'node:crypto';
 import {generateHillPrototype,hillVariants,hillVariantForSeed,terrainHash,rasterizeHill,reviewHillPlot,hillAccess,probeHillInitialPlots} from '../dist/terrain/hill-prototype.js';
-import {createCivilization,step,chooseAutomatically} from '../dist/story/engine.js';
+import {createCivilizationV2World,advanceCivilizationV2World} from '../dist/story/civilization-rule-v2.js';
 
 test('hill hash and generation are deterministic, normalized and namespace separated',()=>{
  assert.equal(terrainHash(['a','bc']),terrainHash(['a','bc']));
@@ -62,10 +62,14 @@ test('2x2 access rejects a 1px neck and diagonal contact; 2px width connects',()
  assert.notEqual(a.component[110*320+10],a.component[114*320+14]);
 });
 
-test('hill diagnostics do not consume civilization randomness or change history',()=>{
- const a=createCivilization(42),b=createCivilization(42);
+// D5-2a-2 a2-5: from the landless engine to a v2 world, a year at a time with the hill diagnostics before each year,
+// against the same 100 years in one call.
+test('hill diagnostics do not consume civilization randomness or change history',async()=>{
+ let a=await createCivilizationV2World(42);
  for(let year=0;year<100;year++){
   const t=generateHillPrototype(year+1);probeHillInitialPlots(rasterizeHill(t));
-  step(a);step(b);if(a.pending)chooseAutomatically(a);if(b.pending)chooseAutomatically(b);
- }assert.deepEqual(a,b);
+  a=await advanceCivilizationV2World(a,1,'automatic');
+ }
+ const b=await advanceCivilizationV2World(await createCivilizationV2World(42),100,'automatic');
+ assert.equal(JSON.stringify(a),JSON.stringify(b));
 });

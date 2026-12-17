@@ -1,4 +1,5 @@
-import { siteNames, type Practice, type Society, type SocialRecord } from './society.js';
+import { siteNames } from './society-names.js';
+import type { Practice, Society, SocialRecord } from './society.js';
 import { settlements } from './population.js';
 import type {CivicFoundation} from './civic-architecture.js';
 
@@ -39,6 +40,15 @@ interface SiteState {
   lastWork: number;
   reorganizeUntil?: number;
   repairYears?: number;
+  /** Issue #40 D4c-2: the growth rule S1's own counter (story/settlement-recovery). */
+  growthRule?: 's1';
+  growthCount?: number;
+}
+/** Issue #40 D4c-2: the growth rule S1, passed by the engine with civilization-rule-v2's recovery setting. */
+export interface SettlementGrowthRule {
+  readonly form: 's1';
+  step(site: SiteState, structural: boolean, contraction: boolean, coverage: number): boolean;
+  reset(site: SiteState): void;
 }
 
 export type SettlementHistory = SiteState[];
@@ -150,6 +160,7 @@ export function updateSettlements(
   year: number,
   record: (event: SocialRecord) => string,
   canBuild?: (siteIndex:number,candidate:Building)=>boolean,
+  growth?: SettlementGrowthRule,
 ): void {
   history.forEach((site, i) => {
     const { population, coverage, tradeYears, shortageYears, hazard, shortageId } = local[i]!;
@@ -170,6 +181,13 @@ export function updateSettlements(
     const contraction = population < floor || coverage < .75;
     site.shrinkYears = contraction ? site.shrinkYears + 1 : 0;
     site.repairYears=population>0&&coverage>=.92?(site.repairYears??0)+1:0;
+    // D4c-2: the rule's counter (the existing growthYears keeps its meaning for the trend).
+    if (!growth && site.growthRule !== undefined) throw Error('settlement growth: a rule counter without its setting');
+    let rise = site.growthYears >= 22;
+    if (growth) {
+      if (population > 0) rise = growth.step(site, !!eligible[view.scale + 1], contraction, coverage);
+      else { rise = false; growth.reset(site); }
+    }
     const previous = structuredClone(view);
     view.inhabited = population > 0;
     view.communityId = community.communityId;
@@ -178,11 +196,12 @@ export function updateSettlements(
     view.trend = year < (site.reorganizeUntil??0) ? 'reorganizing'
       : site.shrinkYears >= 5 ? 'contracting' : site.growthYears >= 5 ? 'expanding' : 'stable';
 
-    if (view.inhabited && (site.growthYears >= 22 || (view.scale > 0 && site.shrinkYears >= 18))) {
-      const growing = site.growthYears >= 22;
+    if (view.inhabited && (rise || (view.scale > 0 && site.shrinkYears >= 18))) {
+      const growing = rise;
       view.scale += growing ? 1 : -1;
       site.growthYears = 0;
       site.shrinkYears = 0;
+      growth?.reset(site);
       record({
         title: `${siteNames[i]}が${scaleNames[view.scale]}と呼ばれるようになる`,
         body: growing ? '建物の使い方と周囲との関係が、長い年月をかけて変わった。' : 'かつての建物や道を残したまま、暮らしの規模が変わった。',

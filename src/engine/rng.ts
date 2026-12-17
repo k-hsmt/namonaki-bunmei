@@ -25,12 +25,4 @@ export function hash01(x: number, y: number, seed: number): number {
   return (k >>> 0) / 4294967295;
 }
 
-function smooth(x: number): number { return x * x * (3 - 2 * x); }
 
-export function valueNoise(x: number, y: number, seed: number): number {
-  const ix = Math.floor(x); const iy = Math.floor(y);
-  const tx = smooth(x - ix); const ty = smooth(y - iy);
-  const a = hash01(ix, iy, seed); const b = hash01(ix + 1, iy, seed);
-  const c = hash01(ix, iy + 1, seed); const d = hash01(ix + 1, iy + 1, seed);
-  return (a + (b - a) * tx) * (1 - ty) + (c + (d - c) * tx) * ty;
-}

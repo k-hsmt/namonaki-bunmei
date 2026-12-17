@@ -94,9 +94,9 @@ test('D1b: later changes never alter an earlier year, existing plants are kept a
 test('D3: plants reach the live scene only through the world session, and the live planting itself is kept',()=>{
  const walk=d=>readdirSync(d).flatMap(f=>{const p=join(d,f);return statSync(p).isDirectory()?walk(p):[p];});
  const users=walk('src').filter(f=>!f.startsWith(join('src','ruin'))&&/ruin\/reclamation-(access|scene)-v1/.test(readFileSync(f,'utf8')));
- assert.deepEqual(users,[join('src','story','world-session.ts')]);
+ assert.deepEqual(users,[join('src','story','world-view.ts')]);
  const setters=walk('src').filter(f=>/reclaim:planted=>/.test(readFileSync(f,'utf8')));
- assert.deepEqual(setters,[join('src','story','world-session.ts')]);
+ assert.deepEqual(setters,[join('src','story','world-view.ts')]);
  const text=readFileSync(join('src','scene','flora-draw.ts'),'utf8');
  assert.ok(/const reclaimed=source\.reclaim\?\.\(planted\)\?\?\[\],plants=reclaimed\.length\?\[\.\.\.planted,\.\.\.reclaimed\]:planted;/.test(text),'reclaimed plants are added after the live planting, never instead of it');
  assert.ok(/occupied:sceneOccupiedPlots\(o\)\}\);/.test(text),'the live planting still avoids every standing plot');

@@ -1,6 +1,6 @@
 /** v7 is one complete world plus compact economic evidence. No trial packet wrapping. */
 import {captureGeneratedLandFoundations} from '../story/generated-land-foundations-review.js';
-import {productionPlacementPolicy} from '../story/world-save.js';
+import {productionPlacementPolicy} from '../terrain/placement-policy-v1.js';
 import {economicTuplesInternal} from './economic-tuples-internal.js';
 import {knownEconomicProductionWorldInternal} from './economic-production-owned-internal.js';
 import type {EconomicProductionWorld} from './economic-production-types-v1.js';

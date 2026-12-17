@@ -108,19 +108,24 @@ test('D2-a: 制約表は未確定の軸を含む部分指定でも、確定し�
 });
 
 test('D2-a/D2-d: 描画は src/architecture の1実装だけで、本編とは決まった3つの入口からだけ接続する',async()=>{
- const samples=await readFile('scripts/lib/architecture-samples.mjs','utf8'),gallery=await readFile('scripts/preview-architecture.mjs','utf8');
- for(const m of (samples+gallery).matchAll(/from\s+'([^']+)'/g))
-  assert.ok(!/\/(src|dist)\//.test(m[1])||/^\.\.\/\.\.\/dist\/architecture\//.test(m[1]),'gallery may import only dist/architecture: '+m[1]);
+ // D5-2a-2 (§28 Q3): the D1 gallery (scripts/preview-architecture.mjs) is retired; the samples module stays (this test reads it).
+ const samples=await readFile('scripts/lib/architecture-samples.mjs','utf8');
+ for(const m of samples.matchAll(/from\s+'([^']+)'/g))
+  assert.ok(!/\/(src|dist)\//.test(m[1])||/^\.\.\/\.\.\/dist\/architecture\//.test(m[1]),'the samples may import only dist/architecture: '+m[1]);
  assert.ok(!/drawBuilding\s*\(g,input|function drawBuilding\(g,input/.test(samples),'the D1 drawing copy must be removed');
  await assert.rejects(readFile('scripts/lib/architecture-prototype.mjs'),'prototype drawing removed after the port');
- assert.ok(!/Math\.random|Date\.now/.test(samples+gallery));
+ assert.ok(!/Math\.random|Date\.now/.test(samples));
  const walk=async dir=>(await Promise.all((await readdir(dir,{withFileTypes:true})).map(e=>e.isDirectory()?walk(dir+'/'+e.name):[dir+'/'+e.name]))).flat();
  for(const file of await walk('src')){
   const text=await readFile(file,'utf8');
   assert.ok(![...text.matchAll(/from\s+'([^']+)'/g)].some(m=>m[1].includes('scripts/')),file+' imports a script');
   // D2-d/D3 release (v0.7): only new worlds, sessions and the common save reader connect to it.
   // Issue #47 B2a: the v10 save envelope (v9 packet + climate) is part of the common save reader.
-  const gates=['src/story/new-world.ts','src/story/world-session.ts','src/story/world-save.ts','src/climate/climate-world-v1.ts'];
+  // Issue #40 D2b's review-only save (review-save-d2b) was a gate until D5-1b removed it.
+  // Issue #40 D5-1a: the production entry of civilization-rule-v2 advances the production world with the fixed rule.
+  // Issue #40 D5-3a: the v11 save (one packet with the architecture ledger hash) is the common save reader of v2 worlds.
+  // Issue #40 D5-2a S5: observing and drawing a session moved from world-session.ts to world-view.ts (same functions).
+  const gates=['src/story/new-world.ts','src/story/world-session.ts','src/story/world-view.ts','src/story/world-save.ts','src/climate/climate-world-v1.ts','src/story/civilization-rule-v2.ts','src/story/world-save-v11.ts'];
   if(!file.startsWith('src/architecture/')&&!gates.includes(file))assert.ok(!/architecture\/[a-z-]+-v1\.js/.test(text),file+' connects architecture code outside the release gates');
   if(file.startsWith('src/architecture/'))assert.ok(!/Math\.random|Date\.now|performance\.now/.test(text),file);
  }

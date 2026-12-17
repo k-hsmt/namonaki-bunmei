@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { chooseAutomatically, createCivilization, step } from '../dist/story/engine.js';
 import { createSettlementHistory, siteAt, updateSettlements } from '../dist/story/settlement-history.js';
 import { createSociety, updateSociety } from '../dist/story/society.js';
 import { snapshotAt } from '../dist/scene/model.js';
+import { createCivilizationV2World, advanceCivilizationV2World } from '../dist/story/civilization-rule-v2.js';
+import { fileText, readText } from './helpers/world-save-v11.mjs';
 import { observationAt } from '../dist/story/observations.js';
 
 const recorder = records => event => {
@@ -78,18 +79,20 @@ test('separation passes on portable practices, retains origins and supports reun
   assert.equal(hills.practices[0].originId, 'first-archive');
 });
 
-test('historical buildings, affiliation and population match after another millennium and reloading', () => {
-  const state = createCivilization(82);
-  const advanceTo = year => {
-    while (state.year < year) { step(state); if(state.pending)chooseAutomatically(state); }
-  };
-  advanceTo(500);
-  const expected = [0, 1, 2].map(i => snapshotAt(state, 500, i));
+// D5-2a-2 a2-5 (docs/issue40-d5-2a2-tests.md §7.5): from the fixed-terrain world to a v2 world of the same seed (82),
+// and from a JSON copy to the v11 file.
+test('historical buildings, affiliation and population match after another millennium and reloading', async () => {
+  const world = await advanceCivilizationV2World(await createCivilizationV2World(82), 500, 'automatic');
+  const scene = (s, i) => snapshotAt(s, 500, i, 'generated-review-only');
+  const state = world.terrain.review.state;
+  const expected = [0, 1, 2].map(i => scene(state, i));
   const observed = observationAt(state.observation, 500);
   const sites = [0,1,2].map(i=>siteAt(state.observation.sites,i,500));
-  advanceTo(1500);
-  const restored = JSON.parse(JSON.stringify(state));
-  assert.deepEqual([0, 1, 2].map(i => snapshotAt(restored, 500, i)), expected);
+  assert.ok(sites.every(site => site.buildings.length > 0));
+  const later = await advanceCivilizationV2World(world, 1000, 'automatic');
+  const restored = (await readText(await fileText(later))).terrain.review.state;
+  assert.equal(restored.year, 1500);
+  assert.deepEqual([0, 1, 2].map(i => scene(restored, i)), expected);
   assert.deepEqual(observationAt(restored.observation, 500), observed);
   assert.deepEqual([0,1,2].map(i=>siteAt(restored.observation.sites,i,500)),sites);
 });

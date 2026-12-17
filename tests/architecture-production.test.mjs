@@ -1,13 +1,15 @@
 /** Issue #35 D2-b1: v9 architecture layer over v8 — births, invariance, determinism, persistence. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNewTerrainWorld} from '../dist/story/new-world.js';
+import {terrainDigest,checkArchitectureInMemory} from './helpers/save-unavailable.mjs';
+import {prepareWorldSaveV11,readWorldSaveV11,restoreWorldSaveV11,resealed,savedClaiming} from './helpers/world-save-v11.mjs';
+import {createCivilizationV2World} from '../dist/story/civilization-rule-v2.js';
 import {advanceTerrainProductionWorld} from '../dist/terrain/terrain-production-progression-v1.js';
-import {prepareTerrainProductionSave} from '../dist/terrain/terrain-production-storage-v1.js';
 import * as P from '../dist/architecture/production-v1.js';
 
 const SEED=7,YEARS=900;
-const fresh=async()=>(await createNewTerrainWorld(SEED)).review;
+// D5-2a-2 (§28 Q1): the terrain world of a new v2 world (year 0), no longer created on its own.
+const fresh=async()=>(await createCivilizationV2World(SEED)).terrain;
 let bulk,plain;
 const ready=(async()=>{
  const w=P.introduceArchitectureProduction(await fresh());
@@ -17,7 +19,7 @@ const ready=(async()=>{
 
 test('D2-b1: 建築の層はv8の歴史を一切変えない（同じseedのv8と保存内容が完全一致）',async()=>{
  await ready;
- assert.equal((await prepareTerrainProductionSave(bulk.terrain)).payloadHash,(await prepareTerrainProductionSave(plain)).payloadHash);
+ assert.equal(terrainDigest(bulk.terrain),terrainDigest(plain));// D5-1b: content digest (saving unavailable until v11)
 });
 
 test('D2-b1: 確定した建設1件に記録がちょうど1件（施設はfield以外、住宅はbuilt/expanded）、年0の家を含む',async()=>{
@@ -25,8 +27,10 @@ test('D2-b1: 確定した建設1件に記録がちょうど1件（施設はfield
  const r=bulk.terrain.review,births=bulk.architecture.births;
  const facilities=r.placements.filter(p=>p.kind!=='field');
  const housing=(r.state.housing?.events??[]).filter(e=>e.kind==='built'||e.kind==='expanded');
- assert.equal(births.length,facilities.length+housing.length);
- for(const p of facilities)assert.equal(births.filter(b=>b.ref.kind==='facility'&&b.ref.id===p.objectId).length,1,p.objectId);
+ // D5-1b: civilization-rule-v2 rebuilds ruins within 900 years for seed 7 (D4-a rebuilds are constructions with their own
+ // records, checked in architecture-rebuild.test.mjs); first births are still one per placement and housing work.
+ assert.equal(births.filter(b=>b.source.kind!=='rebuilt').length,facilities.length+housing.length);
+ for(const p of facilities)assert.equal(births.filter(b=>b.ref.kind==='facility'&&b.ref.id===p.objectId&&b.source.kind!=='rebuilt').length,1,p.objectId);
  for(const e of housing)assert.equal(births.filter(b=>b.ref.kind==='housing'&&b.ref.blockId===e.blockId&&b.source.year===e.year&&b.source.seq===e.seq).length,1,e.blockId);
  assert.ok(births.some(b=>b.source.year===0&&b.ref.kind==='facility'&&b.use==='house'),'year-0 houses have births');
  assert.ok(!births.some(b=>b.ref.kind==='facility'&&r.placements.find(p=>p.objectId===b.ref.id)?.kind==='field'));
@@ -38,7 +42,7 @@ test('D2-b1: 一括進行と分割進行で、v8と建築の記録が一致す�
  let w=P.introduceArchitectureProduction(await fresh());
  for(let done=0;done<YEARS;){const step=Math.min(YEARS-done,137);w=await P.advanceArchitectureWorld(w,step,'automatic');done+=step;}
  assert.equal(JSON.stringify(w.architecture),JSON.stringify(bulk.architecture));
- assert.equal((await prepareTerrainProductionSave(w.terrain)).payloadHash,(await prepareTerrainProductionSave(bulk.terrain)).payloadHash);
+ assert.equal(terrainDigest(w.terrain),terrainDigest(bulk.terrain));
 });
 
 test('D2-b1: 過去の記録は後の地形・進行で変わらない（建設年の地形で決まる）',async()=>{
@@ -46,8 +50,9 @@ test('D2-b1: 過去の記録は後の地形・進行で変わらない（建設�
  const later=await P.advanceArchitectureWorld(bulk,600,'automatic');
  const n=bulk.architecture.births.length;
  assert.equal(JSON.stringify(later.architecture.births.slice(0,n)),JSON.stringify(bulk.architecture.births));
- // full recompute from the later world reproduces the earlier births as well
- assert.equal(JSON.stringify(P.expectedArchitectureLedger(later.terrain).births.slice(0,n)),JSON.stringify(bulk.architecture.births));
+ // full recompute from the later world reproduces the earlier births as well. D5-1b: with the observed interaction, as the
+ // reader does (under civilization-rule-v2 an interaction-driven tradition change moves seed 7's roofs from year 450).
+ assert.equal(JSON.stringify(P.expectedArchitectureLedger(later.terrain,later.architecture.interaction).births.slice(0,n)),JSON.stringify(bulk.architecture.births));
 });
 
 test('D2-b1: 新規世界の年0でだけ導入でき、所有していない世界は拒否する',async()=>{
@@ -65,23 +70,28 @@ test('D2-b1: 進行に失敗しても元の世界は変わらない',async()=>{
  assert.ok(Object.isFrozen(bulk)&&Object.isFrozen(bulk.architecture.births));
 });
 
-test('D2-b1: v9の保存は読み込みで全件を再計算して照合し、改竄・欠落・重複・余分を拒否する',async()=>{
+// D5-3a (§21.2): v11 keeps the ledger's hash; the reader recomputes every birth and tradition and rejects a save that
+// claims a changed, missing, duplicated, extra or reordered ledger (the commitment recomputed), and unknown contracts.
+test('D2-b1: v11の保存は読み込みで全件を再計算して照合し、改竄・欠落・重複・余分を拒否する',async()=>{
  await ready;
- const json=JSON.stringify(await P.prepareArchitectureSave(bulk));
- const back=P.restoreArchitectureSave(await P.validateArchitectureSave(JSON.parse(json)));
+ const packet=await prepareWorldSaveV11(bulk),json=JSON.stringify(packet);
+ const back=restoreWorldSaveV11(await readWorldSaveV11(JSON.parse(json)));
  assert.equal(JSON.stringify(back.architecture),JSON.stringify(bulk.architecture));
- assert.equal((await prepareTerrainProductionSave(back.terrain)).payloadHash,(await prepareTerrainProductionSave(bulk.terrain)).payloadHash);
- const mutate=async f=>{const d=JSON.parse(json);f(d);return P.validateArchitectureSave(d);};
- await assert.rejects(mutate(d=>{d.architecture.births[1].features.window=d.architecture.births[1].features.window==='W1'?'W2':'W1';}),/does not match/);
- await assert.rejects(mutate(d=>{d.architecture.births.pop();}),/does not match/);
- await assert.rejects(mutate(d=>{d.architecture.births.push(d.architecture.births[0]);}),/does not match/);
- await assert.rejects(mutate(d=>{d.architecture.births.reverse();}),/does not match/);
- await assert.rejects(mutate(d=>{d.architecture.traditions[0].choices.palette='P05';d.architecture.traditions[1].choices.palette='P05';d.architecture.traditions[2].choices.palette='P05';}),/does not match/);
- await assert.rejects(mutate(d=>{d.architecture.births[0].features.roofFamily='R07';}),/does not match/);
- await assert.rejects(mutate(d=>{d.extra=1;}),/unknown v9 contract/);
- await assert.rejects(mutate(d=>{d.version=8;}),/unknown v9 contract/);
- await assert.rejects(mutate(d=>{d.world.state.year+=1;}));
- await assert.rejects(P.validateArchitectureSave(null),/object/);
+ assert.equal(terrainDigest(back.terrain),terrainDigest(bulk.terrain));
+ const claim=f=>{const a=structuredClone(bulk.architecture);f(a);return savedClaiming(packet,a).then(readWorldSaveV11);};
+ const rebuilt=/rebuilt architecture differs/;
+ await assert.rejects(claim(a=>{a.births[1].features.window=a.births[1].features.window==='W1'?'W2':'W1';}),rebuilt);
+ await assert.rejects(claim(a=>{a.births.pop();}),rebuilt);
+ await assert.rejects(claim(a=>{a.births.push(a.births[0]);}),rebuilt);
+ await assert.rejects(claim(a=>{a.births.reverse();}),rebuilt);
+ await assert.rejects(claim(a=>{a.traditions[0].choices.palette='P05';a.traditions[1].choices.palette='P05';a.traditions[2].choices.palette='P05';}),rebuilt);
+ await assert.rejects(claim(a=>{a.births[0].features.roofFamily='R07';}),rebuilt);
+ const mutate=async f=>{const d=JSON.parse(json);f(d);return readWorldSaveV11(d);};
+ await assert.rejects(mutate(d=>{d.extra=1;}));
+ await assert.rejects(mutate(d=>{d.version=10;}),/unknown contract/);
+ await assert.rejects(mutate(d=>{d.world.state.year+=1;}),/commitment/);
+ await assert.rejects(readWorldSaveV11(await resealed(packet,d=>{d.world.state.year+=1;})));
+ await assert.rejects(readWorldSaveV11(null));
 });
 
 // ---- listConstructions on synthetic records (civic halls and expansions are rare in short natural runs) ----
@@ -141,10 +151,11 @@ test('D2-b1: 保留中の選択を解決しながら進めても、毎回の記�
  let w=P.introduceArchitectureProduction(await fresh()),choices=0;
  while(w.terrain.review.state.year<700){
   w=w.terrain.review.state.pending?(choices++,await P.chooseArchitectureWorld(w,0)):await P.advanceArchitectureWorld(w,60,'stop');
-  assert.equal(JSON.stringify(w.architecture.births),JSON.stringify(P.expectedArchitectureLedger(w.terrain).births),'year '+w.terrain.review.state.year);
+  // D5-1b: recomputed with the observed interaction (see above); the whole ledger, as the reader checks it
+  assert.equal(JSON.stringify(w.architecture.births),JSON.stringify(P.expectedArchitectureLedger(w.terrain,w.architecture.interaction).births),'year '+w.terrain.review.state.year);
  }
  assert.ok(choices>0,'no pending choice was resolved');
- await P.validateArchitectureSave(JSON.parse(JSON.stringify(await P.prepareArchitectureSave(w))));
+ checkArchitectureInMemory(w);
 });
 
 test('D2-b1: 施設が置かれた地区と別の地区の台帳に載っていれば拒否する。住宅は地区と街区の組で数える',()=>{

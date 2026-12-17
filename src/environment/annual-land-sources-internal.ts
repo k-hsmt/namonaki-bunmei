@@ -1,6 +1,6 @@
 /** Append-only cursors for a privately owned annual world. No full history scan per year. */
 import type {GeneratedFacilityReview} from '../story/generated-facility-review.js';
-import {lastObservedYear} from '../story/engine.js';
+import {lastObservedYear} from '../story/civilization-state-read.js';
 import {vegetationSites,type VegetationEvent} from '../vegetation/history-v1.js';
 import type {LandUseEvent} from './model-v1.js';
 import type {GroundPlot} from '../terrain/ground-access-review.js';

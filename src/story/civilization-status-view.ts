@@ -5,8 +5,8 @@
  * year, never interpolated. Nothing here reads or changes the simulation's RNG or history. Display rounding is
  * applied to the text only; changes are computed from the unrounded values.
  */
-import {lastObservedYear,type CivilizationState,type RecordEntry} from './engine.js';
-import {observeCivilizationMetrics,confirmedMetricRange,civilizationMetricKeys,type CivilizationMetricKey,type CivilizationMetricObservation} from './civilization-metrics.js';
+import {lastObservedYear,type CivilizationState,type RecordEntry} from './civilization-state-read.js';
+import {observeCivilizationMetrics,confirmedMetricRange,civilizationMetricKeys,type CivilizationMetricKey} from './civilization-metrics.js';
 
 export const CHANGE_SPAN_YEARS=20;
 export const metricLabels:Readonly<Record<CivilizationMetricKey,string>>={population:'人口',food:'食料',cohesion:'結束',knowledge:'知識',culture:'文化'};
@@ -118,4 +118,3 @@ export function yearAtFraction(window:{from:number;to:number},fraction:number):n
  const f=Math.min(1,Math.max(0,Number.isFinite(fraction)?fraction:0));
  return Math.round(window.from+f*(window.to-window.from));
 }
-export type {CivilizationMetricKey,CivilizationMetricObservation};

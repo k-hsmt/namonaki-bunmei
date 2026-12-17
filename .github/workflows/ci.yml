@@ -1,14 +1,34 @@
 name: CI
+# Issue #40 D5-2a-2 (docs/issue40-d5-design.md §28 Q2): CI checks the current specification only.
+#  - Normal CI (PRs with implementation changes, pushes to main, and every manual run): type check and build, all Node
+#    tests, the browser tests on Chromium and WebKit, reference C (7 worlds x 3000 years) and the production save base
+#    (21 worlds). No world or compared item is reduced for time.
+#  - Full regression (manual run with regression = full): the normal CI plus references A and B (70 worlds x 5000 years
+#    each) and D1a-v2 (21 worlds x 1000 years).
+#  - The references are only checked (MODE=check); CI never records or updates them.
+#  - D5-2b-2 (§33 Q7): the pixel reference (63 scenes, 189 frames of the 7 reference C worlds) is checked in the normal CI
+#    on Chromium only, in the environment it was recorded in (Chromium 158.0.8127.36 from Playwright 1.62.1, Node v22.23.5,
+#    Linux x64). A difference of environment or of any frame fails and is investigated; the baseline is updated only by hand
+#    with Human approval.
+#  - Timeouts and shards follow the run times measured on one machine (docs/issue40-d5-2a2-ci.md); they are not the
+#    times under coverage.
 on:
   push:
     branches: [main]
   pull_request:
-    branches: [main, 'feat/issue31-*', 'feat/issue34-*']
+    branches: [main]
     types: [opened, synchronize, reopened, labeled, unlabeled, ready_for_review]
   workflow_dispatch:
+    inputs:
+      regression:
+        description: normal = the normal CI; full = the normal CI plus references A and B and D1a-v2
+        type: choice
+        required: true
+        default: normal
+        options: [normal, full]
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}-${{ inputs.regression || 'normal' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -36,13 +56,11 @@ jobs:
           CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           CI_FORCE_FULL: ${{ contains(github.event.pull_request.labels.*.name, 'ci:full') }}
 
-  test:
+  node:
     needs: scope
-    if: needs.scope.outputs.mode != 'docs'
+    if: needs.scope.outputs.mode == 'full'
     runs-on: ubuntu-latest
-    # npm test took 4m45s (PR #119) and 8m38s (PR #123) for nearly the same suite: runner speed varies,
-    # and the terrain audit that follows was cut off at 10 minutes. 15 leaves room for slow runners.
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
         with:
@@ -51,381 +69,52 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
-      # The gallery draws with src/architecture via dist/, so every non-doc scope installs and builds.
       - run: npm ci
-      - run: npm test
-        if: needs.scope.outputs.mode == 'full'
-      - name: Build for the Issue 35 architecture gallery
-        if: needs.scope.outputs.mode == 'prototype'
+      - name: Type check and build
         run: npm run build
-      - name: Validate Issue 35 architecture samples only
-        if: needs.scope.outputs.mode == 'prototype'
-        run: node --test tests/architecture-prototype.test.mjs
-      - name: Audit 1,000 terrain result records
-        if: needs.scope.outputs.mode == 'full'
-        run: node scripts/audit-terrain-record.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/upload-artifact@v4
-        if: ${{ always() && needs.scope.outputs.mode == 'full' }}
-        with:
-          name: terrain-record-capacity
-          path: artifacts/terrain31-record/capacity-audit.json
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: ${{ always() && needs.scope.outputs.mode == 'full' }}
-        with:
-          name: h4d4-site-audit
-          path: artifacts/h4d4-site-audit/report.json
-          if-no-files-found: warn
-      - uses: actions/upload-artifact@v4
-        if: ${{ always() && needs.scope.outputs.mode == 'full' }}
-        with:
-          name: h4d7b-natural-audit
-          path: artifacts/h4d7b-natural/audit.json
-          if-no-files-found: warn
-      - uses: actions/upload-artifact@v4
-        if: ${{ always() && needs.scope.outputs.mode == 'full' }}
-        with:
-          name: h4d5-natural-placement
-          path: artifacts/h4d5-siting/natural-placement.json
-          if-no-files-found: warn
-      - name: Render Issue 35 D1 architecture prototype gallery
-        run: node scripts/preview-architecture.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: architecture35-d1-gallery
-          path: artifacts/architecture35-d1/*
-          if-no-files-found: error
-      # Issue 47 B1a plant forms: standalone gallery, no build or game history needed.
-      - name: Render Issue 47 B1a plant form gallery
-        run: node scripts/preview-plants.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: biome47-b1a-plant-gallery
-          path: artifacts/biome47-b1a/*
-          if-no-files-found: error
-      # Issue 47 B1c: initial climate distribution audit (pure Node, no build or game history needed).
-      - name: Audit Issue 47 B1c initial climate distribution
-        run: node scripts/audit-climate-distribution.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: biome47-b1c-climate-distribution
-          path: artifacts/biome47-b1c/*
-          if-no-files-found: error
-      # Issue 47 B2b: local habitat and plant community maps on real worlds (review aid; needs dist/).
-      - name: Render Issue 47 B2b local flora maps
-        run: node scripts/preview-local-flora.mjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: biome47-b2b-local-flora
-          path: artifacts/biome47-b2b/*
-          if-no-files-found: error
+      - name: All Node tests
+        run: node --test tests/*.test.mjs
 
-  visual-browser:
+  browser:
     needs: scope
     if: needs.scope.outputs.mode == 'full'
     # Keep Chromium/WebKit dependencies stable across ubuntu-latest image rollouts.
-    # The 26.04 rollout spent almost 13 minutes fetching packages in this job.
     runs-on: ubuntu-24.04
-    # Package mirrors can consume 9+ minutes before any test starts. Keep their
-    # allowance separate; annual, save and frame budgets remain in the scripts.
+    timeout-minutes: 50
+    env:
+      REQUIRED_BROWSERS: chromium,webkit
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: npm ci
+      - name: Type check and build
+        run: npm run build
+      # A failure here is a browser fetch failure (package mirrors, downloads), not an application failure.
+      - name: Fetch browsers (Chromium, WebKit)
+        run: npx playwright install --with-deps chromium webkit
+        timeout-minutes: 15
+      # A failure here is a browser launch failure, not an application failure.
+      - name: Check that the browsers start
+        run: node scripts/check-browsers-launch.mjs
+      # A browser that cannot start fails here too (REQUIRED_BROWSERS): it is never skipped as a success.
+      - name: Browser tests (Chromium, WebKit)
+        run: node --test tests/browser/*.test.mjs
+        timeout-minutes: 30
+
+  reference-c:
+    needs: scope
+    if: needs.scope.outputs.mode == 'full'
+    runs-on: ubuntu-latest
     timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium webkit
-        timeout-minutes: 12
-      - run: npm run test:browser
-        timeout-minutes: 10
-      # B1b: use the current recorded world and real Chromium. The forced biomes are
-      # screenshot trials, not generated climate or production/save changes.
-      - name: Render Issue 47 B1b actual-scene 7x3x3 comparison
-        run: node scripts/preview-biome-scenes.mjs
-        timeout-minutes: 8
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: biome47-b1b-scene-comparison
-          path: artifacts/biome47-b1b/*
-          if-no-files-found: warn
-      # Issue 36 D1a: the same real scenes in the 4 season phases (development input only; never saved).
-      - name: Render Issue 36 D1a season comparison
-        run: node scripts/preview-season-d1a.mjs
-        timeout-minutes: 6
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: season36-d1a-comparison
-          path: artifacts/season36-d1a/*
-          if-no-files-found: warn
-      # Issue 37 D1a: ruin weathering, moss, vines and sand — independent drawing with development clocks (never a world or save).
-      - name: Render Issue 37 D1a ruin weathering comparison
-        run: node scripts/preview-ruin-d1a.mjs
-        timeout-minutes: 3
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ruin37-d1a-comparison
-          path: artifacts/ruin37-d1a/*
-          if-no-files-found: warn
-      # Issue 37 D1b: local access for plants on abandoned ground vs releasing whole patches (synthetic stage, development timelines).
-      - name: Render Issue 37 D1b reclamation comparison
-        run: node scripts/preview-ruin-d1b.mjs
-        timeout-minutes: 3
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ruin37-d1b-comparison
-          path: artifacts/ruin37-d1b/*
-          if-no-files-found: warn
-      # Issue 38 D1a: fauna silhouettes, scale and short motions — independent gallery on hand-placed stages (never a world or save).
-      - name: Render Issue 38 D1a fauna comparison
-        run: node scripts/preview-fauna-d1a.mjs
-        timeout-minutes: 3
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: fauna38-d1a-comparison
-          path: artifacts/fauna38-d1a/*
-          if-no-files-found: warn
-      # Issue 38 D1b: habitat candidates, suitability and appearance plans on 7 real worlds (derived, never saved).
-      - name: Render Issue 38 D1b fauna habitat comparison
-        run: node scripts/preview-fauna-d1b.mjs
-        timeout-minutes: 10
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: fauna38-d1b-habitat
-          path: artifacts/fauna38-d1b/*
-          if-no-files-found: warn
-      # Issue 38 D1c: animals drawn over the live still and moving scenes (development overlay; quick set: 2 worlds).
-      - name: Render Issue 38 D1c fauna scene comparison
-        run: node scripts/preview-fauna-d1c.mjs
-        timeout-minutes: 8
-        env:
-          FAUNA_D1C_QUICK: '1'
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: fauna38-d1c-scenes
-          path: artifacts/fauna38-d1c/*
-          if-no-files-found: warn
-      # Issue 38 D3 acceptance audit, quick set (3 worlds to year 1500). The full audit (9 worlds to year 10000)
-      # runs locally: node scripts/audit-issue38-d3.mjs
-      - name: Issue 38 D3 fauna acceptance audit (quick)
-        run: node scripts/audit-issue38-d3.mjs
-        timeout-minutes: 10
-        env:
-          FAUNA_D3_QUICK: '1'
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: fauna38-d3-audit
-          path: artifacts/fauna38-d3/*
-          if-no-files-found: warn
-      # Issue 39 D5 acceptance audit, quick set (3 worlds to year 1500). The full audit (9 worlds to year 10000)
-      # runs locally: node scripts/audit-issue39-d5.mjs (see docs/issue39-d5-audit.md).
-      - name: Issue 39 D5 history investigation audit (quick)
-        run: node scripts/audit-issue39-d5.mjs
-        timeout-minutes: 10
-        env:
-          HISTORY_D5_QUICK: '1'
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: history39-d5-audit
-          path: artifacts/history39-d5/*
-          if-no-files-found: warn
-      # Issue 36 D4 season audit, quick set (3 worlds to year 1075). The full audit (9 worlds to year 10000)
-      # runs locally: node scripts/audit-issue36-d4.mjs (see docs/issue36-season-design.md §15).
-      - name: Audit Issue 36 D4 seasons (quick)
-        run: node scripts/audit-issue36-d4.mjs
-        timeout-minutes: 6
-        env:
-          D4_QUICK: '1'
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: season36-d4-audit
-          path: artifacts/season36-d4/*
-          if-no-files-found: warn
-      # Issue 37 D4 ruin audit, quick set (3 worlds to year 1500). The full audit (9 worlds to year 10000)
-      # runs locally: node scripts/audit-issue37-d4.mjs (see docs/issue37-d4-acceptance.md).
-      - name: Audit Issue 37 D4 ruins (quick)
-        run: node scripts/audit-issue37-d4.mjs
-        timeout-minutes: 8
-        env:
-          D4_QUICK: '1'
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ruin37-d4-audit
-          path: artifacts/ruin37-d4/*
-          if-no-files-found: warn
-      # B2e acceptance audit, quick set (3 worlds to year 1000). The full audit (10 worlds to year
-      # 10000) runs locally: node scripts/audit-issue47-b2e.mjs (see docs/issue47-b2-plan.md §3.6).
-      - name: Audit Issue 47 B2e acceptance (quick)
-        run: node scripts/audit-issue47-b2e.mjs
-        timeout-minutes: 6
-        env:
-          B2E_QUICK: '1'
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: biome47-b2e-acceptance
-          path: artifacts/biome47-b2e/*
-          if-no-files-found: warn
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-terrain-trial-browser
-          path: artifacts/environment34-terrain-trial-tests/*.png
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-terrain-production-browser
-          path: artifacts/environment34-terrain-production-tests/*.png
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-terrain-ui-browser
-          path: artifacts/environment34-terrain-ui-tests/*.png
-          if-no-files-found: error
-      - name: Capture D7-C natural public-space review
-        run: node scripts/review-public-spaces.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Preview Issue 31 river terrain prototypes
-        run: node scripts/preview-river-terrain.mjs
-      - name: Preview Issue 31 hill terrain prototypes
-        run: node scripts/preview-hill-terrain.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Preview Issue 31 coasts, mountains and watershed
-        run: node scripts/preview-world-terrain.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Verify saved terrain without generators
-        run: node scripts/review-terrain-record.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Verify legacy v2/v3/v4 terrain compatibility
-        run: node scripts/review-legacy-terrain-save.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Compare provisional ground limits across three districts
-        run: node scripts/review-ground-access.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Capture generated bridge history at native and four-times scale
-        run: node scripts/review-generated-bridges.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Verify 10,000-year save in Chromium localStorage
-        shell: bash
-        run: |
-          set -o pipefail
-          mkdir -p artifacts
-          node scripts/probe-h3-browser-storage.mjs | tee artifacts/h3-browser-storage.jsonl
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: visual-a-comparison
-          path: |
-            artifacts/visual-a/*.png
-            artifacts/history-b/*
-            artifacts/h1-housing/*
-            artifacts/h3-browser-storage.jsonl
-            artifacts/h4a-visual/*
-            artifacts/h4d1-buildings/*
-            artifacts/h4c-natural/*
-            artifacts/h4d4c-natural/*
-            artifacts/h4d6-footfall/*
-            artifacts/h4d7a-design/*
-            artifacts/h4d7b-natural/*
-            artifacts/h4d7c-review/*
-            artifacts/terrain31-prototype/*
-            artifacts/terrain31-hills/*
-            artifacts/terrain31-world/*
-            artifacts/terrain31-record/*
-            artifacts/terrain31-legacy/*
-            artifacts/terrain31-ground/*
-            artifacts/terrain31-bridge-visual/*
-            artifacts/terrain31-scene-tests/*
-            artifacts/h4d3-concepts/*
-          if-no-files-found: warn
-
-  h3-longrun:
-    needs: scope
-    if: needs.scope.outputs.mode == 'full'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - run: npm ci
-      - run: npm run build
-      - name: Audit H3 housing for 2,000 and 10,000 years
-        shell: bash
-        run: |
-          set -o pipefail
-          mkdir -p artifacts
-          node scripts/evaluate-h3-housing.mjs | tee artifacts/h3-longrun.jsonl
-      - name: Audit legacy continuation to 10,000 years
-        run: node scripts/audit-legacy-terrain-save.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Audit generated ordinary facilities and reservation trials
-        run: node scripts/audit-generated-facilities.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: h3-longrun-audit
-          path: |
-            artifacts/h3-longrun.jsonl
-            artifacts/terrain31-legacy/longrun-report.json
-            artifacts/terrain31-facilities/*
-          if-no-files-found: warn
-
-  generated-housing:
-    needs: scope
-    if: needs.scope.outputs.mode == 'full'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        seed: [1, 21, 198]
-        reservation: [wide, field-only, none]
+        shard: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -436,49 +125,24 @@ jobs:
           package-manager-cache: false
       - run: npm ci
       - run: npm run build
-      - name: Audit housing shard without reducing seeds, modes or years
-        run: node scripts/audit-generated-housing.mjs
+      - name: Reference C, shard ${{ matrix.shard }} of 4 (check only)
+        run: node scripts/audit-issue40-d5-reference.mjs
         env:
-          AUDIT_HOUSING_SEED: ${{ matrix.seed }}
-          AUDIT_HOUSING_MODE: ${{ matrix.reservation }}
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Audit civic construction with the same seeds, modes and years
-        run: node scripts/audit-generated-housing.mjs
-        env:
-          AUDIT_CIVIC: '1'
-          AUDIT_HOUSING_SEED: ${{ matrix.seed }}
-          AUDIT_HOUSING_MODE: ${{ matrix.reservation }}
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Audit public-space foundation and lifecycle with all land uses
-        run: node scripts/audit-generated-housing.mjs
-        env:
-          AUDIT_PUBLIC_SPACE: '1'
-          AUDIT_HOUSING_SEED: ${{ matrix.seed }}
-          AUDIT_HOUSING_MODE: ${{ matrix.reservation }}
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Audit bridge foundations, conditions and historical crossings
-        run: node scripts/audit-generated-housing.mjs
-        env:
-          AUDIT_BRIDGE: '1'
-          AUDIT_HOUSING_SEED: ${{ matrix.seed }}
-          AUDIT_HOUSING_MODE: ${{ matrix.reservation }}
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          SET: C
+          MODE: check
+          HISTORY40_D5_SHARD: ${{ matrix.shard }}/4
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: terrain31-housing-${{ matrix.seed }}-${{ matrix.reservation }}
-          path: |
-            artifacts/terrain31-housing/*
-            artifacts/terrain31-civic/*
-            artifacts/terrain31-public-space/*
-            artifacts/terrain31-bridge/*
+          name: reference-c-shard-${{ matrix.shard }}
+          path: artifacts/history40-d5-reference/check/C/shard-${{ matrix.shard }}.json
           if-no-files-found: error
 
-  generated-scenes:
-    needs: scope
-    if: needs.scope.outputs.mode == 'full'
+  reference-c-merge:
+    needs: reference-c
+    if: ${{ !cancelled() && needs.reference-c.result != 'skipped' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
         with:
@@ -489,239 +153,19 @@ jobs:
           package-manager-cache: false
       - run: npm ci
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - name: Compare twelve generated worlds and all reservation policies
-        run: node scripts/review-generated-scenes.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/upload-artifact@v4
-        if: always()
+      - uses: actions/download-artifact@v4
         with:
-          name: terrain31-scenes-q5
-          path: artifacts/terrain31-scenes/*
-          if-no-files-found: error
+          pattern: reference-c-shard-*
+          path: artifacts/history40-d5-reference/check/C
+          merge-multiple: true
+      - name: Reference C, all 7 worlds against the committed reference
+        run: node scripts/audit-issue40-d5-reference.mjs
+        env:
+          SET: C
+          MODE: check
+          HISTORY40_D5_MERGE: 4
 
-  generated-save:
-    needs: scope
-    if: needs.scope.outputs.mode == 'full'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - run: npm ci
-      - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - name: Verify complete generated v5 draft at 10,000 years and preserve the old save
-        run: node scripts/review-generated-save.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: terrain31-v5-save-review
-          path: artifacts/terrain31-save/*
-          if-no-files-found: error
-
-  generated-world-acceptance:
-    needs: scope
-    if: needs.scope.outputs.mode == 'full'
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - run: npm ci
-      - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - name: Capture all 32 terrain families without construction history
-        run: node scripts/review-terrain-families.mjs
-      - name: Audit twelve natural worlds through production saves to 10,000 years
-        run: node scripts/audit-generated-longrun.mjs
-      - name: Preserve the direct model, choices and disaster dates in four long worlds
-        run: node scripts/audit-generated-core-longrun.mjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: terrain31-d5-acceptance
-          retention-days: 14
-          path: |
-            artifacts/terrain31-families/*
-            artifacts/terrain31-d5/index.html
-            artifacts/terrain31-d5/report.json
-            artifacts/terrain31-d5/core-comparison.json
-            artifacts/terrain31-d5/*.png
-            artifacts/terrain31-d5/*_save.json
-          if-no-files-found: error
-
-  organic-growth:
-    needs: scope
-    if: needs.scope.outputs.mode == 'full'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - run: npm ci
-      - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - name: Verify organic growth, saved continuation and compact fixtures
-        run: node scripts/audit-organic-growth.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Measure organic annual progression against compact policy
-        run: node scripts/benchmark-organic-growth.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Compare natural compact and organic scenery
-        run: node scripts/review-organic-growth.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Verify cross-river v3 histories and saved continuation
-        run: node scripts/audit-cross-river-growth.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Compare empty-bank reproduction and future-only opt-in
-        run: node scripts/review-cross-river-growth.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: terrain31-organic-growth
-          retention-days: 14
-          path: |
-            artifacts/terrain31-organic/*
-            artifacts/terrain31-cross-river/*
-          if-no-files-found: error
-
-  environment:
-    needs: scope
-    if: needs.scope.outputs.mode == 'full'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - run: npm ci
-      - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - name: Audit five 10,000-year worlds, past observations and gzip continuation
-        run: node scripts/audit-environment.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Measure coupled climate against the existing vegetation policy
-        run: node scripts/benchmark-environment.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Measure observation and native scenery across early and 10,000-year histories
-        run: node scripts/benchmark-environment-scenes.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Compare natural histories and explicitly controlled climate and land use
-        run: node scripts/review-environment.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Compare classic and detailed scenery at the same observed years
-        run: node scripts/review-landscape-detail.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Compare climate vegetation, snowy mountains and the slower recorded cycle
-        run: node scripts/review-climate-seasons.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Audit independent irrigation intake, occupation and pedestrian geometry
-        run: node scripts/review-irrigation-kernel.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Verify irrigation lifecycle, trial saves, local ecology and 10,000-year continuation
-        run: node scripts/review-irrigation-history.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-irrigation-history
-          retention-days: 14
-          path: artifacts/environment34-irrigation-history/*
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-irrigation-kernel
-          retention-days: 14
-          path: artifacts/environment34-irrigation-kernel/*
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-landscape-detail
-          retention-days: 14
-          path: |
-            artifacts/environment34-detail/*
-            artifacts/environment34-climate/*
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-acceptance
-          retention-days: 14
-          path: artifacts/environment34/*
-          if-no-files-found: error
-
-  scene-motion:
-    needs: scope
-    if: needs.scope.outputs.mode == 'full'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - run: npm ci
-      - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - name: Compare natural movement and controlled bridge and abandonment cases
-        run: node scripts/review-scene-motion.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Measure preparation and native frames on desktop and throttled mobile
-        run: node scripts/benchmark-scene-motion.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: scene-motion33-acceptance
-          retention-days: 14
-          path: artifacts/motion33/*
-          if-no-files-found: error
-
-  vegetation:
+  save-base:
     needs: scope
     if: needs.scope.outputs.mode == 'full'
     runs-on: ubuntu-latest
@@ -736,146 +180,69 @@ jobs:
           package-manager-cache: false
       - run: npm ci
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - name: Verify vegetation histories, 10,000-year saves and unchanged civilization
-        run: node scripts/audit-vegetation.mjs
+      - name: Production save base, all 21 worlds (check only)
+        run: node scripts/audit-issue40-d5-3a-save.mjs
         env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Measure annual progression with and without vegetation
-        run: node scripts/benchmark-vegetation.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Compare natural succession and controlled clearing and fire recovery
-        run: node scripts/review-vegetation.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: vegetation32-acceptance
-          retention-days: 14
-          path: artifacts/vegetation32/*
-          if-no-files-found: error
+          MODE: check
 
-  irrigation-acceptance:
+  pixels:
     needs: scope
     if: needs.scope.outputs.mode == 'full'
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - run: npm ci
-      - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - name: Measure annual and full irrigation advancement with one warm-up and five samples
-        run: node scripts/benchmark-irrigation.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Audit all five 10,000-year worlds and exact A2 reference values
-        run: node scripts/audit-irrigation-acceptance.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Compare native scenery, lifecycle windows and controlled failures
-        run: node scripts/review-irrigation-acceptance.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Measure first reads, warm observation and static preparation on desktop and CPU4x
-        run: node scripts/benchmark-irrigation-observation.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-irrigation-acceptance
-          retention-days: 14
-          path: artifacts/environment34-irrigation-acceptance/*
-          if-no-files-found: error
-
-  irrigation-production:
-    needs: scope
-    if: needs.scope.outputs.mode == 'full'
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - run: npm ci
-      - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - name: Benchmark actual production annual advancement and complete snapshots
-        run: node scripts/benchmark-irrigation-production.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Audit five complete production worlds and exact A3 ecology with gzip continuation
-        run: node scripts/audit-irrigation-production.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Compare production scenery, walking and moving water with desktop and CPU4x timings
-        run: node scripts/review-irrigation-production.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-irrigation-production
-          retention-days: 14
-          path: artifacts/environment34-irrigation-production/**
-          if-no-files-found: error
-
-  coupled-baseline:
-    needs: scope
-    if: needs.scope.outputs.mode == 'full'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      # the Node of the recorded reference, not .node-version
       - uses: actions/setup-node@v7
         with:
-          node-version-file: .node-version
+          node-version: 22.23.5
           package-manager-cache: false
       - run: npm ci
       - run: npm run build
-      - name: Compare five neutral annual-driver worlds with pre-refactor B saves
-        run: node scripts/audit-coupled-baseline.mjs
+      # The reference was drawn by Chromium 158.0.8127.36 (Chrome for Testing), not by the Chromium that Playwright 1.62.1
+      # downloads (151): the job fetches that build from the official Chrome for Testing store and checks its digest.
+      # A failure in these steps is a browser fetch failure, not an application failure.
+      - name: Fetch Chromium 158.0.8127.36 (Chrome for Testing)
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/chrome-linux64.zip" https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/linux64/chrome-linux64.zip
+          echo "dba9cc838e1ce269c33ea68170881127bd15d078fc3ca5891c90802819a4d7c7  $RUNNER_TEMP/chrome-linux64.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/chrome-linux64.zip" -d "$RUNNER_TEMP"
+          echo "CHROMIUM_PATH=$RUNNER_TEMP/chrome-linux64/chrome" >> "$GITHUB_ENV"
+      - name: System libraries for Chromium
+        run: npx playwright install-deps chromium
+      - name: Check the browser version
+        run: '"$CHROMIUM_PATH" --version | grep -F "Chrome for Testing 158.0.8127.36"'
+      - name: Pixel reference, 7 worlds, 63 scenes, 189 frames (check only)
+        run: node scripts/audit-issue40-d5-2b-pixels.mjs
         env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Measure annual lifecycle and ecology against B with one warm-up and five runs
-        run: node scripts/benchmark-annual-baseline.mjs
+          MODE: check
+          PIXELS_SHARD: 0/1
+      - name: Pixel reference, scene count and environment against the committed reference
+        if: ${{ !cancelled() }}
+        run: node scripts/audit-issue40-d5-2b-pixels.mjs
         env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Audit five annual ecology worlds against complete original B saves
-        run: node scripts/audit-annual-baseline.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          MODE: check
+          PIXELS_MERGE: 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: environment34-irrigation-coupled-baseline
-          retention-days: 14
-          path: |
-            artifacts/environment34-irrigation-coupled/baseline-audit.json
-            artifacts/environment34-irrigation-coupled/annual-baseline-audit.json
-            artifacts/environment34-irrigation-coupled/annual-baseline-performance.json
+          name: pixels-check
+          path: artifacts/issue40-d5-2b-pixels/check/
           if-no-files-found: error
 
-  coupled-effects:
+  # ---- full regression (manual run, regression = full) ----
+  reference-ab:
     needs: scope
-    if: needs.scope.outputs.mode == 'full'
+    if: github.event_name == 'workflow_dispatch' && inputs.regression == 'full'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        set: [A, B]
+        shard: [0, 1]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -886,23 +253,28 @@ jobs:
           package-manager-cache: false
       - run: npm ci
       - run: npm run build
-      - name: Audit neutral B and carried combined economics for five complete worlds
-        run: node scripts/audit-coupled-effects.mjs
+      - name: Reference ${{ matrix.set }}, shard ${{ matrix.shard }} of 2 (check only)
+        run: node scripts/audit-issue40-d5-reference.mjs
         env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          SET: ${{ matrix.set }}
+          MODE: check
+          HISTORY40_D5_SHARD: ${{ matrix.shard }}/2
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: environment34-irrigation-coupled-effects
-          retention-days: 14
-          path: artifacts/environment34-irrigation-coupled/effects-audit.json
+          name: reference-${{ matrix.set }}-shard-${{ matrix.shard }}
+          path: artifacts/history40-d5-reference/check/${{ matrix.set }}/shard-${{ matrix.shard }}.json
           if-no-files-found: error
 
-  coupled-storage:
-    needs: scope
-    if: needs.scope.outputs.mode == 'full'
+  reference-ab-merge:
+    needs: reference-ab
+    if: ${{ !cancelled() && needs.reference-ab.result != 'skipped' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        set: [A, B]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -913,23 +285,23 @@ jobs:
           package-manager-cache: false
       - run: npm ci
       - run: npm run build
-      - name: Audit five independent compact C2 saves, cold readers and gzip continuation
-        run: node scripts/audit-coupled-storage.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/upload-artifact@v4
-        if: always()
+      - uses: actions/download-artifact@v4
         with:
-          name: environment34-irrigation-coupled-storage
-          retention-days: 14
-          path: artifacts/environment34-irrigation-coupled-storage/*
-          if-no-files-found: error
+          pattern: reference-${{ matrix.set }}-shard-*
+          path: artifacts/history40-d5-reference/check/${{ matrix.set }}
+          merge-multiple: true
+      - name: Reference ${{ matrix.set }}, all 70 worlds against the committed reference
+        run: node scripts/audit-issue40-d5-reference.mjs
+        env:
+          SET: ${{ matrix.set }}
+          MODE: check
+          HISTORY40_D5_MERGE: 2
 
-  irrigation-economy:
+  d1a-v2:
     needs: scope
-    if: needs.scope.outputs.mode == 'full'
+    if: github.event_name == 'workflow_dispatch' && inputs.regression == 'full'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
         with:
@@ -940,363 +312,7 @@ jobs:
           package-manager-cache: false
       - run: npm ci
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - name: Measure immutable economic capture and all four single-year comparisons
-        run: node scripts/benchmark-irrigation-economy.mjs
+      - name: D1a-v2, all 21 worlds (check only)
+        run: node scripts/audit-issue40-d1a-v2.mjs
         env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Audit five 10,000-year unchanged B histories, annual baseline and C1 gzip continuation
-        run: node scripts/audit-irrigation-economy.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Generate four-condition natural comparisons and explicitly synthetic fixtures
-        run: node scripts/review-irrigation-economy.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Verify the actual interactive comparison in Chromium
-        run: node scripts/check-irrigation-economy-page.mjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-irrigation-economy
-          retention-days: 14
-          path: artifacts/environment34-irrigation-economy/*
-          if-no-files-found: error
-
-  coupled-comparison:
-    needs: scope
-    if: needs.scope.outputs.mode == 'full'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    env:
-      REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - run: npm ci
-      - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - name: Measure complete C2 branches with one warm-up and five isolated samples
-        run: node scripts/benchmark-coupled.mjs
-      - name: Compare twenty independent 10000-year histories and complete gzip continuation
-        run: node scripts/review-coupled.mjs
-      - name: Keep artificial economic inputs separate from natural histories
-        run: node scripts/review-coupled-fixtures.mjs
-      - name: Verify interactive graphs, recorded scenes, downloads and mobile layout
-        run: node scripts/check-coupled-review.mjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-irrigation-coupled-comparison
-          retention-days: 14
-          path: |
-            artifacts/environment34-irrigation-coupled-comparison/*.json
-            artifacts/environment34-irrigation-coupled-comparison/*.html
-            artifacts/environment34-irrigation-coupled-comparison/*.png
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-irrigation-coupled-seed1
-          retention-days: 14
-          path: artifacts/environment34-irrigation-coupled-comparison/seed1/**
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-irrigation-coupled-seed21
-          retention-days: 14
-          path: artifacts/environment34-irrigation-coupled-comparison/seed21/**
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-irrigation-coupled-seed29
-          retention-days: 14
-          path: artifacts/environment34-irrigation-coupled-comparison/seed29/**
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-irrigation-coupled-seed42
-          retention-days: 14
-          path: artifacts/environment34-irrigation-coupled-comparison/seed42/**
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-irrigation-coupled-seed198
-          retention-days: 14
-          path: artifacts/environment34-irrigation-coupled-comparison/seed198/**
-          if-no-files-found: error
-
-  economic-production:
-    needs: scope
-    if: needs.scope.outputs.mode == 'full'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - run: npm ci
-      - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - name: Measure production economics including snapshot, hash and gzip
-        run: node scripts/benchmark-economic-production.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Verify five complete v7 histories against fixed pre-C3 C2 results
-        run: node scripts/audit-economic-production.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Verify unchanged D4 views against five fixed-reference v7 histories
-        run: node scripts/audit-terrain-revision.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Verify controlled cut commits, native before/after pixels and mirrored projection
-        run: node scripts/review-terrain-cut-fixtures.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Compare independent B and v7 years, native scenery and first divergences
-        run: node scripts/review-economic-production.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Measure cold read, observation, preparation and native frames on desktop and CPU4x
-        run: node scripts/benchmark-economic-observation.mjs
-        env:
-          REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Verify final comparison controls, mobile layout, complete downloads and offline pages
-        run: node scripts/check-economic-production-review.mjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-irrigation-economic-production
-          retention-days: 14
-          path: |
-            artifacts/environment34-irrigation-economic-production/*.json
-            artifacts/environment34-irrigation-economic-production/*.html
-            artifacts/environment34-irrigation-economic-production/*.png
-            artifacts/environment34-irrigation-economic-production/*.webm
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-irrigation-economic-production-seed1
-          retention-days: 14
-          path: artifacts/environment34-irrigation-economic-production/seed1/**
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-irrigation-economic-production-seed21
-          retention-days: 14
-          path: artifacts/environment34-irrigation-economic-production/seed21/**
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-irrigation-economic-production-seed29
-          retention-days: 14
-          path: artifacts/environment34-irrigation-economic-production/seed29/**
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-irrigation-economic-production-seed42
-          retention-days: 14
-          path: artifacts/environment34-irrigation-economic-production/seed42/**
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-irrigation-economic-production-seed198
-          retention-days: 14
-          path: artifacts/environment34-irrigation-economic-production/seed198/**
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-terrain-revision
-          retention-days: 14
-          path: artifacts/environment34-terrain-revision/audit.json
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-terrain-cut-fixtures
-          retention-days: 14
-          path: artifacts/environment34-terrain-cut-fixtures/*
-          if-no-files-found: error
-
-  terrain-change-trial:
-    needs: scope
-    if: needs.scope.outputs.mode == 'full'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    env:
-      REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - run: npm ci
-      - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - name: Measure independent C3 and terrain branches including complete hash and gzip
-        run: node scripts/benchmark-terrain-trial.mjs
-      - name: Verify five complete terrain histories, fixed neutrality and native gzip continuation
-        run: node scripts/audit-terrain-trial.mjs
-      - name: Check complete-save size with four synthetic maximum-size change records
-        run: node scripts/check-terrain-capacity.mjs
-      - name: Compare independently recorded v7 and terrain histories, scenery and land use
-        run: node scripts/review-terrain-trial.mjs
-      - name: Show same-year physical ground, changes, occupation, walking, vegetation and water
-        run: node scripts/review-terrain-trial-layers.mjs
-      - name: Measure terrain observation, preparation and motion on desktop and CPU4x
-        run: node scripts/benchmark-terrain-observation.mjs
-      - name: Verify terrain comparison controls, downloads, mobile and offline pages
-        run: node scripts/check-terrain-trial-review.mjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-terrain-trial
-          retention-days: 14
-          path: |
-            artifacts/environment34-terrain-trial/*.json
-            artifacts/environment34-terrain-trial/*.html
-            artifacts/environment34-terrain-trial/*.png
-            artifacts/environment34-terrain-trial/*.webm
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-terrain-trial-seed1
-          retention-days: 14
-          path: artifacts/environment34-terrain-trial/seed1/*
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-terrain-trial-seed21
-          retention-days: 14
-          path: artifacts/environment34-terrain-trial/seed21/*
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-terrain-trial-seed29
-          retention-days: 14
-          path: artifacts/environment34-terrain-trial/seed29/*
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-terrain-trial-seed42
-          retention-days: 14
-          path: artifacts/environment34-terrain-trial/seed42/*
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-terrain-trial-seed198
-          retention-days: 14
-          path: artifacts/environment34-terrain-trial/seed198/*
-          if-no-files-found: error
-
-  terrain-production:
-    needs: scope
-    if: needs.scope.outputs.mode == 'full'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    env:
-      REVIEW_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - run: npm ci
-      - run: npm run build
-      - run: npx playwright install --with-deps chromium
-        timeout-minutes: 12
-      - name: Measure complete normal v7 and v8 annual, native hash and gzip branches
-        run: node scripts/benchmark-terrain-production.mjs
-      - name: Verify five normal terrain worlds against frozen preproduction and v7 references
-        run: node scripts/audit-terrain-production.mjs
-      - name: Verify v8 capacity with synthetic maximum-size change records
-        run: node scripts/check-terrain-production-capacity.mjs
-      - name: Match 840 accepted preproduction RGBA frames and preserve observed packets
-        run: node scripts/review-terrain-production-pixels.mjs
-      - name: Compare actual v7 and normal v8 history, scenery and land use
-        run: node scripts/review-terrain-production.mjs
-      - name: Draw six same-year normal terrain analysis layers
-        run: node scripts/review-terrain-production-layers.mjs
-      - name: Measure 46 normal observation and motion conditions
-        run: node scripts/benchmark-terrain-production-observation.mjs
-      - name: Record real normal UI, unchanged native export and mobile layout
-        run: node scripts/review-terrain-production-ui.mjs
-      - name: Verify normal comparison controls, downloads and offline viewing
-        run: node scripts/check-terrain-production-review.mjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-terrain-production
-          retention-days: 14
-          path: |
-            artifacts/environment34-terrain-production/*.json
-            artifacts/environment34-terrain-production/*.html
-            artifacts/environment34-terrain-production/*.png
-            artifacts/environment34-terrain-production/*.webm
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-terrain-production-seed1
-          retention-days: 14
-          path: artifacts/environment34-terrain-production/seed1/*
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-terrain-production-seed21
-          retention-days: 14
-          path: artifacts/environment34-terrain-production/seed21/*
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-terrain-production-seed29
-          retention-days: 14
-          path: artifacts/environment34-terrain-production/seed29/*
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-terrain-production-seed42
-          retention-days: 14
-          path: artifacts/environment34-terrain-production/seed42/*
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: environment34-terrain-production-seed198
-          retention-days: 14
-          path: artifacts/environment34-terrain-production/seed198/*
-          if-no-files-found: error
+          MODE: check

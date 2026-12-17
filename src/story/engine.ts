@@ -1,32 +1,24 @@
 import {decisionTemplatesV1 as decisionTemplates} from './decision-templates-v1.js';
+import {supportInputs,supportsOf} from './indicator-support.js';
+import {districtGrowth,grown,applyFloor,supplyFoodTarget} from './district-population.js';
+import {stepGrowthD4c2,resetGrowthD4c2} from './settlement-recovery.js';
+import {institutionInputsD4c3,supportsD4c3,previousLossRecord,type AgeingDetail} from './institution-rules.js';
 import {beginEconomyCapture,frozenEconomyCapture,frozenCoupledReceiptCaptureInternal,frozenInteractionCaptureInternal,type CoupledReceiptObserverInternal,type EconomyObserver,type InteractionObserverInternal} from './economy-observer.js';
-import {publicSpacesAt,overlapsPublicSpace,appendConfirmedPublicSpace,appendConfirmedPublicSpaceUse} from './public-space-history.js';
-import {proposePublicSpaceProgression} from './public-space-progression.js';
-import type {PublicSpaceHistory} from './public-space-history.js';
-import {proposeHousingLifecycle,appendHousingLifecycle} from './housing-lifecycle.js';
-import {proposeCivicConstruction} from './civic-progression.js';
-import {appendConfirmedCivicConstruction} from './civic-architecture.js';
-import {housingAt} from './housing-history.js';
-import {proposeHousingConstruction} from './housing-progression.js';
-import {facilityHousingConflicts,facilityCivicConflicts,existingGround} from '../scene/housing-ground.js';
-import type {HousingHistory} from './housing-history.js';
 import { hash01, SeededRng } from '../engine/rng.js';
 import {checkCoupledModifier} from './coupled-economy-policy-internal.js';
+import {checkEventPolicyInternal} from './civilization-events.js';
+import {commitEpisodeYear} from './episodes.js';
+import type {CandidateWeight} from './experience-weights.js';
+import {DECISION_CATALOG,DECISION_POLICY_D2B_ID,proposeReviewDecision,autonomousWeights,weightedIndex} from './civilization-decisions.js';
 import { changePopulation, initialPopulation, populationTotal, regions } from './population.js';
-import { commitObservation, createMetricLedger, type ConfirmedMetrics, type ObservationLedger } from './observations.js';
+import { commitObservation, createMetricLedger, observationAt, type ConfirmedMetrics, type ObservationLedger } from './observations.js';
 import { createRegionalEconomy, regionalHarvestFactors, tradeYearsFor, updateRegionalEconomy, type RegionalEconomy } from './regional-economy.js';
-import { createSociety, practiceNames, updateSociety, type Society } from './society.js';
-import { createSettlementHistory, updateSettlements, siteAt } from './settlement-history.js';
-export type Trait = '川沿いの農耕'|'高原の放牧'|'沿岸の漁撈'|'森林の採集';
-export type Dimension = 'population'|'food'|'cohesion'|'knowledge'|'exchange'|'culture';
-export interface RecordEntry { id:string; year:number; tag:string; title:string; body:string; causes:string[]; kind?:string; buildingId?:string; publicSpaceId?:string; relatedIds?:string[]; important?:boolean; }
-export interface Choice { label:string; description:string; impacts:Partial<Record<Dimension,number>>; consequence:string; }
-export interface Decision { id:string; year:number; question:string; context:string; options:Choice[]; }
-export type LegacyKind = 'granary'|'waterworks'|'trade_network'|'archive'|'council'|'care'|'migration'|'fracture';
-export interface Legacy {kind:LegacyKind; established:number; strength:number; lastChanged:number; origin:string;}
-export type MemoryLog = {year:number;kind:LegacyKind;action:'formed'|'strengthened'|'weakened'|'lost';reason:string;strength:number;established:number};
-export interface CivilizationMemory {legacies:Partial<Record<LegacyKind,Legacy>>;log:MemoryLog[];}
-export interface CivilizationState { version:2|3|4; publicSpaces?:PublicSpaceHistory; housing?:HousingHistory & {readonly schemaVersion:1}; observation?:ObservationLedger; economy?:RegionalEconomy; society?:Society; memory?:CivilizationMemory; seed:number; rngState:number; year:number; name:string; homeland:string; trait:Trait; population:number; food:number; cohesion:number; knowledge:number; exchange:number; culture:number; drought:number; epidemic:number; lastKind:Record<string,number>; history:RecordEntry[]; pending:Decision|null; decisions:{year:number;label:string}[]; samples:{year:number;population:number}[]; lastDecisionId?:number; }
+import { createSociety, practiceNames, siteNames, updateSociety, type Society } from './society.js';
+import { createSettlementHistory, updateSettlements } from './settlement-history.js';
+import {lastObservedYear,legacyNames as descriptions,type Trait,type Dimension,type RecordEntry,type Choice,type Decision,type LegacyKind,type Legacy,type MemoryLog,type CivilizationMemory,type CivilizationState} from './civilization-state-read.js';
+// The state's types and readers live in story/civilization-state-read (D5-2a S1); re-exported for the generation side.
+export {lastObservedYear,memoryOf,legacyNames,legacyStrength,legacySummary} from './civilization-state-read.js';
+export type {Trait,Dimension,RecordEntry,Choice,Decision,LegacyKind,Legacy,MemoryLog,CivilizationMemory,CivilizationState} from './civilization-state-read.js';
 /** Explicit land-only extension for independent generated-world trials.
  * Omitted by every existing game/legacy caller. Never inferred from a save version.
  */
@@ -35,6 +27,10 @@ export interface ReviewLandProgression {
  readonly captureCoupledReceiptInternal?:CoupledReceiptObserverInternal;
  /** Issue #35 D3-a: read-only interaction tap for the architecture layer (frozen copies, nothing persisted). */
  readonly observeInteractionInternal?:InteractionObserverInternal;
+ /** Issue #40 D2a/D5-1b: the rule's event policy (story/civilization-events), built only by story/civilization-rule; the production terrain world always passes it. */
+ readonly eventPolicyInternal?:import('./civilization-events.js').EventPolicyInternal;
+ /** Issue #40 D4b-2: the land of the districts (story/land-productivity), from the rule's population setting. */
+ readonly reviewProductivityInternal?:import('./land-productivity.js').ReviewProductivity;
  readonly coupledEconomy?:()=>import('./coupled-economy-policy-internal.js').CoupledAnnualModifier;
  placeFacility:(state:CivilizationState,siteIndex:number,candidate:Readonly<import('./settlement-history.js').Building>)=>
   {status:'clear';x:number;y:number}|{status:'hold'};
@@ -77,6 +73,17 @@ function setPopulation(s:CivilizationState,next:number):void {
  changePopulation(ledger.people,next);
  s.population=populationTotal(ledger.people);
 }
+/**
+ * Issue #40 D4b-2 (review-only, with P4): a district whose last people are gone without a move (its own decline: P1's
+ * loss, or an event's loss shared among the districts) is recorded as emptied by decline, apart from P4's emptying by a
+ * move. Its record is the one a resettlement cites.
+ */
+function vacateByDecline(s:CivilizationState,i:number,people:number,path:'growth'|'event'):void {
+ const name=siteNames[i]!,shortage=s.economy?.districts[i]?.shortageRecord;
+ const id=entry(s,'地域',`${name}に人が住まなくなる`,`${name}に残っていた${people}人が、この年のうちにいなくなった。移り住んだ記録はない。`,
+  path==='growth'?['人口の減少']:['人口の減少','この年の出来事'],true,shortage?[shortage]:[]);
+ if(s.economy)s.economy.vacated={...s.economy.vacated,[i]:id};
+}
 function finishYear(s:CivilizationState,land?:ReviewLandProgression):void {
  if(land&&!['generated-review-only','irrigation-coupled-review-only','irrigation-economic-production-v1','terrain-change-review-only','terrain-production-v1'].includes(land.mode))throw Error('Unsupported land progression mode');
  if(land?.mode==='generated-review-only'&&land.coupledEconomy!==undefined)throw Error('Coupled economy requires a trial mode');
@@ -91,18 +98,35 @@ function finishYear(s:CivilizationState,land?:ReviewLandProgression):void {
   if((land.mode==='irrigation-economic-production-v1'||land.mode==='terrain-change-review-only'||land.mode==='terrain-production-v1')&&modifier.policy!=='combined')throw Error('Production requires combined economics');
   harvestFactors[0]=harvestFactors[0]!*(1+(modifier.gainBp-modifier.costBp)/10000);
  }
+ const popSetting=land?.eventPolicyInternal?.population;
+ // Issue #40 D4b (a test's controlled case, never a natural run): one district's land yields nothing for a while
+ const control=popSetting?.control;if(control&&s.year>=control.from&&s.year<control.to)for(const d of control.districts)harvestFactors[d]=0;
+ // Issue #40 D4b-2: L2, #144's coefficient of each district's yield (1 in D4b-2), apart from the irrigation's
+ const productivity=land?.reviewProductivityInternal,qYear=productivity?productivity.q:null;if(qYear)for(let i=0;i<harvestFactors.length;i++)harvestFactors[i]=harvestFactors[i]!*qYear[i]!;
  s.economy??=createRegionalEconomy();
+ // D4b-2 final review Q2: an event's loss shared among the districts can take a district's last people (no move)
+ const justVacated:number[]=[];
+ const prev=popSetting?.districts&&s.year>1&&ledger.lastYear===s.year-1?observationAt(ledger,s.year-1)?.residents:undefined;
+ if(prev){
+  const economy=s.economy,thisYear=(i:number)=>{const id=economy.vacated?.[i];return id!==undefined&&s.history.some(h=>h.id===id&&h.year===s.year);};
+  for(let i=0;i<3;i++){
+   if(prev[i]!.population>0&&ledger.people[i]===0&&!thisYear(i))vacateByDecline(s,i,prev[i]!.population,'event');
+   if(ledger.people[i]===0&&thisYear(i))justVacated.push(i);}}
  const observer=land?.observeEconomy;if(observer!==undefined&&typeof observer!=='function')throw Error('Invalid economy observer');
  const receiptObserver=land?.captureCoupledReceiptInternal;if(receiptObserver!==undefined&&(land?.mode==='generated-review-only'||typeof receiptObserver!=='function'||observer!==undefined))throw Error('Private receipt capture requires an exclusive coupled writer');
  const beforePeople=receiptObserver?[...ledger.people]:undefined;
  const interactionObserver=land?.observeInteractionInternal;if(interactionObserver!==undefined&&typeof interactionObserver!=='function')throw Error('Invalid interaction observer');
  const before=observer?beginEconomyCapture(s.economy,ledger.people):undefined,records:import('./economy-observer.js').EconomyCapture['records'][number][]=[];
  const conditions={
-  harvestFactors,blockedRegions:new Set(flood?['river']:[]),disruptionId:flood?.id,
+  harvestFactors,blockedRegions:new Set([...(flood?['river']:[]),
+   // Issue #40 D4b (a test's controlled case): districts cut off from every route for a while
+   ...(popSetting?.isolate&&s.year>=popSetting.isolate.from&&s.year<popSetting.isolate.to?popSetting.isolate.districts.map(d=>regions[d]!.id):[])]),disruptionId:flood?.id,
   granaries:s.society?.sites.map(site=>site.practices.some(p=>p.kind==='granary'&&p.active)),
+  ...(popSetting?.districts?{reviewDistrictMoves:true,reviewBusy:justVacated}:{}),
+  ...(productivity?{reviewLand:{land:productivity.landAt(s.year),yield:productivity.yield}}:{}),
  };
  const totals=updateRegionalEconomy(s.economy,ledger.people,s.year,conditions,event=>{const id=entry(s,'地域',event.title,event.body,event.causes,true,event.relatedIds);if(observer||receiptObserver||interactionObserver)records.push({id,event});return id;},ledger.legacy?.year);
- if(interactionObserver)interactionObserver(frozenInteractionCaptureInternal(s.year,totals,s.economy.routes,records.map(r=>r.id)));
+ if(interactionObserver)interactionObserver(frozenInteractionCaptureInternal(s.year,totals,s.economy.routes,records.map(r=>r.id),s.economy.districts));
  if(observer)observer(frozenEconomyCapture({year:s.year,drought:s.drought,before:before!,conditions:{...conditions,blockedRegions:[...conditions.blockedRegions]},after:{economy:s.economy,people:ledger.people},records,totals}));
  if(receiptObserver)receiptObserver(frozenCoupledReceiptCaptureInternal({year:s.year,drought:s.drought,before:{people:beforePeople!},conditions:{disruptionId:conditions.disruptionId,granaries:conditions.granaries,blockedRegions:[...conditions.blockedRegions]},records,totals}));
  const yearRecords:RecordEntry[]=[];
@@ -110,12 +134,12 @@ function finishYear(s:CivilizationState,land?:ReviewLandProgression):void {
  const sources:Partial<Record<keyof typeof practiceNames,string>>={};
  for(const kind of Object.keys(practiceNames) as (keyof typeof practiceNames)[]){
   const origin=yearRecords.find(event=>event.kind===`legacy-formed-${kind}`);
-  if(origin&&legacyStrength(s,kind)>0)sources[kind]=origin.id;
+  if(origin&&strengthOf(s,kind)>0)sources[kind]=origin.id;
  }
  const coverage=s.economy.districts.map(district=>district.coverage.at(-1)??1);
  s.society??=createSociety();
  const record=(event:import('./society.js').SocialRecord)=>entry(s,'地域',event.title,event.body,event.causes,true,event.relatedIds,event.kind,event.buildingId);
- updateSociety(s.society,ledger.people,coverage,s.cohesion,s.year,sources,record);
+ updateSociety(s.society,ledger.people,coverage,s.cohesion,s.year,sources,record,!!popSetting?.districts);
  ledger.sites??=createSettlementHistory(ledger.people,s.year);
  const local=regions.map((region,i)=>{
   const hazard=yearRecords.find(event=>event.kind==='earthquake'||(event.kind==='fire'&&i===0)||
@@ -125,144 +149,21 @@ function finishYear(s:CivilizationState,land?:ReviewLandProgression):void {
    hazard:hazard?.kind?{id:hazard.id,kind:hazard.kind}:undefined,
    shortageId:s.economy!.districts[i]!.shortageRecord??undefined};
  });
- // 確定済み住宅の敷地を後発施設が無断占有しないためのゲート。
- // 旧v2/v3には適用せず、既存セーブの再現結果を変更しない。
- const canBuild=s.version===4&&s.housing
-  ?(siteIndex:number,candidate:import('./settlement-history.js').Building)=>{
-    const siteId=(['river-bank','hill-side','coast-inlet'] as const)[siteIndex];
-    if(!siteId)return false;
-    const existing=housingAt(s.housing!,s.year,siteId).blocks;
-    const site=ledger.sites?.[siteIndex]?.view;
-    const communal=siteIndex===0?publicSpacesAt(s.publicSpaces,s.year).spaces:[];
-    return facilityHousingConflicts(candidate,existing).length===0&&
-      facilityCivicConflicts(candidate,site?.buildings??[]).length===0&&
-      !overlapsPublicSpace(existingGround(candidate),communal);
-   }
-  :undefined;
  const landGate=land?(siteIndex:number,candidate:import('./settlement-history.js').Building)=>{
   const placement=land.placeFacility(s,siteIndex,Object.freeze({...candidate}));
   if(placement.status==='hold')return false;
   if(!Number.isSafeInteger(placement.x)||!Number.isSafeInteger(placement.y))throw Error('Invalid proposed facility anchor');
   candidate.x=placement.x;candidate.y=placement.y;return true;
- }:canBuild;
- updateSettlements(ledger.sites,s.society,local,s.year,record,landGate);
+ }:undefined;
+ // Issue #40 D4c-2: the growth rule S1 of the rule's recovery setting (legacy modes without a rule pass none).
+ const growthForm=land?.eventPolicyInternal?.recovery?.growth;
+ const growth=growthForm?{form:growthForm,step:(site:import('./settlement-recovery.js').GrowthRuleState,structural:boolean,contraction:boolean,c:number)=>stepGrowthD4c2(site,structural,contraction,c),reset:resetGrowthD4c2}:undefined;
+ updateSettlements(ledger.sites,s.society,local,s.year,record,landGate,growth);
  land?.afterFacilities(s);
- // 施設建設が確定した同一年の台帳を先に観測し、その後住宅候補を検査する。
- // 丘陵・入り江は地形未検証につき建設をHOLD。
- if(!land&&s.version===4&&s.housing){
-  // H4-D4-B: 社会史・旧施設・住宅と河川の敷地が確定した後にだけ提案。
-  // 未来の記録IDを予測して純粋な候補判定を行い、全ゲート成功時に
-  // 施設台帳と歴史イベントを一括して確定する。乱数列・旧セーブは変更しない。
-  const publicSpacePlots=publicSpacesAt(s.publicSpaces,s.year).spaces.map(p=>p.footprint);
-  const anticipatedId=s.year+'-'+s.history.length;
-  const civic=proposeCivicConstruction({
-   siteIndex:0,year:s.year,seed:s.seed,history:ledger.sites,
-   housing:s.housing,population:local[0]?.population??0,
-   coverage:local[0]?.coverage??0,shortageYears:local[0]?.shortageYears??0,
-   tradeYears:local[0]?.tradeYears??0,recordId:anticipatedId,publicSpacePlots,
-  });
-  if(civic.status==='built'){
-   const event:RecordEntry={
-    id:anticipatedId,year:s.year,tag:'地域',important:true,
-    kind:'building-built',buildingId:civic.candidate.id,
-    title:civic.candidate.civic.architectureStyle==='great-hall'
-     ?'河畔に大きな共同会堂が建てられる':'河畔に中庭を囲む共同施設が建てられる',
-    body:'寄り合いの営みと維持の余力が続き、使える土地に共同の建築が築かれた。',
-    causes:['長く続いた寄り合い','維持するための食糧と交易','空いていた地表敷地'],
-    relatedIds:[...new Set(civic.relatedIds)],
-   };
-   // appendが失敗しても、歴史イベントの片側だけを保存しない。
-   const nextSites=appendConfirmedCivicConstruction({
-    history:ledger.sites,siteIndex:0,year:s.year,
-    candidate:civic.candidate,housingBlocks:housingAt(s.housing,s.year,'river-bank').blocks,
-    records:[...s.history,event],
-   });
-   s.history.push(event);
-   ledger.sites=nextSites;
-  }
-  const river=siteAt(ledger.sites,0,s.year);
-  const proposal=proposeHousingConstruction({
-   history:s.housing,year:s.year,seed:s.seed,siteIndex:0,
-   population:local[0]?.population??0,buildings:river?.buildings??[],publicSpacePlots,
-  });
-  if(proposal.status==='built'){
-   const event=proposal.event;
-   const id=entry(s,'地域','河畔に住宅街区が築かれる',
-    'それまでの土地の使い方を残しつつ、住まいが新しく建てられた。',
-    ['住宅の必要性','確定済み施設と河川を避けた敷地'],true,
-    undefined,'housing-built',event.blockId);
-   s.housing={...s.housing,events:[...s.housing.events,{...event,causeRecordId:id}]};
-  }
-  // H3-Bは既存の住宅イベントだけを扱う。同年の建設街区は更新しない。
-  // 住宅ストック・敷地と人口の計算は独立。確定記録があるときだけ履歴を追記。
-  const life=proposeHousingLifecycle({
-   history:s.housing,year:s.year,siteId:'river-bank',
-   population:local[0]?.population??0,
-   coverage:local[0]?.coverage??0,
-   shortageYears:local[0]?.shortageYears??0,
-   hazard:local[0]?.hazard,
-  });
-  if(life){
-   const titles={
-    underused:'住宅街区の利用が減る',vacated:'住宅街区が空き家になる',
-    damaged:'住宅街区が損傷する',ruined:'住宅街区が廃墟となる',
-    repaired:'住宅街区が修繕される',reused:'住宅街区が再利用される',
-    expanded:'住宅街区が増築される',built:'住宅街区が建設される',
-   };
-   const causes={
-    hazard:'確定された災害', 'prolonged-shortage':'長期の生活基盤の不足',
-    'repair-capacity':'修繕を支える環境の回復',
-    reoccupation:'住まいを再利用する条件の回復',
-   };
-   const id=entry(s,'地域',titles[life.kind],
-    '同じ場所に、以前からの住まいとその履歴が残っている。',
-    [causes[life.reason]],true,
-    life.causeRecordId?[life.causeRecordId]:undefined,
-    'housing-'+life.kind,life.blockId);
-   s.housing=appendHousingLifecycle(s.housing,s.year,life,id);
-  }
-  // D7-B: 当年の施設・住宅状態の後に判定し、土地と年代記を一括確定。
-  // 台帳の無い旧保存では新たな追跡や過去の空地を推測しない。
-  if(s.publicSpaces){
-   const id=s.year+'-'+s.history.length;
-   const communal=proposePublicSpaceProgression({year:s.year,siteIndex:0,seed:s.seed,
-    spaces:s.publicSpaces,housing:s.housing,sites:ledger.sites,
-    population:local[0]?.population??0,coverage:s.economy.districts[0]!.coverage,
-    shortageYears:local[0]?.shortageYears??0,recordId:id,
-    shortageRecordId:local[0]?.shortageId,
-   });
-   if(communal.status!=='hold'){
-    const kind=communal.status;
-    const reasons={
-     'shared-use':'寄り合いと集会所の利用、近隣の住まい、維持の余力が続いた',
-     'practice-lost':'寄り合いの担い手が途絶えた状態が8年続いた',
-     'anchor-unavailable':'集会所を使えない状態が8年続いた',
-     'homes-vacant':'利用中の住宅街区がない状態が8年続いた',
-     'prolonged-shortage':'食糧不足が8年以上続き、維持余力が失われた',
-     'use-returned':'寄り合いと集会所、住まいと維持の余力が回復した',
-    };
-    const event:RecordEntry={id,year:s.year,tag:'地域',important:true,
-     kind:'public-space-'+kind,publicSpaceId:communal.space.id,
-     title:kind==='established'?'河畔で寄り合いの空地が定められる':
-      kind==='overgrown'?'寄り合いの空地が草に覆われ始める':'かつての寄り合いの空地が再び使われる',
-     body:reasons[communal.reason]+'。土地の位置と、それまでの記録は残されている。',
-     causes:[reasons[communal.reason]],relatedIds:[...communal.relatedIds],
-    };
-    const records=[...s.history,event];
-    const next=kind==='established'?appendConfirmedPublicSpace({history:s.publicSpaces,
-     year:s.year,candidate:communal.space,buildings:siteAt(ledger.sites,0,s.year)!.buildings,
-     housingBlocks:housingAt(s.housing,s.year,'river-bank').blocks,records,
-    }):appendConfirmedPublicSpaceUse({history:s.publicSpaces,year:s.year,
-     spaceId:communal.space.id,kind,causeRecordId:id,records});
-    s.history.push(event);s.publicSpaces=next;
-   }
-  }
- }
  commitObservation(ledger,s.year,confirmedMetrics(s));
  if(s.year%10===0)s.samples.push({year:s.year,population:s.population});
-}
-export function lastObservedYear(s:CivilizationState):number {
- return s.observation?.lastYear??s.observation?.legacy?.year??s.year;
+ // Issue #40 D2c: the rule's episodes are committed once, after the year's ledgers (the legacy modes have none).
+ const episodes=land?.eventPolicyInternal?.episodes;if(episodes!==undefined)commitEpisodeYear(s,episodes);
 }
 // Institutions and shared practices persist beyond the event that created them.
 // Their strength changes slowly, affects later outcomes and can disappear.
@@ -270,56 +171,64 @@ export function ensureMemory(s:CivilizationState):CivilizationMemory {
  if(!s.memory||!s.memory.legacies||!Array.isArray(s.memory.log))s.memory={legacies:{},log:[]};
  return s.memory;
 }
-const descriptions:Record<LegacyKind,string>={
- granary:'共同の穀物庫',waterworks:'水路と堤の管理',trade_network:'継続した交易網',
- archive:'記録の習慣',council:'寄り合いの制度',care:'看病と衛生の知恵',
- migration:'移住者との共生',fracture:'分かれた共同体の記憶'
-};
-export {descriptions as legacyNames};
-export function legacyStrength(s:CivilizationState,k:LegacyKind):number{return ensureMemory(s).legacies[k]?.strength??0;}
-function remember(s:CivilizationState,k:LegacyKind,delta:number,reason:string){
+// The generation side's strength (fills a missing memory as ensureMemory always has; readers use legacyStrength).
+function strengthOf(s:CivilizationState,k:LegacyKind):number{return ensureMemory(s).legacies[k]?.strength??0;}
+// Issue #40 D4c-3 (I3): set for the year's step or the choice by the rule's institutions setting; off without a rule
+let linkReformation=false;
+// Issue #40 D4c-4 (review-only R0): `keepUnchanged` leaves the memory as it was when an existing institution's strength
+// does not change (a choice's growth at 100): no log entry, no new lastChanged. Off without a rule.
+function remember(s:CivilizationState,k:LegacyKind,delta:number,reason:string,keepUnchanged=false){
  const m=ensureMemory(s),before=m.legacies[k];const next=clamp((before?.strength??0)+delta,0,100);
  if(!before&&next===0)return;
+ if(keepUnchanged&&before&&next===before.strength)return;
  const action:MemoryLog['action']=!before?'formed':next===0?'lost':next>before.strength?'strengthened':'weakened';
  if(next===0)delete m.legacies[k];else m.legacies[k]={kind:k,established:before?.established??s.year,strength:next,lastChanged:s.year,origin:before?.origin??reason};
  m.log.push({year:s.year,kind:k,action,reason,strength:next,established:before?.established??s.year});
  // Record major turning points, not every small adjustment.
- if(action==='formed'||action==='lost')entry(s,'継承',action==='formed'?`${descriptions[k]}が根づく`:`${descriptions[k]}が失われる`,reason,[`長く続く暮らしの変化`],true,undefined,`legacy-${action}-${k}`);
+ if(action==='formed'||action==='lost'){const previous=linkReformation&&action==='formed'?previousLossRecord(s.history,k,descriptions[k]):undefined;
+  entry(s,'継承',action==='formed'?`${descriptions[k]}が根づく`:`${descriptions[k]}が失われる`,reason,[`長く続く暮らしの変化`],true,previous?[previous]:undefined,`legacy-${action}-${k}`);}
 }
 function recordLegacy(s:CivilizationState,kind:string,title:string){
  const mapping:Record<string,LegacyKind>={first_granary:'granary',first_port:'trade_network',first_archive:'archive',first_confederation:'council',first_fragment:'fracture',irrigation:'waterworks',dike:'waterworks',healing:'care',arrival:'migration',trade:'trade_network',council:'council',split:'fracture',writing:'archive',well:'waterworks',bridge_repair:'waterworks',ferry:'trade_network',midwife:'care',tax:'council'};
  const k=mapping[kind];if(!k)return;
  const initial={granary:45,waterworks:28,trade_network:30,archive:36,council:32,care:25,migration:22,fracture:32}[k];
- const existing=legacyStrength(s,k);
+ const existing=strengthOf(s,k);
  // Repeated practice reinforces existing institutions but not indefinitely.
  if(existing>0&&existing>=90)return;
  remember(s,k,existing?Math.min(9,100-existing):initial,`${title}。この経験が後の世代へ受け継がれた。`);
 }
-function ageLegacies(s:CivilizationState,rng:SeededRng){
+function ageLegacies(s:CivilizationState,rng:SeededRng,details?:AgeingDetail[]){
  const m=ensureMemory(s);
  for(const k of Object.keys(m.legacies) as LegacyKind[]){
   const legacy=m.legacies[k]!;
   // One annual update. Fragile arrangements need continued support.
   const support=k==='granary'?s.food:k==='trade_network'?s.exchange:k==='archive'?s.knowledge:k==='council'?s.cohesion:k==='waterworks'?s.food:k==='care'?s.culture:k==='migration'?s.cohesion:100-s.cohesion;
   const stress=support<36?1.6:support<55?.55:.16;
-  if(rng.next()<.08+stress*.09){const loss=stress>1?2:1;const next=Math.max(0,legacy.strength-loss);legacy.strength=next;legacy.lastChanged=s.year;
+  // Issue #40 D4c-3: the carriers' ageing (I1, I2) was not adopted; one rng.next() per institution, production's rule
+  const chance=.08+stress*.09,draw=rng.next(),before=legacy.strength;
+  if(details)details.push({kind:k,before,support,carrier:null,chance,draw,loss:draw<chance?(stress>1?2:1):0,after:draw<chance?Math.max(0,before-(stress>1?2:1)):before,rule:'production'});
+  if(draw<chance){const loss=stress>1?2:1;const next=Math.max(0,legacy.strength-loss);legacy.strength=next;legacy.lastChanged=s.year;
    if(next>0)m.log.push({year:s.year,kind:k,action:'weakened',reason:'長年の維持と環境条件による変化',strength:next,established:legacy.established});
    if(next===0){delete m.legacies[k];m.log.push({year:s.year,kind:k,action:'lost',reason:`維持する人々が減り、${descriptions[k]}は次第に使われなくなった。`,strength:0,established:legacy.established});entry(s,'継承',`${descriptions[k]}が失われる`,'かつて受け継がれていた習慣や施設は、いまでは見られなくなった。',['維持する条件の変化'],true);}
   }
  }
 }
-export function legacySummary(s:CivilizationState):{kind:LegacyKind;name:string;strength:number;established:number}[]{
- return Object.values(ensureMemory(s).legacies).map(x=>({kind:x.kind,name:descriptions[x.kind],strength:x.strength,established:x.established})).sort((a,b)=>a.established-b.established);
-}
 export function chooseAutomatically(s:CivilizationState,land?:ReviewLandProgression):number {
  if(!s.pending)throw Error('No choice pending');
+ // Issue #40 D2b: a review branch already holds the people's own choice (drawn when it was presented): no new draw.
+ const review=s.pending.review;
+ if(review){if(!land?.eventPolicyInternal?.decisions)throw Error('A review branch needs its review policy');choose(s,review.autonomousIndex,'auto',land);return review.autonomousIndex;}
  const rng=new SeededRng(s.rngState);const i=rng.int(0,s.pending.options.length-1);
  s.rngState=rng.state;choose(s,i,'auto',land);return i;
 }
 interface EventRule {kind:string; tag:string; weight:(s:CivilizationState)=>number; apply:(s:CivilizationState,r:SeededRng)=>[string,string,string[]]; important?:boolean; }
+// Issue #40 D4a: an audit tap on the changes of the five indicators, set only while the rule with an indicator observer
+// (a test hook) runs a year or a choice (reset at the start and the end of each; no production entry sets it).
+let indicatorTap:{source:string;changes:import('./indicator-support.js').IndicatorChange[]}|undefined;
+const tapChange=(source:string,k:Exclude<Dimension,'population'>,amount:number,before:number,after:number)=>{if(indicatorTap)indicatorTap.changes.push(Object.freeze({source,dimension:k,amount,before,after}));};
 const bump=(s:CivilizationState,k:Dimension,amount:number)=>{
  if(k==='population')setPopulation(s,Math.max(60,Math.round(s.population*(1+amount))));
- else s[k]=clamp(s[k]+amount,0,100);
+ else{const before=s[k];s[k]=clamp(s[k]+amount,0,100);if(indicatorTap)tapChange(indicatorTap.source,k,amount,before,s[k]);}
 };
 const rules:EventRule[]=[
  {kind:'flood',tag:'自然',weight:s=>s.trait==='川沿いの農耕'?8:3,apply:s=>{bump(s,'food',-13);bump(s,'population',-.022);return ['大河が堤を越える','数日続いた雨で低地が水に浸かった。失われた畑がある一方、水が引いた土地には新しい土が残った。',['河川に近い居住地','大雨による浸水']]}},
@@ -389,43 +298,135 @@ const everydayVariants:{kind:string;tag:string;title:string;body:string;causes:s
 for(const e of everydayVariants){rules.push({kind:e.kind,tag:e.tag,weight:e.weight,apply:s=>{for(const k of ['food','cohesion','culture','exchange','knowledge'] as const){const n=e[k];if(n!==undefined)bump(s,k,n);}return [e.title,e.body,e.causes];}});}
 rules.push(...turningPoints);
 function generateDecision(s:CivilizationState,r:SeededRng){let index=r.int(0,decisionTemplates.length-1);if(index===s.lastDecisionId)index=(index+1+r.int(0,decisionTemplates.length-2))%decisionTemplates.length;s.lastDecisionId=index;const t=decisionTemplates[index]!;s.pending={id:`choice-${s.year}`,year:s.year,question:t.question,context:`世界暦${s.year}年。${s.name}は${s.homeland}で暮らしている。どの道も、未来を約束するものではない。`,options:t.options};}
-export function choose(s:CivilizationState,index:number,source:'manual'|'auto'='manual',land?:ReviewLandProgression){if(!s.pending)throw Error('No choice pending');const option=s.pending.options[index];if(!option)throw Error('Invalid choice'); migrateCivilization(s); for(const [key,val] of Object.entries(option.impacts))bump(s,key as Dimension,val!);s.decisions.push({year:s.year,label:option.label});entry(s,'選択',option.label,option.consequence,[source==='auto'?'偶然に委ねられた選択':'観察者が選んだ一度きりの分岐'],true);
- const label=option.label;
- if(/蓄え|共同で分かち合う/.test(label))remember(s,'granary',18,`世界暦${s.year}年の選択から備蓄を共有する習慣が深まった。`);
- if(/水路|橋|堤|再建/.test(label))remember(s,'waterworks',18,'共同作業の経験が次の世代へ伝わった。');
- if(/記録|正本|両方を残す/.test(label))remember(s,'archive',16,'異なる記憶を残すという判断が伝承された。');
- if(/迎え入れ|共に暮らす/.test(label))remember(s,'migration',25,'移住者を迎え入れた経験が地域の習慣になった。');
- if(/交易|遠くの村/.test(label))remember(s,'trade_network',15,'遠方への往来が次世代まで続いた。');
- if(/看病/.test(label))remember(s,'care',15,'病人を助けた記憶が残った。');s.pending=null;finishYear(s,land);return s;}
-export function step(s:CivilizationState,land?:ReviewLandProgression){migrateCivilization(s);if(s.pending)return s;const rng=new SeededRng(s.rngState);s.year++;
+export function choose(s:CivilizationState,index:number,source:'manual'|'auto'='manual',land?:ReviewLandProgression){if(!s.pending)throw Error('No choice pending');const option=s.pending.options[index];if(!option)throw Error('Invalid choice'); migrateCivilization(s);
+ const review=s.pending.review;if(review&&!land?.eventPolicyInternal?.decisions)throw Error('A review branch needs its review policy');
+ const observeIndicators=land?.eventPolicyInternal?.observeIndicators;
+ indicatorTap=observeIndicators?{source:'decision',changes:[]}:undefined;
+ for(const [key,val] of Object.entries(option.impacts))bump(s,key as Dimension,val!);
+ if(observeIndicators&&indicatorTap){const changes=Object.freeze(indicatorTap.changes);indicatorTap=undefined;observeIndicators(Object.freeze({kind:'choice',year:s.year,changes}));}
+ indicatorTap=undefined;
+ if(review){
+  // Issue #40 D2b: the same action is processed the same way whoever chose it; only the record of the chooser differs.
+  s.decisions.push({year:s.year,label:option.label,templateId:review.templateId,actionId:review.actionIds[index]!,chooser:source==='auto'?'people':'observer'});
+  entry(s,'選択',option.label,option.consequence,[source==='auto'?'人々の判断に委ねられた選択':'観察者が選んだ一度きりの分岐'],true,review.sources.length?[...review.sources]:undefined);
+ }else{s.decisions.push({year:s.year,label:option.label});entry(s,'選択',option.label,option.consequence,[source==='auto'?'偶然に委ねられた選択':'観察者が選んだ一度きりの分岐'],true);}
+ const label=option.label;linkReformation=land?.eventPolicyInternal?.institutions?.links==='i3';const keep=land?.eventPolicyInternal?.memory?.unchanged==='skip';
+ if(/蓄え|共同で分かち合う/.test(label))remember(s,'granary',18,`世界暦${s.year}年の選択から備蓄を共有する習慣が深まった。`,keep);
+ if(/水路|橋|堤|再建/.test(label))remember(s,'waterworks',18,'共同作業の経験が次の世代へ伝わった。',keep);
+ if(/記録|正本|両方を残す/.test(label))remember(s,'archive',16,'異なる記憶を残すという判断が伝承された。',keep);
+ if(/迎え入れ|共に暮らす/.test(label))remember(s,'migration',25,'移住者を迎え入れた経験が地域の習慣になった。',keep);
+ if(/交易|遠くの村/.test(label))remember(s,'trade_network',15,'遠方への往来が次世代まで続いた。',keep);
+ if(/看病/.test(label))remember(s,'care',15,'病人を助けた記憶が残った。',keep);linkReformation=false;s.pending=null;finishYear(s,land);return s;}
+export function step(s:CivilizationState,land?:ReviewLandProgression){migrateCivilization(s);indicatorTap=undefined;if(s.pending)return s;const rng=new SeededRng(s.rngState);s.year++;
+ const policy=land?.eventPolicyInternal;if(policy!==undefined)checkEventPolicyInternal(policy);
+ // Issue #40 D4a: the indicators' support, read from the state confirmed at the end of the previous year (nothing of this
+ // year has changed it yet); no RNG. Without a rule (the legacy modes) nothing here runs.
+ const indicators=policy?.indicators,supportIn=indicators||policy?.observeIndicators?supportInputs(s):null,support:{exchange?:number;knowledge?:number;culture?:number}=indicators&&supportIn?{...supportsOf(supportIn,indicators)}:{};
+ // Issue #40 D4c-3: the carriers (read for the observer) and the supports of exchange and knowledge, from the same confirmed state
+ const institutions=policy?.institutions,institutionIn=institutions||policy?.observeIndicators?institutionInputsD4c3(s):null;
+ let knowledgeParts:ReturnType<typeof supportsD4c3>['knowledgeParts']|undefined;
+ if(institutions&&indicators&&supportIn&&institutionIn){const d=supportsD4c3(supportIn,indicators);support.exchange=d.exchange;support.knowledge=d.knowledge;knowledgeParts=d.knowledgeParts;}
+ const ageing:AgeingDetail[]|undefined=policy?.observeIndicators?[]:undefined;
+ // Issue #40 D4c-3 stage C (observer only): the districts' strain and recovery counters confirmed at the end of last year
+ const societyIn=policy?.observeIndicators&&s.society?Object.freeze({strain:s.society.sites.map(x=>x.strain),recovery:s.society.sites.map(x=>x.recovery),split:s.society.sites.map(x=>!!x.splitId)}):undefined;
+ linkReformation=institutions?.links==='i3';
+ // Issue #40 D4b: the districts' coverage and stores confirmed in the year before (the rule's population setting)
+ const population=policy?.population,coverageBefore=population&&s.economy?s.economy.districts.map(d=>d.coverage.at(-1)):undefined;
+ const supply=population?.foodFromSupply&&s.economy?supplyFoodTarget(s.economy.districts.map(d=>d.coverage),s.observation!.people.slice(0,3),s.economy.districts.map(d=>d.reserve)):null;
+ if(policy?.observeIndicators)indicatorTap={source:'annual',changes:[]};
  const rain=(rng.next()+rng.next()+rng.next())/3;const scarcity=rain<.29?1:0;s.drought=scarcity?s.drought+1:Math.max(0,s.drought-1);s.epidemic=Math.max(0,s.epidemic-1);
- ageLegacies(s,rng);
- const reserve=legacyStrength(s,'granary')/100;
- const waterways=legacyStrength(s,'waterworks')/100;
- const trade=legacyStrength(s,'trade_network')/100;
- const care=legacyStrength(s,'care')/100;
- const carrying=14000+s.knowledge*560+s.exchange*220+waterways*5500+trade*2500;const pressure=clamp((s.population-carrying)/Math.max(1,carrying),0,2); const foodDrift=(rain-.5)*9*(1-waterways*.26) + (s.knowledge-35)*.025 - pressure*2.6 - .12 + waterways*.18 + reserve*(s.food<40?.28:0);s.food=clamp(s.food+foodDrift,0,100);
- const g=(s.food-51)/4600 + .001 - pressure*.004 - (s.epidemic>0?.0012:0);setPopulation(s,Math.max(60,Math.round(s.population*(1+clamp(g,-.025,.012)))));
- s.cohesion=clamp(s.cohesion+(s.food<30?-.25:.035)-(s.population>50000?.035:0),0,100);
- if(rng.next()<.018+legacyStrength(s,'archive')/5000)s.knowledge=clamp(s.knowledge+.55,0,100);if(rng.next()<.016)s.exchange=clamp(s.exchange+.4,0,100);
+ ageLegacies(s,rng,ageing);
+ const reserve=strengthOf(s,'granary')/100;
+ const waterways=strengthOf(s,'waterworks')/100;
+ const trade=strengthOf(s,'trade_network')/100;
+ const care=strengthOf(s,'care')/100;
+ const carrying=14000+s.knowledge*560+s.exchange*220+waterways*5500+trade*2500;const pressure=clamp((s.population-carrying)/Math.max(1,carrying),0,2); // the terms are named once (the same operations in the same order as one expression) so that a review copy of the
+ // engine that patches one of them (D1b) finds it exactly once, and the D4b observer reads the same values
+ const rainFood=(rain-.5)*9*(1-waterways*.26),knowledgeFood=(s.knowledge-35)*.025,pressureFood=pressure*2.6;
+ const foodDrift=rainFood + knowledgeFood - pressureFood - .12 + waterways*.18 + reserve*(s.food<40?.28:0);
+ // Issue #40 D4b: P3 moves the food toward the supply's target; P1 drops the pressure term
+ const foodStep=population?.foodFromSupply?(supply?.1*(supply.target-s.food):0):population?foodDrift+pressureFood:foodDrift;
+ {const before=s.food;s.food=clamp(s.food+foodStep,0,100);tapChange('annual','food',foodStep,before,s.food);}
+ const g=(s.food-51)/4600 + .001 - pressure*.004 - (s.epidemic>0?.0012:0);
+ // Issue #40 D4b: the terms of the year's food and population change, for an observer (read only)
+ const annualTerms=indicatorTap?Object.freeze({carrying,pressure,rain:rainFood,knowledge:knowledgeFood,pressureFood:-pressureFood,rest:foodDrift-rainFood-knowledgeFood+pressureFood,growth:clamp(g,-.025,.012),populationBefore:s.population}):undefined;
+ let districtTerms:{coverage:readonly (number|undefined)[];growth:readonly number[];before:readonly number[];after:readonly number[];floorAdded:number;supply:typeof supply}|undefined;
+ if(population){
+  // P1: each district from its own coverage of the year before; the civilization is their sum (D4b §7.1)
+  const people=s.observation!.people,before=people.slice(0,3),growth=before.map((_,i)=>districtGrowth(coverageBefore?.[i],population,s.epidemic>0));
+  for(let i=0;i<3;i++)people[i]=grown(people[i]!,growth[i]!);
+  const floorAdded=applyFloor(people,3);s.population=populationTotal(people);
+  // D4b-2 final review Q2: a district emptied by its own decline (not by a move) is recorded as such
+  if(population.districts)for(let i=0;i<3;i++)if(before[i]!>0&&people[i]===0)vacateByDecline(s,i,before[i]!,'growth');
+  if(indicatorTap)districtTerms={coverage:coverageBefore??[],growth,before,after:people.slice(0,3),floorAdded,supply};
+ }else setPopulation(s,Math.max(60,Math.round(s.population*(1+clamp(g,-.025,.012)))));
+ {const before=s.cohesion,d=(s.food<30?-.25:.035)-(s.population>50000?.035:0);s.cohesion=clamp(s.cohesion+d,0,100);tapChange('annual','cohesion',d,before,s.cohesion);}
+ // Issue #40 D4a (Human review Q4): a setting without the archive's bonus keeps the same single draw against .018.
+ if(rng.next()<.018+(indicators&&!indicators.archiveBonus?0:strengthOf(s,'archive')/5000)){const before=s.knowledge;s.knowledge=clamp(s.knowledge+.55,0,100);tapChange('annual','knowledge',.55,before,s.knowledge);}
+ if(rng.next()<.016){const before=s.exchange;s.exchange=clamp(s.exchange+.4,0,100);tapChange('annual','exchange',.4,before,s.exchange);}
+ // Issue #40 D4a: above its support an indicator falls by r × (value − support), once a year, here; no RNG.
+ if(indicators)for(const k of ['exchange','knowledge','culture'] as const){const sup=support[k];if(sup===undefined)continue;
+  const fall=indicators.rate*Math.max(0,s[k]-sup);if(fall>0){const before=s[k];s[k]=clamp(s[k]-fall,0,100);tapChange('support',k,-fall,before,s[k]);}}
  // A hazard is sampled conditionally; this is an explicitly illustrative fiction, not empirical calibration.
- if(rng.next()<(s.year<30?.12:.19)){
-  const eligible=rules.map(rule=>({rule,weight:(turningPoints.includes(rule)&&s.lastKind[rule.kind]!==undefined?0:rule.weight(s))*(s.year-(s.lastKind[rule.kind]??-100)>55?1:0.015)})).filter(x=>x.weight>0);const sum=eligible.reduce((a,x)=>a+x.weight,0);let draw=rng.next()*sum;const selected=eligible.find(x=>(draw-=x.weight)<=0)?.rule??eligible[eligible.length-1]?.rule;
+ // Issue #40 D2a: the rule's event policy changes only the eligible candidates and the yearly probability; the RNG
+ // draws stay the same. Without it (the legacy modes), this is the earlier draw unchanged.
+ const facts=policy?.facts(s),probability=policy?policy.drawProbability(s):(s.year<30?.12:.19);
+ if(policy&&!(probability>=0&&probability<=1))throw Error('event policy: draw probability out of range');
+ const receipt=policy?.observeDraw?{year:s.year,probability,inputs:{food:s.food,cohesion:s.cohesion,drought:s.drought,epidemic:s.epidemic},facts:facts!,drawn:false,candidates:0,selected:null as string|null,weights:undefined as readonly CandidateWeight[]|undefined,weightMs:undefined as number|undefined,selectedWithout:undefined as string|null|undefined}:undefined;
+ if(rng.next()<probability){
+  const candidates=policy?rules.filter(rule=>policy.eligible(rule.kind,facts!)):rules;
+  const eligible=candidates.map(rule=>({rule,weight:(turningPoints.includes(rule)&&s.lastKind[rule.kind]!==undefined?0:rule.weight(s))*(s.year-(s.lastKind[rule.kind]??-100)>55?1:0.015)})).filter(x=>x.weight>0);
+  // Issue #40 D3e stage 3A: the experience weights (A) scale the weights of the eligible pool (never lift a 0);
+  // the draw below stays one rng.next().
+  const unweighted=eligible.map(x=>x.weight);
+  const weighted=policy?.weights?.factors(s,eligible.map(x=>({kind:x.rule.kind,weight:x.weight})),kind=>policy.eligible(kind,facts!));
+  if(weighted){if(weighted.factors.length!==eligible.length)throw Error('event policy: weight factors');weighted.factors.forEach((f,i)=>{if(!(f>0&&Number.isFinite(f)))throw Error('event policy: invalid weight factor');eligible[i]!.weight*=f;});}
+  const pick=(weights:readonly number[],value:number)=>{const sum=weights.reduce((a,w)=>a+w,0);let draw=value*sum;const i=weights.findIndex(w=>(draw-=w)<=0);return eligible[i<0?eligible.length-1:i]?.rule;};
+  const value=rng.next(),selected=pick(eligible.map(x=>x.weight),value);
+  if(receipt){receipt.drawn=true;receipt.candidates=eligible.length;receipt.selected=selected?.kind??null;
+   // the same draw on the same pool, in the same order, without the weights (audit only: no draw, no write)
+   if(weighted){receipt.weights=weighted.report;receipt.weightMs=weighted.ms;receipt.selectedWithout=pick(unweighted,value)?.kind??null;}}
   if(selected){
    const beforePopulation=s.population;const beforeFood=s.food;
+   if(indicatorTap)indicatorTap.source='event:'+selected.kind;
    const [title,body,causes]=selected.apply(s,rng);
    // Shared practices moderate some crises, without guaranteeing a good outcome.
-   if(['famine','drought','flood'].includes(selected.kind))s.food=clamp(s.food+(beforeFood-s.food)*reserve*.35,0,100);
+   if(['famine','drought','flood'].includes(selected.kind)){const before=s.food,d=(beforeFood-s.food)*reserve*.35;s.food=clamp(s.food+d,0,100);if(d)tapChange('event:'+selected.kind,'food',d,before,s.food);}
    if(['disease','famine'].includes(selected.kind))setPopulation(s,Math.round(s.population+(beforePopulation-s.population)*(selected.kind==='disease'?care*.40:reserve*.18)));
    if(['trade','arrival'].includes(selected.kind)&&trade>.35)bump(s,'culture',2);
    s.lastKind[selected.kind]=s.year;entry(s,selected.tag,title,body,causes,selected.important,undefined,selected.kind);
    recordLegacy(s,selected.kind,title);
   }
  }
+ if(receipt)policy!.observeDraw!(Object.freeze({...receipt,inputs:Object.freeze(receipt.inputs)}));
  // Prompt about once a century, no more than 1 in 85 years.
+ if(policy?.decisions){
+  // Issue #40 D2b: a branch only for a confirmed issue (no yearly lottery); the people's own choice is drawn once, now.
+  const proposal=proposeReviewDecision(s);
+  if(proposal){const t=decisionTemplates[proposal.templateIndex]!,e=DECISION_CATALOG[proposal.templateIndex]!,base=autonomousWeights(s,proposal.templateIndex);
+   // The people's own choice: one rng.next(), drawn now, on the institutions' weights (D3e stage 3B, the experience
+   // factors on the choice, was not adopted: D4c-5 final review).
+   const weights=base,value=rng.next(),autonomousIndex=weightedIndex(value,weights);
+   // Issue #40 D4c-5 (observer only): the choice as drawn; the factors are 1 (no experience weights on the choice).
+   // indexWithout: the same draw without the factors (the same index); indexWithoutInstitutions: without the institutions' weights.
+   if(policy.observeChoice){const factors=base.map(()=>1);
+    policy.observeChoice(Object.freeze({year:s.year,templateId:e.templateId,actionIds:Object.freeze([...e.actionIds]),base:Object.freeze([...base]),factors:Object.freeze([...factors]),
+    weights:Object.freeze([...weights]),draw:value,autonomousIndex,indexWithout:weightedIndex(value,base),indexWithoutInstitutions:weightedIndex(value,factors),
+    report:Object.freeze([]),ms:0}));}
+   s.lastDecisionId=proposal.templateIndex;
+   s.pending={id:`choice-${s.year}`,year:s.year,question:t.question,context:`世界暦${s.year}年。${s.name}は${s.homeland}で暮らしている。どの道も、未来を約束するものではない。`,options:t.options,
+    review:{ruleId:DECISION_POLICY_D2B_ID,templateId:e.templateId,actionIds:[...e.actionIds],sources:[...proposal.facts.sources],evidence:[...proposal.facts.evidence],weights,autonomousIndex}};}
+ }else{
  const last=s.decisions.length?s.decisions[s.decisions.length-1]!.year:0;
  if(s.year>=60&&s.year-last>=85&&rng.next()<.012)generateDecision(s,rng);
+ }
+ if(policy?.observeIndicators&&indicatorTap){const changes=Object.freeze(indicatorTap.changes);indicatorTap=undefined;
+  policy.observeIndicators(Object.freeze({kind:'year',year:s.year,inputs:supportIn?Object.freeze(supportIn):null,supports:Object.freeze(support),changes,
+   ...(ageing?{ageing:Object.freeze(ageing)}:{}),...(societyIn?{society:societyIn}:{}),...(institutionIn?{institutionInputs:institutionIn}:{}),...(knowledgeParts?{knowledgeParts}:{}),...(annualTerms?{annual:annualTerms}:{}),...(districtTerms?{districts:Object.freeze(districtTerms)}:{})}));}
+ indicatorTap=undefined;linkReformation=false;
  if(!s.pending)finishYear(s,land);s.rngState=rng.state;return s;
 }
 export function advance(s:CivilizationState,years:number,land?:ReviewLandProgression){if(!Number.isInteger(years)||years<0||years>10000)throw Error('Invalid years');for(let i=0;i<years&&!s.pending;i++)step(s,land);return s;}
+/** Issue #40 D2a: the kinds of the yearly event draw (read-only; used to check that every kind has a requirement). */
+export function civilizationEventKindsInternal():readonly string[]{return rules.map(rule=>rule.kind);}
 export function clone(s:CivilizationState):CivilizationState{return JSON.parse(JSON.stringify(s)) as CivilizationState;}

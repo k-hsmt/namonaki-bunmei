@@ -74,6 +74,8 @@ export interface GeneratedStructurePainter {
  readonly fauna?:(o:GeneratedSceneObservation,layers:SceneFaunaLayers)=>SceneFauna;
  /** Issue #38 D2: what the animals of an observation depend on (the moving view rebuilds when it changes). */
  readonly faunaKey?:(o:GeneratedSceneObservation)=>string;
+ /** Issue #40 D5-3c-2 (R1): the painter's year state the prepared layers depend on (two years with the same key draw alike). */
+ readonly layerKey?:(year:number)=>string;
 }
 /** Layers of a frame that the animals' depth tests read (never drawn again). */
 export interface SceneFaunaLayers {readonly structures:HTMLCanvasElement;readonly flora:PreparedSceneFlora}

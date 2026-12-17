@@ -3,10 +3,6 @@ import {terrainHash} from './terrain-hash-v1.js';
 export {terrainHash} from './terrain-hash-v1.js';
 export const hillVariants = ['H01','H02','H03','H04','H05','H06','H07','H08'] as const;
 export type HillVariant = typeof hillVariants[number];
-export const hillLabels:Record<HillVariant,string> = {
- H01:'One long hillside',H02:'Two round hills',H03:'Wide valley',H04:'Broad plateau',
- H05:'Rolling low hills',H06:'Diagonal ridge',H07:'River terraces',H08:'Rocky narrow valley',
-};
 export type Point = readonly [number,number];
 export interface HillShape {
  id:string; kind:'plateau'|'slope'|'cliff'; polygon:readonly Point[];

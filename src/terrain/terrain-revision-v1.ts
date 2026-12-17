@@ -51,9 +51,6 @@ export function resolveTerrainAtYear(history:TerrainHistory,year:number):Resolve
 export function assertTerrainPhysicalYear(terrain:TerrainPhysicalSource,year:number):void {
  if(terrain.format==='resolved-terrain-at-year')assertResolvedTerrain(terrain,year);
 }
-export function terrainInitialRecord(terrain:TerrainPhysicalSource):ValidatedTerrainRecord {
- return terrain.format==='resolved-terrain-at-year'?(assertResolvedTerrain(terrain),terrain.initial):terrain;
-}
 export function terrainSitePhysics(terrain:TerrainPhysicalSource,site:RecordSite){return readTerrainPhysicalSource(terrain).sites[site].physics;}
 
 /** Trusted cut writer only. External saves replay through the cut validator before reaching this boundary. */

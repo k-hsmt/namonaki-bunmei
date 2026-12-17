@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNewIrrigatedWorld} from '../dist/story/new-world.js';
-import {advanceGeneratedBridgeReview} from '../dist/story/generated-bridge-review.js';
+import {createCivilizationV2World,advanceCivilizationV2World} from '../dist/story/civilization-rule-v2.js';
 import {irrigationSourcesFromWorld} from '../dist/irrigation/sources-v1.js';
 import {kernelGeometry} from '../dist/irrigation/production-types-v1.js';
 import {irrigationWettedCells,patchIndex} from '../dist/irrigation/ecology-v1.js';
@@ -9,8 +8,9 @@ import {economyEffectCalculator,economyGainBp} from '../dist/irrigation/economy-
 import {readOwnedRecordPhysics} from '../dist/terrain/owned-record-physics.js';
 import {waterBuffers,moistureAt} from '../dist/environment/model-v1.js';
 
-test('cached field geometry preserves cell sums while climate, soil, missing patches and occupation change',()=>{
- const world=advanceGeneratedBridgeReview(createNewIrrigatedWorld(42).review,700,'automatic');
+// D5-2a-2 (§28 Q1, Q4): the irrigated layer is read from the v2 world (seed 42, 700 years), not advanced on its own.
+test('cached field geometry preserves cell sums while climate, soil, missing patches and occupation change',async()=>{
+ const world=(await advanceCivilizationV2World(await createCivilizationV2World(42),700,'automatic')).terrain;
  const system={...world.irrigation.systems[0],geometry:kernelGeometry(world.irrigation.systems[0].geometry)};
  let frame=irrigationSourcesFromWorld(world).at(575),key='original',humidity=-80,soil=-30,missing=false;
  assert.ok(frame.fields.some(f=>f.id===system.geometry.field.id));

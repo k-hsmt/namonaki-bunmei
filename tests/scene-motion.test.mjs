@@ -1,6 +1,15 @@
+/**
+ * Moving people, smoke and clouds planned from the observed scene of the current world (civilization-rule-v2).
+ * Issue #40 D5-2a-2 (docs/issue40-d5-2a2-tests.md §4.1): moved from the standalone baseline world to the v2 world. The
+ * comparison of placement policies was dropped (the policy is fixed); the same checks run on three v2 worlds.
+ */
 import test from 'node:test';import assert from 'node:assert/strict';
-import {decodeRecordPhysics} from '../dist/terrain/terrain-record-raster-v1.js';import {createNewWorld} from '../dist/story/new-world.js';import {advanceGeneratedBridgeReview} from '../dist/story/generated-bridge-review.js';import {observeGeneratedSceneReview} from '../dist/scene/generated-scene-review.js';import {planSceneMotion,journeyAt,sceneActivityCount} from '../dist/scene/motion-plan.js';import {createGeneratedWorldSave} from '../dist/story/world-save.js';
-const initial=createNewWorld(42).review,world=advanceGeneratedBridgeReview(initial,1000,'automatic'),entrances=new Map(createGeneratedWorldSave(world).landHistory.events.map(e=>[e.objectId,e.placement.entrance]));
+import {decodeRecordPhysics} from '../dist/terrain/terrain-record-raster-v1.js';import {planSceneMotion,journeyAt,sceneActivityCount} from '../dist/scene/motion-plan.js';
+import {createCivilizationV2World,advanceCivilizationV2World} from '../dist/story/civilization-rule-v2.js';
+import {architectureProductionSession,observeGeneratedWorldSession} from '../dist/story/world-view.js';
+import {prepareWorldSaveV11} from '../dist/story/world-save-v11.js';
+const observeGeneratedSceneReview=(w,year,site)=>observeGeneratedWorldSession(architectureProductionSession(w),year,site);
+const initial=await createCivilizationV2World(42),world=await advanceCivilizationV2World(initial,1000,'automatic'),entrances=new Map((await prepareWorldSaveV11(world)).world.landHistory.events.map(e=>[e.objectId,e.placement.entrance]));
 test('purposeful journeys connect actual active homes and facilities through 2px walk windows',()=>{
  let trips=0,crossings=0;
  for(let site=0;site<3;site++){
@@ -23,8 +32,8 @@ test('unbuilt facilities and uninhabited landscapes create no invented activity'
  assert.equal(sceneActivityCount(0,3),0);assert.ok(sceneActivityCount(500,0)<sceneActivityCount(50000,3));
 });
 test('render planning, wall-clock sampling and old observations never change the save or civilization',()=>{
- const before=createGeneratedWorldSave(world),past=observeGeneratedSceneReview(world,100,0),p=planSceneMotion(past);for(const j of p.journeys)for(const seconds of [0,1,19,50,500])assert.deepEqual(journeyAt(j,seconds),journeyAt(j,seconds));
- assert.deepEqual(createGeneratedWorldSave(world),before);assert.deepEqual(observeGeneratedSceneReview(world,100,0),past);
+ const before=JSON.stringify(world),past=observeGeneratedSceneReview(world,100,0),p=planSceneMotion(past);for(const j of p.journeys)for(const seconds of [0,1,19,50,500])assert.deepEqual(journeyAt(j,seconds),journeyAt(j,seconds));
+ assert.equal(JSON.stringify(world),before);assert.deepEqual(observeGeneratedSceneReview(world,100,0),past);
  const j={homeId:'home',targetId:'field',purpose:'field',path:[[0,100],[1,100],[2,100]],speed:1,rest:2,phase:0};assert.deepEqual(journeyAt(j,0).point,[0,100]);assert.deepEqual(journeyAt(j,4).point,[2,100]);assert.deepEqual(journeyAt(j,10).point,[0,100]);assert.throws(()=>journeyAt(j,NaN));assert.throws(()=>journeyAt(j,-1));
 });
 test('returned walk arrays cannot poison subsequent route reuse or bridge-state changes',()=>{
@@ -32,10 +41,10 @@ test('returned walk arrays cannot poison subsequent route reuse or bridge-state 
  const broken={...o,snapshot:{...o.snapshot,objects:o.snapshot.objects.map(b=>b.kind==='bridge'?{...b,condition:'ruined'}:b)}};assert.notDeepEqual(planSceneMotion(broken).windows,expected);assert.deepEqual(planSceneMotion(o).windows,expected);
 });
 
-test('old placement policies and mirrored worlds keep every foot cell on clear ground or an intact bridge',()=>{
+test('three worlds, mirrored projections included, keep every foot cell on clear ground or an intact bridge',async()=>{
  let journeys=0,mirrored=0;
- for(const [seed,policy] of [[1,'terrain-placement-v1'],[21,'terrain-placement-v2'],[42,'terrain-placement-v3']]){
-  const w=advanceGeneratedBridgeReview(createNewWorld(seed,policy).review,1000,'automatic'),before=createGeneratedWorldSave(w);
+ for(const seed of [1,21,42]){
+  const w=seed===42?world:await advanceCivilizationV2World(await createCivilizationV2World(seed),1000,'automatic'),before=JSON.stringify(w);
   for(let site=0;site<3;site++){
    const o=observeGeneratedSceneReview(w,1000,site),p=planSceneMotion(o),r=decodeRecordPhysics(o.ground.terrain.sites[o.ground.site].physics),inside=(x,y,b)=>x>=b.x&&x<b.x+b.width&&y>=b.y&&y<b.y+b.depth;
    mirrored+=+p.mirror;
@@ -49,7 +58,7 @@ test('old placement policies and mirrored worlds keep every foot cell on clear g
     }
    }
   }
-  assert.deepEqual(createGeneratedWorldSave(w),before);
+  assert.equal(JSON.stringify(w),before);
  }
  assert.ok(journeys>0);assert.ok(mirrored>0,'exercise mirrored projections');
 });

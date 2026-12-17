@@ -1,0 +1,565 @@
+{
+ "issue": 164,
+ "note": "Inputs of the birth that stopped the D4a comparison model (seed 147, hardship-linked+decisions-d2b+episodes-all-d3e+indicators-d4a-x, year 4828, coast-inlet-10), taken by scripts/investigate-issue164.mjs from the tag issue40-d4-final (d9138f2). The air above the plot holds the standing envelopes listed; the terrain check found no water or bridge (every stage failed on a neighbour).",
+ "grammar": {
+  "policy": "architecture-policy-v1",
+  "seed": 147,
+  "shared": {
+   "roofFamily": "R04",
+   "eaves": "normal",
+   "pitch": "mid",
+   "ornaments": [
+    "O5",
+    "O8"
+   ]
+  },
+  "weights": {
+   "structure": {
+    "S01": 6,
+    "S02": 2,
+    "S03": 3,
+    "S04": 6,
+    "S05": 6,
+    "S06": 2,
+    "S07": 5
+   },
+   "foundation": {
+    "F1": 2,
+    "F2": 6,
+    "F3": 4,
+    "F4": 3,
+    "F5": 5
+   },
+   "roofMaterial": {
+    "thatch": 6,
+    "shingle": 6,
+    "slate": 2,
+    "tile": 12,
+    "plaster": 6
+   },
+   "window": {
+    "W1": 5,
+    "W2": 9,
+    "W3": 3,
+    "W4": 4,
+    "W5": 6,
+    "W6": 2
+   },
+   "entrance": {
+    "E1": 2,
+    "E2": 5,
+    "E3": 4,
+    "E4": 12,
+    "E5": 6,
+    "E6": 5
+   },
+   "palette": {
+    "P01": 5,
+    "P02": 6,
+    "P03": 5,
+    "P04": 5,
+    "P05": 5
+   },
+   "wall": {
+    "log": 2,
+    "plank": 4,
+    "wattle": 6,
+    "earth": 5,
+    "rammed": 5,
+    "rubble": 18,
+    "ashlar": 3,
+    "mixed": 4
+   }
+  }
+ },
+ "input": {
+  "tradition": {
+   "siteId": "coast-inlet",
+   "year": 0,
+   "inputs": {
+    "slope": 0,
+    "water": 419,
+    "rock": 0,
+    "forest": 204
+   },
+   "percentiles": {
+    "slope": 0,
+    "water": 921,
+    "rock": 0,
+    "forest": 663
+   },
+   "choices": {
+    "structure": "S06",
+    "wall": "mixed",
+    "foundation": "F4",
+    "roofMaterial": "shingle",
+    "window": "W5",
+    "entrance": "E4",
+    "palette": "P05"
+   },
+   "alternates": {
+    "window": "W1",
+    "roofMaterial": "tile"
+   },
+   "shared": {
+    "roofFamily": "R04",
+    "eaves": "normal",
+    "pitch": "high",
+    "ornaments": [
+     "O5",
+     "O8"
+    ]
+   }
+  },
+  "ref": {
+   "kind": "facility",
+   "siteId": "coast-inlet",
+   "id": "coast-inlet-10"
+  },
+  "source": {
+   "kind": "rebuilt",
+   "year": 4828,
+   "recordId": "4828-2943"
+  },
+  "use": "house",
+  "plot": {
+   "grade": 0,
+   "nearWater": false
+  },
+  "technologies": [
+   "masonry-arch"
+  ],
+  "scale": 3,
+  "inherit": {
+   "features": {
+    "roofFamily": "R04",
+    "eaves": "normal",
+    "pitch": "high",
+    "structure": "S06",
+    "wall": "mixed",
+    "foundation": "F4",
+    "roofMaterial": "shingle",
+    "window": "W5",
+    "entrance": "E4",
+    "palette": "P05",
+    "ornaments": [
+     "O5",
+     "O8"
+    ],
+    "storeys": 2
+   },
+   "mode": "old"
+  }
+ },
+ "plotRect": {
+  "x": 72,
+  "y": 120,
+  "width": 18,
+  "depth": 7
+ },
+ "decks": [],
+ "standing": [
+  {
+   "key": "H:coast-residential-00001",
+   "year": 360,
+   "rect": {
+    "x0": 56,
+    "x1": 73,
+    "y0": 142,
+    "y1": 148,
+    "ground": 156,
+    "excess": [
+     {
+      "x0": 56,
+      "x1": 73,
+      "y0": 142,
+      "y1": 145
+     }
+    ]
+   }
+  },
+  {
+   "key": "H:coast-residential-00002",
+   "year": 420,
+   "rect": {
+    "x0": 12,
+    "x1": 29,
+    "y0": 143,
+    "y1": 148,
+    "ground": 156,
+    "excess": [
+     {
+      "x0": 12,
+      "x1": 29,
+      "y0": 143,
+      "y1": 145
+     }
+    ]
+   }
+  },
+  {
+   "key": "H:coast-residential-00003",
+   "year": 480,
+   "rect": {
+    "x0": 1,
+    "x1": 21,
+    "y0": 127,
+    "y1": 128,
+    "ground": 136,
+    "excess": [
+     {
+      "x0": 1,
+      "x1": 21,
+      "y0": 127,
+      "y1": 128
+     }
+    ]
+   }
+  },
+  {
+   "key": "H:coast-residential-00004",
+   "year": 540,
+   "rect": {
+    "x0": 12,
+    "x1": 29,
+    "y0": 161,
+    "y1": 166,
+    "ground": 174,
+    "excess": [
+     {
+      "x0": 12,
+      "x1": 29,
+      "y0": 161,
+      "y1": 163
+     }
+    ]
+   }
+  },
+  {
+   "key": "H:coast-residential-00005",
+   "year": 600,
+   "rect": {
+    "x0": 36,
+    "x1": 53,
+    "y0": 160,
+    "y1": 166,
+    "ground": 174,
+    "excess": [
+     {
+      "x0": 36,
+      "x1": 53,
+      "y0": 160,
+      "y1": 163
+     }
+    ]
+   }
+  },
+  {
+   "key": "F:coast-inlet-6",
+   "year": 602,
+   "rect": {
+    "x0": 109,
+    "x1": 150,
+    "y0": 138,
+    "y1": 152,
+    "ground": 159,
+    "excess": []
+   }
+  },
+  {
+   "key": "H:coast-residential-00006",
+   "year": 660,
+   "rect": {
+    "x0": 60,
+    "x1": 77,
+    "y0": 164,
+    "y1": 170,
+    "ground": 178,
+    "excess": [
+     {
+      "x0": 60,
+      "x1": 77,
+      "y0": 164,
+      "y1": 167
+     }
+    ]
+   }
+  },
+  {
+   "key": "H:coast-residential-00007",
+   "year": 720,
+   "rect": {
+    "x0": 123,
+    "x1": 143,
+    "y0": 127,
+    "y1": 128,
+    "ground": 136,
+    "excess": [
+     {
+      "x0": 123,
+      "x1": 143,
+      "y0": 127,
+      "y1": 128
+     }
+    ]
+   }
+  },
+  {
+   "key": "H:coast-residential-00008",
+   "year": 780,
+   "rect": {
+    "x0": 116,
+    "x1": 133,
+    "y0": 164,
+    "y1": 170,
+    "ground": 178,
+    "excess": [
+     {
+      "x0": 116,
+      "x1": 133,
+      "y0": 164,
+      "y1": 167
+     }
+    ]
+   }
+  },
+  {
+   "key": "H:coast-residential-00009",
+   "year": 840,
+   "rect": {
+    "x0": 150,
+    "x1": 167,
+    "y0": 164,
+    "y1": 170,
+    "ground": 178,
+    "excess": [
+     {
+      "x0": 150,
+      "x1": 167,
+      "y0": 164,
+      "y1": 167
+     }
+    ]
+   }
+  },
+  {
+   "key": "H:coast-residential-00010",
+   "year": 900,
+   "rect": {
+    "x0": 90,
+    "x1": 107,
+    "y0": 164,
+    "y1": 170,
+    "ground": 178,
+    "excess": [
+     {
+      "x0": 90,
+      "x1": 107,
+      "y0": 164,
+      "y1": 167
+     }
+    ]
+   }
+  },
+  {
+   "key": "H:coast-residential-00011",
+   "year": 960,
+   "rect": {
+    "x0": 174,
+    "x1": 187,
+    "y0": 96,
+    "y1": 98,
+    "ground": 106,
+    "excess": [
+     {
+      "x0": 174,
+      "x1": 187,
+      "y0": 96,
+      "y1": 98
+     }
+    ]
+   }
+  },
+  {
+   "key": "F:coast-inlet-0",
+   "year": 4758,
+   "rect": {
+    "x0": 96,
+    "x1": 123,
+    "y0": 101,
+    "y1": 130,
+    "ground": 137,
+    "excess": [
+     {
+      "x0": 96,
+      "x1": 123,
+      "y0": 101,
+      "y1": 116
+     }
+    ]
+   }
+  },
+  {
+   "key": "F:coast-inlet-2",
+   "year": 4774,
+   "rect": {
+    "x0": 86,
+    "x1": 113,
+    "y0": 122,
+    "y1": 150,
+    "ground": 157,
+    "excess": [
+     {
+      "x0": 86,
+      "x1": 113,
+      "y0": 122,
+      "y1": 136
+     }
+    ]
+   }
+  },
+  {
+   "key": "F:coast-inlet-3",
+   "year": 4782,
+   "rect": {
+    "x0": 35,
+    "x1": 80,
+    "y0": 99,
+    "y1": 126,
+    "ground": 133,
+    "excess": []
+   }
+  },
+  {
+   "key": "F:coast-inlet-4",
+   "year": 4790,
+   "rect": {
+    "x0": 123,
+    "x1": 148,
+    "y0": 79,
+    "y1": 102,
+    "ground": 109,
+    "excess": [
+     {
+      "x0": 123,
+      "x1": 148,
+      "y0": 79,
+      "y1": 85
+     }
+    ]
+   }
+  },
+  {
+   "key": "F:coast-inlet-5",
+   "year": 4798,
+   "rect": {
+    "x0": 57,
+    "x1": 86,
+    "y0": 76,
+    "y1": 98,
+    "ground": 105,
+    "excess": [
+     {
+      "x0": 57,
+      "x1": 86,
+      "y0": 76,
+      "y1": 85
+     }
+    ]
+   }
+  },
+  {
+   "key": "F:coast-inlet-8",
+   "year": 4806,
+   "rect": {
+    "x0": 20,
+    "x1": 47,
+    "y0": 78,
+    "y1": 98,
+    "ground": 105,
+    "excess": [
+     {
+      "x0": 20,
+      "x1": 47,
+      "y0": 78,
+      "y1": 84
+     }
+    ]
+   }
+  },
+  {
+   "key": "F:coast-inlet-9",
+   "year": 4820,
+   "rect": {
+    "x0": 145,
+    "x1": 174,
+    "y0": 91,
+    "y1": 104,
+    "ground": 111,
+    "excess": []
+   }
+  }
+ ],
+ "recorded": {
+  "stages": [
+   {
+    "storeys": 2,
+    "roofFamily": "R04",
+    "eaves": "normal",
+    "pitch": "high",
+    "why": "neighbour",
+    "with": [
+     "F:coast-inlet-3@4782"
+    ]
+   },
+   {
+    "storeys": 2,
+    "roofFamily": "R04",
+    "eaves": "normal",
+    "pitch": "high",
+    "why": "neighbour",
+    "with": [
+     "F:coast-inlet-3@4782"
+    ]
+   },
+   {
+    "storeys": 2,
+    "roofFamily": "R04",
+    "eaves": "normal",
+    "pitch": "mid",
+    "why": "neighbour",
+    "with": [
+     "F:coast-inlet-3@4782"
+    ]
+   },
+   {
+    "storeys": 2,
+    "roofFamily": "R05",
+    "eaves": "normal",
+    "pitch": "mid",
+    "why": "neighbour",
+    "with": [
+     "F:coast-inlet-3@4782"
+    ]
+   },
+   {
+    "storeys": 2,
+    "roofFamily": "R05",
+    "eaves": "normal",
+    "pitch": "low",
+    "why": "neighbour",
+    "with": [
+     "F:coast-inlet-3@4782"
+    ]
+   }
+  ],
+  "hall4264": {
+   "x0": 31,
+   "x1": 84,
+   "y0": 107,
+   "y1": 126,
+   "ground": 133,
+   "excess": []
+  }
+ }
+}

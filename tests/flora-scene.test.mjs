@@ -103,7 +103,7 @@ test('B2d: plant drawing uses no random source and is not read by civilisation c
  for(const f of ['src/flora/flora-scene-v1.ts','src/flora/plant-sprites-v1.ts','src/scene/flora-draw.ts'])
   assert.doesNotMatch(readFileSync(f,'utf8'),/Math\.random|Date\.now|performance\.now|new Date/,f);
  const walk=d=>readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(d+'/'+e.name):[d+'/'+e.name]);
- for(const file of walk('src').filter(f=>/\/(story|irrigation|terrain|architecture|engine|environment|vegetation|climate)\//.test(f)&&!f.endsWith('world-session.ts')))
+ for(const file of walk('src').filter(f=>/\/(story|irrigation|terrain|architecture|engine|environment|vegetation|climate)\//.test(f)&&!f.endsWith('world-view.ts')))
   assert.doesNotMatch(readFileSync(file,'utf8'),/flora\/(flora-scene-v1|plant-sprites-v1)|scene\/flora-draw/,file+' must not read plant drawing');
 });
 

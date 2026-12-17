@@ -19,7 +19,9 @@ import {projectHousingBlock} from '../scene/composition.js';
 import type {RecordRaster} from '../terrain/terrain-record-raster-v1.js';
 import {drawArchitecture,type ArchitectureSize} from './draw-v1.js';
 import {drawMiniature} from './miniature-v1.js';
-import type {ArchitectureSpec,PartialSpec,Use} from './vocab-v1.js';
+import type {PartialSpec,Use} from './vocab-v1.js';
+// Issue #164 (D5-3b-2, Human decision Q6): the minimal form has one definition, shared with the birth grammar.
+export {minimalForm} from './minimal-form-v1.js';
 
 export const ENVELOPE_ID='architecture-envelope-v2';
 export const DEPTH_BAND=6;
@@ -44,18 +46,11 @@ export function facilityAirspace(spec:Spec,plot:Plot,civic?:'great-hall'|'courty
 }
 /** The block as it stands right after the construction (parts [0, to)). */
 export function housingAirspace(spec:Spec,block:Parameters<typeof projectHousingBlock>[0]):AirspaceRect {
- const composed=projectHousingBlock(block,true);
+ const composed=projectHousingBlock(block);
  const b=bounds(g=>{for(const p of composed.roofParts)drawMiniature({rect:(x,y,w,h)=>g.rect(x,y,w,h)},spec,p.x,p.y,p.depth);});
  return above(b,block.footprint,block.footprint.y+block.footprint.depth);
 }
 
-/** The last fallback stage's form for the same spec (roof only changes; walls and foundation stay). */
-export function minimalForm<T extends Spec>(spec:T):T {
- // D5: a second storey of a non-hall building is added by the town's scale, not guaranteed by the plot: it is tested
- return {...spec,roofFamily:'R05',eaves:'normal',pitch:'low',...(spec.roofMaterial==='thatch'?{roofMaterial:'shingle'}:{}),
-  ...((spec.storeys??1)>1&&spec.use!=='hall'?{storeys:1}:{}),
-  ...(spec.entrance==='E3'?{entrance:spec.foundation==='F5'?'E5':'E1'}:{})};
-}
 /** Adds the excess pieces of `rect` over `baseline` (left, right, then top strip over the baseline span). */
 export function withExcess(rect:AirspaceRect,baseline:AirspaceRect):AirspaceRect {
  const pieces:{x0:number;x1:number;y0:number;y1:number}[]=[],push=(x0:number,x1:number,y0:number,y1:number)=>{if(x1>x0&&y1>y0)pieces.push({x0,x1,y0,y1});};
@@ -91,4 +86,3 @@ export function airspaceConflict(e:AirspaceRect,ctx:AirspaceContext):string|null
  }
  return null;
 }
-export type {ArchitectureSpec};

@@ -6,15 +6,14 @@ import {once} from 'node:events';
 import {chromium} from 'playwright';
 import {createNewArchitectureWorld} from '../../dist/story/new-world.js';
 import {advanceArchitectureWorld} from '../../dist/architecture/production-v1.js';
-import {architectureProductionSession,prepareWorldSessionSave} from '../../dist/story/world-session.js';
-import {encodeWorldSave} from '../../dist/story/world-storage.js';
+import {prepareCheckedWorldSave} from '../../dist/story/production-storage.js';
 
 const port=process.env.FLORA_SCENE_TEST_PORT??'5241',origin='http://127.0.0.1:'+port;
 let server,browser,saves;
 test.before(async()=>{
  // A boreal world with mirrored and unmirrored sites, a busy town and a tree-less tundra.
  saves=[];for(const [seed,years] of [[18,1000],[4,400]])
-  saves.push((await encodeWorldSave(await prepareWorldSessionSave(architectureProductionSession(await advanceArchitectureWorld((await createNewArchitectureWorld(seed)).architecture,years,'automatic'))))).json);
+  saves.push((await prepareCheckedWorldSave(await advanceArchitectureWorld((await createNewArchitectureWorld(seed)).architecture,years,'automatic'))).stored);
  server=spawn(process.execPath,['scripts/serve.mjs'],{env:{...process.env,PORT:port},stdio:['ignore','pipe','inherit']});
  await once(server.stdout,'data',{signal:AbortSignal.timeout(10000)});
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
@@ -26,15 +25,17 @@ const page=async t=>{const p=await browser.newPage();t.after(()=>p.close());cons
 test('B2d: plants cover a structure only when rooted in front of its ground line; static and moving views agree',async t=>{
  const p=await page(t);
  const result=await p.evaluate(async saves=>{
-  const {decodeWorldSave}=await import('/story/world-storage.js'),S=await import('/story/world-session.js'),D=await import('/scene/draw-generated-review.js');
+  // D5-2a (§25): opened through the production reader (v11) and drawn through the world view
+  const {openWorldSaveText}=await import('/story/production-storage.js'),{restoreWorldSaveV11}=await import('/story/world-save-v11.js'),S=await import('/story/world-view.js'),D=await import('/scene/draw-generated-review.js');
   const F=await import('/scene/flora-draw.js'),P=await import('/flora/flora-scene-v1.js'),R=await import('/terrain/owned-record-physics.js'),M=await import('/scene/motion-frame.js');
   const px=c=>c.getContext('2d').getImageData(0,0,320,180).data,rows=[];
   for(const json of saves){
-   const session=S.restoreWorldSession(await decodeWorldSave(json)),painter=S.worldStructurePainter(session),year=session.state.year;
+   const open=async json=>S.architectureProductionSession(restoreWorldSaveV11(await openWorldSaveText(json)));
+   const session=await open(json),painter=S.worldStructurePainter(session),year=session.state.year;
    for(let si=0;si<3;si++){
     const o=S.observeGeneratedWorldSession(session,year,si),paint=D.withoutLandscapePlants(D.projectScenePaint(o)),mirror=o.ground.terrain.sites[o.ground.site].render.mirrorX===true;
     const frame=document.createElement('canvas');S.drawWorldSession(frame,session,year,si);
-    const again=document.createElement('canvas');S.drawWorldSession(again,S.restoreWorldSession(await decodeWorldSave(json)),year,si);
+    const again=document.createElement('canvas');S.drawWorldSession(again,await open(json),year,si);
     // The live structure layer (with this year's roof snow, Issue #36 D2) as prepared for the moving view.
     const structures=M.prepareSceneMotion(o,painter).structures;
     const lines=F.structureGroundLines(o,paint.presentation,D.sceneStructureDrawer(paint,painter)),f=painter.flora(o);

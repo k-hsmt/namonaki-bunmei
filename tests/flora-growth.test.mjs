@@ -7,7 +7,8 @@ import {describeFloraPatch,FLORA_SITES} from '../dist/flora/local-flora-v1.js';
 import {floraSiteAt,deviationAt,ceilingStage,allowedStage,stageOfAge,DECLINE_YEARS,TOLERANCE_JITTER} from '../dist/flora/flora-growth-v1.js';
 import {createNewArchitectureWorld} from '../dist/story/new-world.js';
 import {advanceArchitectureWorld} from '../dist/architecture/production-v1.js';
-import {architectureProductionSession,observeGeneratedWorldSession,worldFloraAt,prepareWorldSessionSave} from '../dist/story/world-session.js';
+import {architectureProductionSession,observeGeneratedWorldSession,worldFloraAt} from '../dist/story/world-view.js';
+import {saveSession} from './helpers/world-save-v11.mjs';
 
 const find=f=>{for(let s=1;s<5000;s++)if(f(generateClimateBaseline(s)))return s;throw Error('no seed');};
 const seeds={desert:find(c=>c.dominantBiome==='desert'&&!c.transition),tundra:find(c=>c.dominantBiome==='tundra'&&!c.transition),forest:find(c=>c.dominantBiome==='temperate_forest'&&!c.transition)};
@@ -67,19 +68,23 @@ test('B2c: the ceiling follows climate, habitat and potential',()=>{
  assert.ok(TOLERANCE_JITTER>0&&TOLERANCE_JITTER<=10);
 });
 
-test('B2c: same world and year give the same flora, however the years were advanced; saves are unchanged by B2c',async()=>{
+test('B2c: same world and year give the same flora, however the years were advanced',async()=>{
  const split=architectureProductionSession(await advanceArchitectureWorld((await advanceArchitectureWorld((await createNewArchitectureWorld(seeds.forest)).architecture,150,'automatic')),250,'automatic'));
  assert.equal(year(split),year(worlds.forest));
  for(const y of [0,120,year(split)])for(let i=0;i<3;i++)assert.deepEqual(worldFloraAt(split,y,i),worldFloraAt(worlds.forest,y,i),'year '+y+' site '+i);
- const packet=await prepareWorldSessionSave(worlds.forest);
- assert.deepEqual(Object.keys(packet).sort(),['climate','flora','format','schemaVersion','version','world'],'B2c adds no save field');
- assert.equal(packet.schemaVersion,3,'schemaVersion 3 is Issue #29 S1 (confirmed metric history), not B2c');
+});
+
+// D5-1b: split from the test above; the save half waits for v11.
+test('B2c: saves are unchanged by B2c',async()=>{
+ const packet=await saveSession(worlds.forest);
+ assert.deepEqual(Object.keys(packet).sort(),['civilizationRule','derivedHashes','format','interaction','payloadHash','schemaVersion','version','world'],'B2c adds no save field (v11, D5-3a)');
+ assert.deepEqual(Object.keys(packet.derivedHashes).sort(),['architecture','climate','flora','rule'],'the flora is rebuilt and checked by its hash');
 });
 
 test('B2c: the growth module uses no random source and is not read by civilisation code',()=>{
  const text=readFileSync(new URL('../src/flora/flora-growth-v1.ts',import.meta.url),'utf8');
  assert.doesNotMatch(text,/Math\.random|Date\.now|performance\.now|new Date/);
  const walk=d=>readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(d+'/'+e.name):[d+'/'+e.name]);
- for(const file of walk('src').filter(f=>/\/(story|irrigation|terrain|architecture|engine|environment|vegetation)\//.test(f)&&!f.endsWith('world-session.ts')))
+ for(const file of walk('src').filter(f=>/\/(story|irrigation|terrain|architecture|engine|environment|vegetation)\//.test(f)&&!f.endsWith('world-view.ts')))
   assert.doesNotMatch(readFileSync(file,'utf8'),/flora\/flora-growth-v1/,file+' must not read plant growth (appearance only)');
 });

@@ -1,6 +1,6 @@
 /** Frozen wire and past-only environment projection. No trend producer imports. */
 import {wireObject,sameWire} from '../story/generated-state-review.js';
-import {lastObservedYear} from '../story/engine.js';
+import {lastObservedYear} from '../story/civilization-state-read.js';
 import type {GeneratedFacilityReview} from '../story/generated-facility-review.js';
 import {validateVegetationHistory,vegetationSites,vegetationPatchPlot,vegetationOverlap,vegetationStage,freezeVegetation,type VegetationHistory,type VegetationPatchView} from '../vegetation/history-v1.js';
 import {landUseEvents,environmentRunner,initialEnvironment,waterBuffers,moistureAt,type EnvironmentHistory,type CoupledVegetation,type EnvironmentState,type EnvironmentView} from './model-v1.js';

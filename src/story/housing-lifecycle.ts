@@ -18,6 +18,8 @@ export interface HousingLifecycleInput {
  readonly coverage:number;
  readonly shortageYears:number;
  readonly hazard?:{readonly id:string;readonly kind:string};
+ /** Issue #40 D4c-2 (review-only): the demand condition of an underused block's reoccupation. Production passes none. */
+ readonly reoccupy?:(block:ResidentialBlock)=>boolean;
 }
 export interface HousingLifecycleProposal {
  readonly kind:HousingEventKind;
@@ -75,6 +77,8 @@ export function proposeHousingLifecycle(input:HousingLifecycleInput):HousingLife
   }else if(block.use==='underused'){
    if(elapsed>=8&&coverage<.76&&shortageYears>=9)
     return transition('vacated',{...block,use:'vacant'},'prolonged-shortage');
+   if(input.reoccupy&&elapsed>=8&&coverage>=.92&&shortageYears===0&&population>=900&&input.reoccupy(block))
+    return transition('reoccupied',{...block,use:'occupied'},'reoccupation');
   }else if(block.use==='occupied'){
    if(elapsed>=12&&coverage<.85&&shortageYears>=5)
     return transition('underused',{...block,use:'underused'},'prolonged-shortage');

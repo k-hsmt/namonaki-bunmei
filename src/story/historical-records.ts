@@ -12,10 +12,10 @@
  * - `presence` is D1's part of the D0 §3 vocabulary. Whether a recorded target can be picked in the landscape
  *   (`visible` / `recorded-hidden`) needs the drawn pixels and is decided in D2, not here.
  */
-import {lastObservedYear,type RecordEntry} from './engine.js';
+import {lastObservedYear,type RecordEntry} from './civilization-state-read.js';
 import {housingAt,type HousingHistory,type HousingEventKind,type ResidentialBlock} from './housing-history.js';
 import type {ChannelEvent,ChannelEventKind,ChannelStatus} from '../irrigation/review-types-v1.js';
-import type {ArchitectureGeneratedSession} from './world-session.js';
+import type {ArchitectureGeneratedSession} from './world-view.js';
 
 export type HistoricalSiteId='river-bank'|'hill-side'|'coast-inlet';
 export const historicalSiteIds:readonly HistoricalSiteId[]=Object.freeze(['river-bank','hill-side','coast-inlet']);
@@ -33,7 +33,7 @@ export type HistoricalTargetRef=
 export type HistoricalPresence='recorded'|'not-yet-built'|'unknown'|'unsupported';
 export type HistoricalSourceKind='building-change'|'bridge-record'|'housing-event'|'waterway-event';
 export type HistoricalChangeKind=
- |'built'|'expanded'|'underused'|'vacated'|'damaged'|'ruined'|'abandoned'|'repaired'|'reused'
+ |'built'|'expanded'|'underused'|'vacated'|'damaged'|'ruined'|'abandoned'|'repaired'|'reused'|'reoccupied'
  |'maintained'|'paused'|'resumed'|'backfilled'
  /** A recorded state change of a facility / bridge that no chronicle entry confirms the reason of. */
  |'condition';
@@ -111,7 +111,7 @@ const facilityConditions:Readonly<Record<string,string>>={intact:'建ってい�
 const bridgeConditions:Readonly<Record<string,string>>={intact:'渡ることができる',damaged:'損傷して渡れない',ruined:'廃墟となり渡れない'};
 const waterwayConditions:Readonly<Record<ChannelStatus,string>>={active:'水が流れている',idle:'休止している',damaged:'傷み、水が止まっている',abandoned:'放棄されている',retired:'埋め戻されている'};
 const facilityLabels:Readonly<Record<string,string>>={built:'建設',damaged:'損傷',abandoned:'使われなくなり廃墟となる',repaired:'修繕',reused:'再利用'};
-const housingLabels:Readonly<Record<HousingEventKind,string>>={built:'建設',expanded:'増築',underused:'利用が減る',vacated:'空き家になる',damaged:'損傷',ruined:'廃墟となる',repaired:'修繕',reused:'再利用'};
+const housingLabels:Readonly<Record<HousingEventKind,string>>={built:'建設',expanded:'増築',underused:'利用が減る',vacated:'空き家になる',damaged:'損傷',ruined:'廃墟となる',repaired:'修繕',reused:'再利用',reoccupied:'人が戻る'};
 const waterwayLabels:Readonly<Record<ChannelEventKind,string>>={built:'築造',maintained:'維持',paused:'休止',resumed:'再開',damaged:'損傷',repaired:'修繕',abandoned:'放棄',backfilled:'埋め戻し'};
 /** A building record's kind and the condition it must leave (as checked for bridges by the bridge ledger). */
 const buildingRecordKinds:Readonly<Record<string,{kind:HistoricalChangeKind;condition:string}>>={

@@ -1,6 +1,6 @@
 /** Wall-clock paint only. The world, its RNG and its persisted history are read-only. */
-import type {WorldSession} from '../story/world-session.js';
-import {drawWorldSession,observeGeneratedWorldSession,worldStructurePainter} from '../story/world-session.js';
+import type {WorldSession} from '../story/world-view.js';
+import {drawWorldSession,observeGeneratedWorldSession,worldStructurePainter} from '../story/world-view.js';
 import {type GeneratedSceneObservation} from './generated-scene-review.js';
 import {drawGeneratedSceneReview,type GeneratedStructurePainter} from './draw-generated-review.js';
 import {prepareSceneMotion,drawSceneMotion,sceneMotionVisualKey,type PreparedSceneMotion} from './motion-frame.js';
@@ -61,9 +61,15 @@ export class SceneMotionPlayer {
   if(world.mode==='generated'){
    const observation=observeGeneratedWorldSession(world,year,site),painter=worldStructurePainter(world),key=sceneMotionVisualKey(observation)+(painter?.flora?(f=>JSON.stringify([f.views.map(v=>v?.stage??-1),f.season??null]))(painter.flora(observation)):'')
     // Issue #38 D2: the animals follow the exact year (population, plots, plants); never reuse an earlier year's animals
-    +(painter?.faunaKey?.(observation)??'');
+    +(painter?.faunaKey?.(observation)??'')
+    // Issue #40 D5-3c-2 (R1): the painter's year state (births, building timelines, weathering, reclaimed ground)
+    +'\u0000'+(painter?.layerKey?.(year)??'');
    const season=painter?.flora?.(observation).season??null,previous=this.season,from=this.prepared;
-   if(this.terrain!==observation.ground.terrain||this.visualKey!==key||(this.painter===undefined)!==(painter===undefined)){this.stopClock();this.prepared=null;}
+   // Issue #40 D5-3c-2 (R1): the prepared layers are kept across years of one world while its terrain revision and every
+   // input of the layers are unchanged. A resolved terrain is a new object each year; its lineage is its initial record
+   // (a new world, a restored save or another world with the same seed has another one) and its revision is in the key.
+   const terrain=observation.ground.terrain.format==='resolved-terrain-at-year'?observation.ground.terrain.initial:observation.ground.terrain;
+   if(this.terrain!==terrain||this.visualKey!==key||(this.painter===undefined)!==(painter===undefined)){this.stopClock();this.prepared=null;}
    this.season=season;
    // The old phase is drawn for the NEW year (never the previous year's buildings: D0 §7).
    if(seasonTransitionMs>0&&painter&&season&&previous&&from&&previous.phase!==season.phase&&site===this.site&&year>this.year&&this.control.checked&&!this.media.matches&&!document.hidden){
@@ -71,10 +77,13 @@ export class SceneMotionPlayer {
    }else this.pendingTransition=null;
    // A painter draws fixed birth styles; a new building already changes the visual key, so layers are reused as before.
    this.painter=painter;
-   this.terrain=observation.ground.terrain;this.visualKey=key;this.observation=observation;this.snapshot=observation.snapshot;
+   this.terrain=terrain;this.visualKey=key;this.observation=observation;this.snapshot=observation.snapshot;
   }else{this.stopClock();this.prepared=null;this.visualKey=null;this.terrain=null;this.observation=null;this.painter=undefined;this.season=null;this.pendingTransition=null;this.snapshot=drawWorldSession(this.canvas,world,year,site);}
   this.world=world;this.year=year;this.site=site;
-  this.configure();return this.snapshot;
+  // Issue #40 D5-3c-2d (design §15.4): a failed preparation or drawing is not "shown"; the same world, year and site
+  // shown again prepares and draws it (layers already prepared for it are kept).
+  try{this.configure();}catch(error){this.year=-1;throw error;}
+  return this.snapshot;
  }
  dispose(){this.disposed=true;this.stopClock();this.control.removeEventListener('change',this.change);this.media.removeEventListener('change',this.configure);document.removeEventListener('visibilitychange',this.visibility);this.prepared=null;this.transition=null;this.pendingTransition=null;this.observation=null;this.world=null;this.snapshot=null;this.terrain=null;this.visualKey=null;}
 }

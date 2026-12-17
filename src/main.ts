@@ -1,17 +1,17 @@
 import {environmentLabel} from './environment/presentation-v1.js';
 import {SceneMotionPlayer} from './scene/motion-player.js';
-import {lastObservedYear,ensureMemory,legacyNames} from './story/engine.js';
-import {findWorldSave,storeWorldSave,decodeWorldSave,higherPriorityWorldSaveKeys} from './story/world-storage.js';
-import {restoreWorldSession,prepareWorldSessionSave,enableWorldEconomicCoupling,enableWorldTerrainDevelopment,worldTerrainDevelopmentAtYear,enableWorldIrrigation,improveWorldGrowth,improveWorldEnvironment,slowWorldClimate,advanceWorldSessionAsync,chooseWorldSessionAsync,observeWorldSession,drawWorldSession,worldArchitectureChronicle,worldStreetscapeAt,type WorldSession} from './story/world-session.js';
-import {serializeWorldSave,PreClimateWorldError,OutdatedWorldSaveError} from './story/world-save.js';
-/** Issue #47 B2a: saves from before the climate record (v9) are kept but not opened. */
-const preClimateNote='以前の版（気候の記録がない世界）の保存です。この版では開けません。保存値はそのまま残しています。新しい文明を作ってください。';
-/** Issue #47 B2b: saves of an earlier version of the current format (v10 before the flora record). */
-const outdatedNote='以前の版の保存です。この版では開けません。保存値はそのまま残しています。新しい文明を作ってください。';
-const unopenableNote=(error:unknown):string|null=>error instanceof PreClimateWorldError?preClimateNote:error instanceof OutdatedWorldSaveError?outdatedNote:null;
+import {lastObservedYear,memoryOf,legacyNames} from './story/civilization-state-read.js';
+import {inspectWorldSlots,openWorldSaveText,prepareCheckedWorldSave,writeCheckedWorldSave,currentSlotOpens,rawSlotFile,deleteOldSlots,OldWorldSaveError,WorldSaveTooLargeError,WORLD_SAVE_V11_KEY} from './story/production-storage.js';
+import {restoreWorldSaveV11} from './story/world-save-v11.js';
+import {askSaveDialog,sizeLabel} from './ui/save-dialog.js';
+import {associationsE1,e1RoleOf} from './story/association-e1.js';
+import {e1BackgroundView} from './ui/e1-background-model.js';
+import {E1BackgroundPanel,e1EntryButton} from './ui/e1-background-panel.js';
+import {HistoryText,presentPending,housingChangeLabel,HISTORY_TEXT} from './ui/history-text.js';
+import {architectureProductionSession,worldTerrainDevelopmentAtYear,advanceWorldSessionAsync,chooseWorldSessionAsync,observeWorldSession,drawWorldSession,worldArchitectureChronicle,worldStreetscapeAt,type WorldSession} from './story/world-session.js';
 import type {RecordEntry} from './story/engine.js';
 import {siteAt} from './story/settlement-history.js';
-import {practiceNames} from './story/society.js';
+import {practiceNames} from './story/society-names.js';
 import {civilizationStatusView,metricSeries,seriesRuns,reduceSeries,metricScale,recordMarkers,graphWindow,yearAtFraction,formatMetricValue,metricLabels,type GraphRange} from './story/civilization-status-view.js';
 import {observeCivilizationMetrics,type CivilizationMetricKey} from './story/civilization-metrics.js';
 import {historicalSourceOf,historicalSubjectAt,historicalTargetsAt,historicalSiteIds,sameHistoricalTarget,type HistoricalTargetRef,type HistoricalSubject} from './story/historical-records.js';
@@ -66,7 +66,18 @@ function scheduleChoice(){
 }
 
 let viewedYear:number|null=null;
-function stop(){clearChoiceTimer();if(timer!==null){clearInterval(timer);timer=null;}el('play').textContent='自動で見守る ▷';if(throttledRender!==null)render();}
+/**
+ * Issue #40 D5-3c-2 (R4): a stop during a year's computation is accepted at once. The timers and the queued next run stop,
+ * the year being computed is completed and adopted as before (never a mid-year state, never a discarded result), and only
+ * then is automatic progress shown as stopped (setBusy(false)); until then the button says the stop was accepted. A step
+ * whose computation has not begun yet (its feedback still being painted) is not computed (forward()). Nothing
+ * is drawn on acceptance: the operation in progress draws the confirmed year when it ends.
+ */
+let stopping=false;
+const PLAY_LABEL='自動で見守る ▷',STOP_ACCEPTED_LABEL='停止を受け付けました（この年を確定して止まります）';
+function stop(){clearChoiceTimer();const running=timer!==null;if(running){clearInterval(timer!);timer=null;}
+ if(busy&&(running||stopping)){stopping=true;el('play').textContent=STOP_ACCEPTED_LABEL;(el('play') as HTMLButtonElement).disabled=true;return;}
+ el('play').textContent=PLAY_LABEL;if(throttledRender!==null)render();}
 function start(){if(timer!==null)clearInterval(timer);timer=setInterval(forward,speedDelays[speedInput.value]??850);el('play').textContent='自動進行を停止 Ⅱ';scheduleChoice();}
 function chapter(entries:RecordEntry[]){
  const has=(title:string)=>entries.some(e=>e.title===title);
@@ -78,6 +89,31 @@ function chapter(entries:RecordEntry[]){
 }
 function format(v:number){return new Intl.NumberFormat('ja-JP').format(Math.round(v));}
 function inspect(year:number,record?:RecordEntry){stop();graphCandidate=null;viewedYear=year;active=record??[...state.history].reverse().find(e=>e.year<=year)??state.history[0]!;render();document.querySelector('.paper')!.scrollIntoView({behavior:'smooth',block:'start'});}
+/**
+ * Issue #40 D5-2b-2 (design §33): 「この記録の背景」. The entry is decided without E1 (e1RoleOf); E1 at the observed year is
+ * derived only when the panel opens, and dropped with it. Following a record goes through inspect() (its year becomes
+ * the observed year). Opening stops automatic progress, as inspect() does; any later change of world or year closes it.
+ */
+let observedYear=0;
+const e1Panel=new E1BackgroundPanel(id=>{const r=state.history.find(x=>x.id===id);if(r)inspect(r.year,r);});
+const recordById=(id:string)=>state.history.find(r=>r.id===id);
+/**
+ * Issue #40 D5-2c-2: the display wording (ui/history-text). The lookups live for one state and one length of its history
+ * (a new state or a new record makes a new one); nothing of it is stored, and the records stay as they were generated.
+ */
+let drawing:{state:object;length:number;text:HistoryText}|null=null;
+function historyText():HistoryText{
+ if(!drawing||drawing.state!==state||drawing.length!==state.history.length)drawing={state,length:state.history.length,text:new HistoryText(state.history,state.housing?.events)};
+ return drawing.text;
+}
+function openBackground(recordId:string,opener:HTMLElement){
+ stop();const y=observedYear;
+ const text=historyText(),view=e1BackgroundView(associationsE1(state,y),recordId,state.history,lastObservedYear(state),r=>text.title(r));if(!view)return;
+ e1Panel.show(view,{state,year:y,entryKey:opener.dataset.e1Entry!,opener});
+}
+function e1Entry(key:string,record:RecordEntry,y:number,lookup:(id:string)=>RecordEntry|undefined):HTMLButtonElement|null {
+ return e1RoleOf(record,y,lookup)?e1EntryButton(key,b=>openBackground(record.id,b)):null;
+}
 /**
  * Issue #36 D3 (Human decisions after D1c): a step to a later confirmed year blends a changed season over 250 ms; at the
  * fast and rapid speeds the whole observation (scene and year label together) is redrawn at most every 1400 ms, showing
@@ -133,7 +169,7 @@ function renderGraph(y:number,confirmedYear:number){
   else plot.append(svg('path',{d:drawn.map((p,i)=>`${i?'L':'M'}${x(p.year).toFixed(1)} ${yv(p.value).toFixed(1)}`).join(''),class:'line'}));}
  // Chronicle records marked important, grouped per 4px column so every marker stays visible.
  const groups=new Map<number,{year:number;count:number;titles:string[]}>();
- for(const m of recordMarkers(state,win.from,win.to)){const col=Math.round(x(m.year)/4);const g=groups.get(col);if(g){g.count+=m.count;g.titles.push(...m.records.map(r=>`${m.year}年 ${r.title}`));}else groups.set(col,{year:m.year,count:m.count,titles:m.records.map(r=>`${m.year}年 ${r.title}`)});}
+ for(const m of recordMarkers(state,win.from,win.to)){const col=Math.round(x(m.year)/4);const g=groups.get(col);if(g){g.count+=m.count;g.titles.push(...m.records.map(r=>`${m.year}年 ${historyText().title(r)}`));}else groups.set(col,{year:m.year,count:m.count,titles:m.records.map(r=>`${m.year}年 ${historyText().title(r)}`)});}
  for(const g of groups.values()){const mark=svg('line',{x1:x(g.year),x2:x(g.year),y1:PLOT.bottom+3,y2:PLOT.bottom+11,class:'marker','data-year':g.year});mark.append(svg('title',{},`記録 ${g.count}件：${g.titles.slice(0,3).join('、')}${g.titles.length>3?' ほか':''}`));plot.append(mark);}
  const pin=(year:number,cls:string)=>{if(year<win.from||year>win.to)return;const o=observeCivilizationMetrics(state,year);plot.append(svg('line',{x1:x(year),x2:x(year),y1:PLOT.top,y2:PLOT.bottom,class:cls}));if(o)plot.append(svg('circle',{cx:x(year),cy:yv(o[key]),r:3.5,class:cls+'-point'}));};
  pin(y,'observed');if(graphCandidate!==null&&graphCandidate!==y)pin(graphCandidate,'candidate');
@@ -144,7 +180,7 @@ function renderGraph(y:number,confirmedYear:number){
  const input=el('civ-graph-year') as HTMLInputElement;input.max=String(confirmedYear);if(document.activeElement!==input)input.value=String(graphCandidate??y);
  const c=graphCandidate,candidateLine=el('civ-graph-candidate');
  if(c===null)candidateLine.textContent='マウスではグラフを押した年へ移動します。タッチや年の入力では、候補を選んでから「この年を観測」で移動します。';
- else {const o=observeCivilizationMetrics(state,c),records=state.history.filter(r=>r.year===c&&r.important);candidateLine.textContent=`候補：世界暦 ${format(c)}年 · ${o?formatMetricValue(key,o[key]):'記録なし'}${records.length?` · この年の記録 ${records.length}件：${records.slice(0,2).map(r=>r.title).join('、')}`:''}`;}
+ else {const o=observeCivilizationMetrics(state,c),records=state.history.filter(r=>r.year===c&&r.important);candidateLine.textContent=`候補：世界暦 ${format(c)}年 · ${o?formatMetricValue(key,o[key]):'記録なし'}${records.length?` · この年の記録 ${records.length}件：${records.slice(0,2).map(r=>historyText().title(r)).join('、')}`:''}`;}
 }
 /** The common entry of graph observation: a confirmed year only; stops automatic progress; does not scroll. */
 /** `record` (Issue #39 D3): the chronicle entry to show for that year, when the caller knows the exact one. */
@@ -257,18 +293,21 @@ function renderInspector(y:number,siteIndex:number){
   // D3: each confirmed change opens its own year through the common observation entry (#29), with its chronicle entry
   const records=new Map(state.history.map(r=>[r.id,r]));
   for(const c of s.history){const li=document.createElement('li'),text=document.createElement('div'),time=document.createElement('time');time.textContent=`世界暦 ${format(c.year)}年`;
-   text.append(time,document.createTextNode(`${c.label} · ${c.condition}`));li.append(text);
+   const label=c.sourceKind==='housing-event'?housingChangeLabel(c.kind,c.label):c.label;
+   text.append(time,document.createTextNode(`${label} · ${c.condition}`));li.append(text);
    const record=c.linkedChronicleId?records.get(c.linkedChronicleId):undefined;
-   if(record){const note=document.createElement('span');note.className='chronicle';note.textContent=`年代記：${record.title}`;text.append(note);}
+   if(record){const note=document.createElement('span');note.className='chronicle';note.textContent=`年代記：${historyText().title(record)}`;text.append(note);}
    const here=c.year===y,go=document.createElement('button');go.type='button';go.className='textbutton inspector-go';go.dataset.source=c.sourceId;
    go.textContent=here?'この年を観測中':'この年の風景を見る';
    // aria-disabled, not disabled: the row just moved to keeps the keyboard focus
    go.setAttribute('aria-disabled',String(here||busy));
-   go.setAttribute('aria-label',here?`世界暦${c.year}年を観測中`:`世界暦${c.year}年の風景を見る（${c.label}）`);
+   go.setAttribute('aria-label',here?`世界暦${c.year}年を観測中`:`世界暦${c.year}年の風景を見る（${label}）`);
    go.onclick=()=>{if(busy||c.year===y)return;observeYear(c.year,record);
     // keep the keyboard where it was: the same change's row, rebuilt for the new year
     (document.querySelector(`#inspector-history button[data-source="${CSS.escape(c.sourceId)}"]`) as HTMLButtonElement|null)?.focus();};
-   li.append(go);ol.append(li);}
+   li.append(go);
+   const entry=record?e1Entry(`inspector:${c.sourceId}`,record,y,id=>records.get(id)):null;if(entry)li.append(entry);
+   ol.append(li);}
  }
  const records=historicalTargetsAt(source,siteId,y),shownList=el('inspector-visible'),hiddenList=el('inspector-hidden');shownList.replaceChildren();hiddenList.replaceChildren();
  for(const s of records){const b=textButton(s.title+(s.presence==='unsupported'?'（結び付け不可）':''),Boolean(selected&&sameHistoricalTarget(s.ref,selected)),()=>selectTarget(s.ref));(visible(s.ref)?shownList:hiddenList).append(b);}
@@ -302,7 +341,7 @@ function renderCompare(y:number){
  const full=selected?historicalSubjectAt(source,selected,confirmed):null;events.hidden=!full||full.presence!=='recorded';
  if(full&&full.presence==='recorded'){
   const options:[number,string][]=[];const years=new Set(full.history.map(h=>h.year));
-  for(const h of full.history){if(h.year-1>=0&&!years.has(h.year-1))options.push([h.year-1,`世界暦 ${format(h.year-1)}年 · ${h.label}の前年`]);options.push([h.year,`世界暦 ${format(h.year)}年 · ${h.label}`]);}
+  for(const h of full.history){const label=h.sourceKind==='housing-event'?housingChangeLabel(h.kind,h.label):h.label;if(h.year-1>=0&&!years.has(h.year-1))options.push([h.year-1,`世界暦 ${format(h.year-1)}年 · ${label}の前年`]);options.push([h.year,`世界暦 ${format(h.year)}年 · ${label}`]);}
   const key=JSON.stringify(options);
   if(select.dataset.key!==key){select.dataset.key=key;select.replaceChildren(new Option(`（${full.name}の記録から選ぶ）`,''),...options.map(([v,t])=>new Option(t,String(v))));}
   select.value=options.some(([v])=>v===c.comparison)?String(c.comparison):'';
@@ -377,20 +416,9 @@ canvas.addEventListener('pointerup',event=>{
 function render(){
  if(throttledRender!==null){clearTimeout(throttledRender);throttledRender=null;}
  const seasonTransition=stepTransition;stepTransition=0;lastStepRender=Date.now();
- const economicButton=el('enable-economic') as HTMLButtonElement,economicNote=el('economic-note');
- const economicEligible=world.mode==='generated'&&world.review.format==='generated-bridge-review'&&Boolean(world.review.irrigation)&&world.review.review.growthPattern==='organic-v3';
- economicButton.hidden=!economicEligible;economicButton.disabled=busy||Boolean(state.pending)||lastObservedYear(state)>=10000;
- economicNote.hidden=!economicEligible||(!state.pending&&lastObservedYear(state)<10000);economicNote.textContent=lastObservedYear(state)>=10000?'この文明は観測上限に達しています。':'現在の選択を終えると導入できます。';
- const terrainButton=el('enable-terrain') as HTMLButtonElement,terrainNote=el('terrain-note');
- const terrainEligible=world.mode==='generated'&&world.review.format==='irrigation-economic-production-world-v1';terrainButton.hidden=!terrainEligible;terrainButton.disabled=busy||Boolean(state.pending)||lastObservedYear(state)>=10000;
- terrainNote.hidden=!terrainEligible;terrainNote.textContent=lastObservedYear(state)>=10000?'この文明は観測上限に達しています。':state.pending?'現在の選択を終えると、丘陵の整地を始められます。':'過去の地形と暮らしを保ち、これからの丘陵で小さな平場を作ります。工事の直接収穫効果と追加負担は加えません。';
- const irrigationButton=el('enable-irrigation') as HTMLButtonElement;irrigationButton.hidden=world.mode!=='generated'||!world.review.environment||world.review.review.growthPattern!=='organic-v3'||Boolean(world.review.irrigation);irrigationButton.disabled=busy;
- const environmentButton=el('improve-environment') as HTMLButtonElement;environmentButton.hidden=world.mode!=='generated'||!world.review.environment||world.review.environmentAppearance==='landscape-v3';environmentButton.disabled=busy;
- const climateButton=el('slow-climate') as HTMLButtonElement;climateButton.hidden=world.mode!=='generated'||!world.review.environment||(world.review.environment.ruleId==='environment-coupled-v2'||world.review.environment.climateRule==='environment-coupled-v2');climateButton.disabled=busy||lastObservedYear(state)>=10000;
- const growthButton=el('improve-growth') as HTMLButtonElement;growthButton.hidden=world.mode!=='generated'||world.review.review.growthPattern==='organic-v3';growthButton.disabled=busy;
  const confirmedYear=lastObservedYear(state);
  const viewingPast=viewedYear!==null;
- const y=viewingPast?viewedYear!:confirmedYear;
+ const y=viewingPast?viewedYear!:confirmedYear;observedYear=y;
  const legacy=state.observation?.legacy;
  const estimating=legacy!==null&&legacy!==undefined&&y<=legacy.year;
  const history=estimating?state.history.slice(0,legacy.historyCount):state.history;
@@ -432,28 +460,39 @@ function render(){
  el('rewind-label').textContent=`${format(y)}年 / 現在 ${format(confirmedYear)}年`;
  el('chapter').textContent=chapter(observedRecords);el('year').textContent=`世界暦 ${format(viewingPast?y:state.year)}年${!viewingPast&&state.pending?'（未確定）':''}`;
  el('kind').textContent=!viewingPast&&state.pending?'分かれ道':active.tag;
- el('headline').textContent=!viewingPast&&state.pending?'歴史に、ひとつの選択が訪れる。':active.title;
- el('story').textContent=!viewingPast&&state.pending?'この時代に暮らす人々には、それぞれ違う考えがある。どの選択にも、確かな未来は約束されていない。':active.body;
+ const text=historyText(),shown=text.text(active),pendingText=state.pending?presentPending(state.pending,text):null;
+ el('headline').textContent=!viewingPast&&pendingText?pendingText.headline:shown.title;
+ el('story').textContent=!viewingPast&&pendingText?pendingText.body:shown.body;
  el('event-number').textContent=`記録 ${String(state.history.indexOf(active)+1).padStart(2,'0')}`;
- el('causes').replaceChildren();if(viewingPast||!state.pending)for(const c of active.causes){const s=document.createElement('span');s.textContent=c;el('causes').append(s);}
+ // D5-2c-2 (§37 Q4): the causes and the cited records are two parts with their own headings, never one line
+ el('causes').replaceChildren();
  if(viewingPast||!state.pending){
-  for(const id of active.relatedIds??[]){
-   const related=observedRecords.find(record=>record.id===id);
-   if(!related)continue;
-   const link=document.createElement('button');
-   link.type='button';
-   link.className='textbutton';
-   link.textContent=`${format(related.year)}年 · ${related.title}`;
-   link.onclick=()=>inspect(related.year,related);
-   el('causes').append(link);
-  }
+  if(shown.causes.length){const part=document.createElement('div');part.className='cause-part';part.dataset.part='causes';
+   const head=document.createElement('h4');head.textContent=HISTORY_TEXT.causesHeading;part.append(head);
+   for(const c of shown.causes){const span=document.createElement('span');span.className='cause';span.textContent=c;part.append(span);}
+   el('causes').append(part);}
+  const relations=text.relations(active).flatMap(x=>{const related=observedRecords.find(record=>record.id===x.recordId);return related?[{x,related}]:[];});
+  if(relations.length){const part=document.createElement('div');part.className='cause-part';part.dataset.part='relations';
+   const head=document.createElement('h4');head.textContent=HISTORY_TEXT.relationsHeading;const ul=document.createElement('ul');ul.className='relation-list';
+   for(const {x,related} of relations){const li=document.createElement('li');li.dataset.relation=x.kind;
+    const link=document.createElement('button');link.type='button';link.className='textbutton relation-link';link.dataset.record=related.id;
+    link.textContent=`${format(related.year)}年 · ${text.title(related)}`;link.onclick=()=>inspect(related.year,related);
+    const kind=document.createElement('span');kind.className='relation-kind';kind.textContent=x.label;
+    li.append(kind,link);ul.append(li);}
+   part.append(head,ul);el('causes').append(part);}
  }
+ {const entry=(viewingPast||!state.pending)?e1Entry(`card:${active.id}`,active,y,recordById):null;el('e1-entry').replaceChildren(...(entry?[entry]:[]));el('e1-entry').hidden=!entry;}
  slot.hidden=viewingPast||!state.pending;
  el('step').toggleAttribute('disabled',busy||Boolean(state.pending)&&!viewingPast);
- el('play').toggleAttribute('disabled',busy);
+ el('play').toggleAttribute('disabled',busy&&timer===null);
  el('step').innerHTML=viewingPast?'現在に戻る <span>→</span>':'時を進める <span>→</span>';
- if(state.pending){el('question').textContent=state.pending.question;el('context').textContent=state.pending.context;el('options').replaceChildren();state.pending.options.forEach((o,i)=>{const b=document.createElement('button');b.className='option';const strong=document.createElement('strong');strong.textContent=o.label;const small=document.createElement('span');small.textContent=o.description;b.append(strong,small);b.disabled=busy;b.onclick=()=>void resolvePending(i);el('options').append(b);});}
- const memory=ensureMemory(state);
+ if(state.pending&&pendingText){el('question').textContent=pendingText.question;el('context').textContent=state.pending.context;el('options').replaceChildren();
+  // D5-2c-2 (§37 Q5): the act and the direction of its effect on the indicators; the choice is still made by its index
+  const note=document.createElement('p');note.className='effect-note';note.textContent=pendingText.note;el('options').append(note);
+  for(const o of pendingText.options){const i=o.index,b=document.createElement('button');b.className='option';const strong=document.createElement('strong');strong.textContent=o.label;const small=document.createElement('span');small.textContent=o.action;b.append(strong,small);
+   if(o.effects.length){const fx=document.createElement('span');fx.className='option-effects';fx.textContent=o.effects.map(f=>`${f.name} ${f.mark}`).join('　');fx.setAttribute('aria-label','作用の方向：'+o.effects.map(f=>`${f.name}${f.direction==='up'?'を増やす':'を減らす'}`).join('、'));b.append(fx);}
+   b.disabled=busy;b.onclick=()=>void resolvePending(i);el('options').append(b);}}
+ const memory=memoryOf(state);
  const list=el('legacies-list');list.replaceChildren();
  const visibleKinds=new Map<string,{strength:number;established:number}>();
  for(const m of (estimating?memory.log.slice(0,legacy.memoryCount):memory.log).filter(x=>x.year<=y)){
@@ -470,15 +509,19 @@ function render(){
  const rebuilds=new Map<string,string[]>();for(const n of worldArchitectureChronicle(world))rebuilds.set(n.afterRecordId,[...(rebuilds.get(n.afterRecordId)??[]),n.title]);
  for(const e of [...records].reverse()){
   for(const title of rebuilds.get(e.id)??[]){const li=document.createElement('li');li.tabIndex=0;li.className='architecture-note';const time=document.createElement('time');time.textContent=`世界暦 ${format(e.year)}年  ·  建築`;li.append(time,document.createTextNode(title));li.title='この年代の情景を見る';li.onclick=()=>inspect(e.year,e);li.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();inspect(e.year,e);}};ol.append(li);}
-  const li=document.createElement('li');li.tabIndex=0;li.classList.toggle('active',viewingPast&&active.id===e.id);const time=document.createElement('time');time.textContent=`世界暦 ${format(e.year)}年  ·  ${e.tag}`;li.append(time,document.createTextNode(e.title));li.title='この年代の情景を見る';li.onclick=()=>inspect(e.year,e);li.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();inspect(e.year,e);}};ol.append(li);}
+  const li=document.createElement('li');li.tabIndex=0;li.dataset.record=e.id;li.classList.toggle('active',viewingPast&&active.id===e.id);const time=document.createElement('time');time.textContent=`世界暦 ${format(e.year)}年  ·  ${e.tag}`;li.append(time,document.createTextNode(text.title(e)));li.title='この年代の情景を見る';li.onclick=()=>inspect(e.year,e);li.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();inspect(e.year,e);}};ol.append(li);}
  el('toggle-all').textContent=expanded?'最近の5件だけ見る −':`過去の記録をすべて見る ＋（${confirmedRecords.length}件）`;
  renderInspector(y,siteIndex);
+ e1Panel.sync(state,y);
 }
 async function forward(){
  if(busy)return;if(viewedYear!==null){returnLive();return;}if(state.pending){render();scheduleChoice();return;}
  if(world.mode==='generated'&&world.review.format==='terrain-production-world-v1'&&lastObservedYear(state)>=10000){stop();render();return;}
  const source=world,ticket=++operation;setBusy(true);
- try{if(source.mode==='generated'&&source.review.format==='terrain-production-world-v1')await paintFeedback();const candidate=await advanceWorldSessionAsync(source);if(ticket!==operation||world!==source)return;adopt(candidate,true,true,true);stepped=true;}
+ try{if(source.mode==='generated'&&source.review.format==='terrain-production-world-v1')await paintFeedback();
+  // R4: a stop accepted before this year's computation began (while the feedback was painted) stops it here; nothing was computed
+  if(stopping)return;
+  const candidate=await advanceWorldSessionAsync(source);if(ticket!==operation||world!==source)return;adopt(candidate,true,true,true);stepped=true;}
  catch{if(ticket===operation&&world===source){stop();el('feedback').textContent='時を進められませんでした。現在の歴史は保持しています。';}}
  finally{if(ticket===operation){setBusy(false);if(stepped){stepped=false;renderStep();}else render();scheduleChoice();}}
 }
@@ -487,85 +530,152 @@ el('step').addEventListener('click',forward);
 speedInput.addEventListener('change',()=>{if(timer!==null)start();});
 autoChoiceInput.addEventListener('change',()=>{if(autoChoiceInput.checked)scheduleChoice();else clearChoiceTimer();});
 autoDelayInput.addEventListener('change',()=>{clearChoiceTimer();scheduleChoice();});
-el('play').addEventListener('click',()=>{if(busy)return;if(viewedYear!==null){returnLive();return;}if(timer!==null){stop();return;}start();});
+el('play').addEventListener('click',()=>{if(busy){if(timer!==null)stop();return;}if(viewedYear!==null){returnLive();return;}if(timer!==null){stop();return;}start();});
 el('return-now').addEventListener('click',returnLive);
 scrubber.addEventListener('input',()=>{stop();graphCandidate=null;const y=Number(scrubber.value);viewedYear=y===lastObservedYear(state)?null:y;graphEnd=viewedYear===null?null:graphEnd;active=[...state.history].reverse().find(e=>e.year<=y)??state.history[0]!;render();});
 el('toggle-all').addEventListener('click',()=>{expanded=!expanded;render();});
-function setBusy(value:boolean){busy=value;document.querySelectorAll<HTMLButtonElement>('#options button').forEach(b=>b.disabled=value);for(const id of ['save','load','export','import','restart','random','step','play','improve-growth','improve-environment','slow-climate','enable-irrigation','enable-economic','enable-terrain'])(el(id) as HTMLButtonElement).disabled=value;}
+function setBusy(value:boolean){busy=value;document.querySelectorAll<HTMLButtonElement>('#options button').forEach(b=>b.disabled=value);for(const id of ['save','load','export','import','old-saves','restart','random','step'])(el(id) as HTMLButtonElement).disabled=value;
+ // R4: while automatic progress runs, its stop stays available during the computation
+ (el('play') as HTMLButtonElement).disabled=value&&timer===null;
+ if(!value&&stopping){stopping=false;el('play').textContent=PLAY_LABEL;}}
 function adopt(candidate:WorldSession,keepObservation=false,keepArchive=false,deferRender=false){
  verifyWorldCandidate(candidate);graphCandidate=null;if(!keepObservation)graphEnd=null;const previous={world,state,viewedYear,expanded,active,input:input.value};
  if(!keepObservation){selected=null;candidates=[];hovered=null;pickNote='';pickCache=null;closeCompare();}
  try{world=candidate;state=world.state;viewedYear=keepObservation?previous.viewedYear:null;expanded=keepArchive?previous.expanded:false;active=keepObservation?(state.history.find(r=>r.id===previous.active.id)??state.history[0]!):state.history[0]!;input.value=String(state.seed);if(!deferRender)render();}
  catch(error){world=previous.world;state=previous.state;viewedYear=previous.viewedYear;expanded=previous.expanded;active=previous.active;input.value=previous.input;try{render();}catch{}throw error;}
 }
+/**
+ * Issue #40 D5-3c-2 (R2): opening a save or a file draws the opened world once. Nothing asynchronous is left after the
+ * candidate is checked, so the operation ends (busy off) just before adopt() and its drawing, which stays inside adopt's
+ * rollback, is the last one (busy is not set again after it: render() decides the step button from the choice). The
+ * finally block ends the operation and draws only when adopt() was not reached or failed.
+ */
+function adoptOpened(candidate:WorldSession){setBusy(false);adopt(candidate);}
 async function restart(seed:number){
  if(busy)return;stop();setBusy(true);const source=world,ticket=++operation;el('feedback').textContent='新しい土地を探しています。';
  try{await paintFeedback();const {createNewArchitectureWorld:createNewWorld}=await import('./story/new-world.js');const candidate=await createNewWorld(seed);if(ticket!==operation||world!==source)return;adopt(candidate);el('feedback').textContent='新しい文明が生まれました。';}
  catch{if(ticket===operation)el('feedback').textContent='新しい文明を作れませんでした。現在の歴史はそのままです。';}
  finally{if(ticket===operation){setBusy(false);render();}}
 }
-el('enable-irrigation').addEventListener('click',async()=>{
- if(busy||world.mode!=='generated')return;stop();setBusy(true);const source=world,ticket=++operation;el('feedback').textContent='水路の記録を準備しています。';try{await paintFeedback();const candidate=enableWorldIrrigation(source);if(ticket!==operation||world!==source)return;adopt(candidate,true);el('feedback').textContent='これまでの風景を保ち、これからの水路を記録します。「この歴史を保存」で変更を残せます。';}catch{if(ticket===operation)el('feedback').textContent='水路の記録を始められませんでした。現在の歴史と保存はそのままです。';}finally{if(ticket===operation){setBusy(false);render();}}
-});
-el('enable-economic').addEventListener('click',async()=>{
- if(busy||world.mode!=='generated'||state.pending)return;stop();setBusy(true);const source=world,ticket=++operation;el('feedback').textContent='水路と暮らしの記録を準備しています。';
- try{await paintFeedback();const candidate=await enableWorldEconomicCoupling(source);if(ticket!==operation||world!==source)return;adopt(candidate,true);el('feedback').textContent='これからの収穫と維持の負担に、水路の状態を反映します。過去の歴史は変わりません。「この歴史を保存」で変更を残せます。';}
- catch{if(ticket===operation)el('feedback').textContent='水路を暮らしに反映できませんでした。現在の歴史と保存はそのままです。';}
- finally{if(ticket===operation){setBusy(false);render();}}
-});
-el('enable-terrain').addEventListener('click',async()=>{
- if(busy||world.mode!=='generated'||world.review.format!=='irrigation-economic-production-world-v1'||state.pending||lastObservedYear(state)>=10000)return;stop();setBusy(true);const source=world,ticket=++operation;el('feedback').textContent='丘陵の整地の記録を準備しています。';
- try{await paintFeedback();const candidate=await enableWorldTerrainDevelopment(source);if(ticket!==operation||world!==source)return;adopt(candidate,true);el('feedback').textContent='過去の地形と暮らしを保ち、これからの丘陵に整地を反映します。「この歴史を保存」で変更を残せます。';}
- catch{if(ticket===operation)el('feedback').textContent='丘陵の整地を始められませんでした。現在の歴史と保存はそのままです。';}
- finally{if(ticket===operation){setBusy(false);render();}}
-});
-el('slow-climate').addEventListener('click',()=>{
- if(busy||world.mode!=='generated'||!world.review.environment)return;stop();adopt(slowWorldClimate(world),true);el('feedback').textContent='これからの気候をゆったりした巡りにしました。過去の歴史と景観はそのままです。「この歴史を保存」で設定を残せます。';
-});
-el('improve-environment').addEventListener('click',()=>{
- if(busy||world.mode!=='generated'||!world.review.environment)return;stop();adopt(improveWorldEnvironment(world),true);el('feedback').textContent='環境の景観を詳しくしました。歴史と建物はそのままです。「この歴史を保存」で景観設定を残せます。';
-});
-el('improve-growth').addEventListener('click',()=>{
- if(busy||world.mode!=='generated')return;stop();adopt(improveWorldGrowth(world));el('feedback').textContent='今後の建設では橋の対岸にも広がります。過去の建物は移動しません。「この歴史を保存」で変更を保存できます。';
-});
-el('restart').addEventListener('click',()=>void restart(Number(input.value)||1));
-el('random').addEventListener('click',()=>{if(!busy)void restart(randomSeed());});
-function download(json:string){const blob=new Blob([json],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=`namonaki-${state.seed}-${state.year}.json`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+/**
+ * Issue #40 D5-4 (Human review Q9): starting a new civilization asks first. Automatic progress stops when it asks (so no
+ * step is in progress when the answer comes); cancelling keeps the world as it is. Nothing stored is touched either way
+ * (restart() never writes a save). The boot's recovery handlers (no world displayed) do not ask.
+ */
+async function confirmNewWorld():Promise<boolean>{
+ return await askSaveDialog({title:'新しい文明を始めますか？',body:'現在観察している文明の未保存の進行は失われます。残しておきたい場合は、先に歴史を保存してください。',
+  actions:[{id:'cancel',label:'取り消す'},{id:'start',label:'新しい文明を始める',primary:true}]})==='start';
+}
+async function askAndRestart(seed:()=>number){if(busy)return;stop();if(await confirmNewWorld())void restart(seed());}
+el('restart').addEventListener('click',()=>void askAndRestart(()=>Number(input.value)||1));
+el('random').addEventListener('click',()=>void askAndRestart(randomSeed));
 el('save').addEventListener('click',async()=>{
- if(busy)return;stop();setBusy(true);const source=world,ticket=++operation;el('feedback').textContent='歴史を保存しています。';
- try{await paintFeedback();const packet=await prepareWorldSessionSave(source);if(ticket!==operation||world!==source)return;
-  const result=await storeWorldSave({setItem:(key,value)=>{if(ticket!==operation||world!==source)throw Error('Stale save');localStorage.setItem(key,value);}},packet);if(ticket!==operation||world!==source)return;
-  if(result.status==='saved'){
-   try{for(const key of higherPriorityWorldSaveKeys(packet)){if(ticket!==operation||world!==source)throw Error('Stale save');localStorage.removeItem(key);}el('feedback').textContent='この文明の歴史をブラウザに保存しました。';}
-   catch{el('feedback').textContent='記録は書き込めましたが、優先する保存を切り替えられませんでした。現在の歴史は保持しています。JSONを書き出して保存できます。';}
-  }else el('feedback').textContent='ブラウザに保存できませんでした。現在の歴史と以前の保存は保持しています。JSONを書き出して保存できます。';
- }catch{if(ticket===operation)el('feedback').textContent='保存できませんでした。現在の歴史と以前の保存はそのままです。';}
- finally{if(ticket===operation){setBusy(false);render();}}
+ if(busy)return;stop();setBusy(true);const source=world,ticket=++operation;const stale=()=>ticket!==operation||world!==source;
+ el('feedback').textContent='歴史を保存しています（保存した内容から同じ世界を復元できるか確かめています）。';
+ try{
+  await paintFeedback();const architecture=architectureOf(source);if(!architecture)throw Error('Only a production world is saved');
+  let checked;
+  try{checked=await prepareCheckedWorldSave(architecture);}
+  catch(error){if(!stale())el('feedback').textContent=error instanceof WorldSaveTooLargeError?SAVE_NOTES.tooLarge:SAVE_NOTES.checkFailed;return;}
+  if(stale())return;
+  const current=localStorage.getItem(WORLD_SAVE_V11_KEY);
+  if(current!==null&&current!==lastGoodSlot&&!(await currentSlotOpens(current))){
+   if(stale())return;
+   if(!(await confirmOverwrite(current))){if(!stale())el('feedback').textContent=SAVE_NOTES.overwriteCancelled;return;}
+   if(stale()||localStorage.getItem(WORLD_SAVE_V11_KEY)!==current)return;
+  }
+  const result=writeCheckedWorldSave(localStorage,checked);
+  if(result==='saved'){lastGoodSlot=checked.stored;currentSlotBad=false;el('feedback').textContent=SAVE_NOTES.saved+(inspectWorldSlots(k=>localStorage.getItem(k)).old.length?SAVE_NOTES.oldKept:'');}
+  else el('feedback').textContent=result==='too-large-for-browser'?SAVE_NOTES.storedTooLarge:SAVE_NOTES.storageFailed;
+ }catch{if(ticket===operation)el('feedback').textContent=SAVE_NOTES.checkFailed;}
+ finally{if(ticket===operation){refreshStoredSavesButton();setBusy(false);render();}}
 });
 el('load').addEventListener('click',async()=>{
- if(busy)return;stop();setBusy(true);const source=world,ticket=++operation;el('feedback').textContent='歴史を開いています。';
- try{await paintFeedback();const saved=await findWorldSave(key=>localStorage.getItem(key));if(ticket!==operation||world!==source)return;if(!saved){el('feedback').textContent='保存された記録がありません。';return;}
-  const candidate=restoreWorldSession(saved);adopt(candidate);el('feedback').textContent='保存された歴史を開きました。';
- }catch(error){if(ticket===operation)el('feedback').textContent=unopenableNote(error)??'この保存データを読み込めませんでした。現在の歴史と保存値はそのままです。';}
- finally{if(ticket===operation){setBusy(false);render();}}
+ if(busy)return;stop();setBusy(true);const source=world,ticket=++operation;let opened=false;el('feedback').textContent='歴史を開いています。';
+ try{
+  await paintFeedback();const slots=inspectWorldSlots(k=>localStorage.getItem(k));
+  if(slots.current===null){el('feedback').textContent=slots.old.length?OPEN_NOTES.oldSlot:'保存された記録がありません。';return;}
+  let candidate:WorldSession;
+  try{candidate=architectureProductionSession(restoreWorldSaveV11(await openWorldSaveText(slots.current)));}
+  catch{if(ticket===operation){currentSlotBad=true;el('feedback').textContent=OPEN_NOTES.badSlot;}return;}
+  if(ticket!==operation||world!==source)return;adoptOpened(candidate);opened=true;lastGoodSlot=slots.current;currentSlotBad=false;el('feedback').textContent='保存された歴史を開きました。';
+ }catch{if(ticket===operation)el('feedback').textContent=OPEN_NOTES.badSlot;}
+ finally{if(ticket===operation){refreshStoredSavesButton();if(!opened){setBusy(false);render();}}}
 });
 el('export').addEventListener('click',async()=>{
- if(busy)return;stop();setBusy(true);const source=world,ticket=++operation;
- try{await paintFeedback();const packet=await prepareWorldSessionSave(source);if(ticket!==operation||world!==source)return;download(serializeWorldSave(packet));el('feedback').textContent='歴史のJSONを書き出しました。';}
- catch{if(ticket===operation)el('feedback').textContent='歴史を書き出せませんでした。現在の歴史はそのままです。';}finally{if(ticket===operation){setBusy(false);render();}}
+ if(busy)return;stop();setBusy(true);const source=world,ticket=++operation;el('feedback').textContent='歴史を書き出しています（書き出す内容から同じ世界を復元できるか確かめています）。';
+ try{await paintFeedback();const architecture=architectureOf(source);if(!architecture)throw Error('Only a production world is exported');const checked=await prepareCheckedWorldSave(architecture);if(ticket!==operation||world!==source)return;download(checked.file,`namonaki-${state.seed}-${state.year}.json`);el('feedback').textContent='歴史のJSONを書き出しました。';}
+ catch(error){if(ticket===operation)el('feedback').textContent=error instanceof WorldSaveTooLargeError?SAVE_NOTES.tooLarge:'書き出し前の確認で、同じ世界を復元できませんでした。書き出していません。現在の世界と保存データは変更されていません。';}
+ finally{if(ticket===operation){setBusy(false);render();}}
 });
 const file=el('import-file') as HTMLInputElement;
 el('import').addEventListener('click',()=>{if(!busy)file.click();});
 file.addEventListener('change',async()=>{
  const selected=file.files?.[0];if(!selected||busy)return;stop();setBusy(true);const source=world,ticket=++operation;
  el('feedback').textContent='記録ファイルを開いています。';
- try{await paintFeedback();if(selected.size>16*1024*1024)throw Error('File too large');const candidate=restoreWorldSession(await decodeWorldSave(await selected.text()));if(ticket!==operation||world!==source)return;adopt(candidate);el('feedback').textContent='記録ファイルを開きました。';}
- catch(error){if(ticket===operation)el('feedback').textContent=unopenableNote(error)??'この記録ファイルを開けませんでした。現在の歴史と保存値はそのままです。';}
- finally{if(ticket===operation){file.value='';setBusy(false);render();}}
+ let opened=false;
+ try{await paintFeedback();const candidate=await openFileWorld(selected);if(ticket!==operation||world!==source)return;adoptOpened(candidate);opened=true;el('feedback').textContent='記録ファイルを開きました。';}
+ catch(error){if(ticket===operation)el('feedback').textContent=fileNote(error);}
+ finally{if(ticket===operation){file.value='';if(!opened){setBusy(false);render();}}}
 });
+el('old-saves').addEventListener('click',async()=>{if(busy)return;stop();setBusy(true);try{await manageStoredSaves();}finally{setBusy(false);render();}});
 input.value=String(state.seed);render();
 }
-const bootControls=['scene-motion','step','play','save','load','export','import','restart','random','improve-growth','improve-environment','slow-climate','enable-irrigation','enable-economic','enable-terrain'];
+/** Issue #40 D5-3a §21.8: the persistence wording (separate from the chronicle and choice wording). */
+const UNCHANGED='現在の世界と以前の保存データは変更されていません。';
+const SAVE_NOTES={
+ saved:'この文明の歴史をブラウザに保存しました。',
+ oldKept:'以前の版の保存データは消さずに残しています。',
+ storageFailed:`ブラウザに保存できませんでした（保存領域が足りない可能性があります）。${UNCHANGED}この歴史は「JSONを書き出す」でファイルに保存できます。`,
+ storedTooLarge:`この歴史はブラウザに保存できる大きさ（4 MiB）を超えるため、ブラウザには保存していません。${UNCHANGED}「JSONを書き出す」でファイルに保存できます。`,
+ tooLarge:`この歴史は保存できる大きさの上限（16 MiB）を超えているため、保存も書き出しもできません。${UNCHANGED}`,
+ checkFailed:`保存前の確認で、保存する内容から同じ世界を復元できませんでした。保存していません。${UNCHANGED}`,
+ overwriteCancelled:`保存を取りやめました。${UNCHANGED}`,
+} as const;
+const OPEN_NOTES={
+ oldSlot:'ブラウザにあるのは以前の版の保存データです。この版では開けません。保存データはそのまま残しています。「開けない保存データ」から書き出しや削除ができます。新しい文明を作るか、この版で書き出した記録ファイルを開いてください。',
+ badSlot:'保存された歴史を開けませんでした（データが壊れているか、書き換えられています）。保存データはそのまま残しています。「開けない保存データ」から書き出せます。新しい文明を作るか、記録ファイルを開いてください。',
+ oldFile:'以前の版の記録ファイルです。この版では開けません。現在の世界と保存データは変更されていません。',
+ badFile:'この記録ファイルを開けませんでした（壊れているか、書き換えられています）。現在の世界と保存データは変更されていません。',
+ largeFile:'この記録ファイルは開ける大きさの上限（16 MiB）を超えています。現在の世界と保存データは変更されていません。',
+} as const;
+class FileTooLargeError extends Error {}
+const fileNote=(error:unknown)=>error instanceof OldWorldSaveError?OPEN_NOTES.oldFile:error instanceof FileTooLargeError?OPEN_NOTES.largeFile:OPEN_NOTES.badFile;
+async function openFileWorld(f:File):Promise<WorldSession>{if(f.size>16*1024*1024)throw new FileTooLargeError();return architectureProductionSession(restoreWorldSaveV11(await openWorldSaveText(await f.text())));}
+const architectureOf=(w:WorldSession):ArchitectureGeneratedSession['architecture']|null=>'architecture' in w?(w as ArchitectureGeneratedSession).architecture:null;
+/** The v11 slot text known to open (read or written by this page); another value is checked before it is replaced. */
+let lastGoodSlot:string|null=null;
+/** Whether the v11 slot was found not to open (it is then listed for export). */
+let currentSlotBad=false;
+function download(text:string,name:string){const blob=new Blob([text],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+const rawName=(key:string)=>`namonaki-raw-${key}.json`;
+function downloadRaw(key:string):boolean{const raw=rawSlotFile(k=>localStorage.getItem(k),key);if(raw===null)return false;download(raw,rawName(key));return true;}
+function refreshStoredSavesButton(){const slots=inspectWorldSlots(k=>localStorage.getItem(k));el('old-saves').hidden=!slots.old.length&&!(currentSlotBad&&slots.current!==null);}
+/** Before a save replaces a v11 slot that does not open: export it, cancel, or overwrite. */
+async function confirmOverwrite(current:string):Promise<boolean>{
+ for(;;){
+  const answer=await askSaveDialog({title:'開けない保存データを上書きしますか',body:`ブラウザにある保存データ（${sizeLabel(new TextEncoder().encode(current).length)}）は、データが壊れているか書き換えられているため開けません。上書きすると元に戻せません。必要なら先にファイルへ書き出してください。`,actions:[{id:'export',label:'書き出す'},{id:'cancel',label:'キャンセル'},{id:'overwrite',label:'上書きして保存',primary:true}]});
+  if(answer==='export'){downloadRaw(WORLD_SAVE_V11_KEY);continue;}
+  return answer==='overwrite';
+ }
+}
+/** Lists the slots that do not open: export each as it is stored; delete earlier-version slots after a confirmation. */
+async function manageStoredSaves(){
+ for(let first=true;;first=false){
+  const slots=inspectWorldSlots(k=>localStorage.getItem(k));
+  const rows=[...(currentSlotBad&&slots.current!==null?[{key:WORLD_SAVE_V11_KEY,label:`開けない現在の保存（${sizeLabel(new TextEncoder().encode(slots.current).length)}）`,old:false}]:[]),
+   ...slots.old.map(o=>({key:o.key,label:`以前の版の保存 ${o.key}（${sizeLabel(o.bytes)}）`,old:true}))];
+  refreshStoredSavesButton();
+  if(!rows.length){if(first)el('feedback').textContent='開けない保存データはありません。';return;}
+  const answer=await askSaveDialog({title:'開けない保存データ',body:'この版では開けない保存データです。保存されたままの内容をファイルに書き出せます（書き出したファイルもこの版では開けません）。以前の版の保存データは、確認のうえ削除できます。',
+   rows:rows.map(r=>({label:r.label,actions:[{id:'export',label:'書き出す'},...(r.old?[{id:'delete',label:'削除…'}]:[])]})),actions:[{id:'close',label:'閉じる'}]});
+  const m=/^(\d+):(export|delete)$/.exec(answer);if(!m)return;const row=rows[Number(m[1])]!;
+  if(m[2]==='export'){downloadRaw(row.key);el('feedback').textContent=`保存データ ${row.key} を保存されたままの形で書き出しました。`;continue;}
+  const sure=await askSaveDialog({title:'以前の保存データを削除しますか',body:'次の保存データをブラウザから削除します。削除すると元に戻せません。必要なら先に書き出してください。',rows:[{label:row.label,actions:[]}],actions:[{id:'cancel',label:'キャンセル'},{id:'delete',label:'削除する',primary:true}]});
+  if(sure==='delete'){deleteOldSlots(localStorage,[row.key]);el('feedback').textContent=`以前の版の保存データ ${row.key} を削除しました。`;}
+ }
+}
+const bootControls=['scene-motion','step','play','save','load','export','import','old-saves','restart','random'];
 let bootBusy=false;
 function startWorld(world:WorldSession){
  verifyWorldCandidate(world);
@@ -576,23 +686,29 @@ async function boot(){
  if(bootBusy)return;bootBusy=true;
  for(const id of bootControls)(el(id) as HTMLButtonElement).disabled=true;
  el('feedback').textContent='文明の記録を準備しています。';
+ let note='';
  try{
-  await paintFeedback();const saved=await findWorldSave(key=>localStorage.getItem(key));
-  const world=saved?restoreWorldSession(saved):await (await import('./story/new-world.js')).createNewArchitectureWorld(randomSeed());
-  startWorld(world);el('feedback').textContent=saved?'保存された歴史を開きました。':'';
- }catch(error){
-  el('feedback').textContent=unopenableNote(error)??'記録を準備できませんでした。保存値は保持しています。記録ファイルを開くか、新しい文明を作れます。';
-  const recovery=['load','restart','random','import'];for(const id of recovery)(el(id) as HTMLButtonElement).disabled=false;
+  await paintFeedback();const slots=inspectWorldSlots(k=>localStorage.getItem(k));
+  if(slots.current!==null){
+   let world:WorldSession;
+   try{world=architectureProductionSession(restoreWorldSaveV11(await openWorldSaveText(slots.current)));}catch(error){currentSlotBad=true;note=OPEN_NOTES.badSlot;throw error;}
+   startWorld(world);lastGoodSlot=slots.current;currentSlotBad=false;el('feedback').textContent='保存された歴史を開きました。';
+  }else if(slots.old.length){note=OPEN_NOTES.oldSlot;throw new OldWorldSaveError('earlier');}
+  else{startWorld(await (await import('./story/new-world.js')).createNewArchitectureWorld(randomSeed()));el('feedback').textContent='';}
+ }catch{
+  el('feedback').textContent=note||'記録を準備できませんでした。保存データはそのまま残しています。記録ファイルを開くか、新しい文明を作れます。';
+  const recovery=['load','restart','random','import','old-saves'];for(const id of recovery)(el(id) as HTMLButtonElement).disabled=false;
   el('load').onclick=()=>void boot();
-  const recover=async(make:()=>Promise<WorldSession>)=>{
+  const recover=async(make:()=>Promise<WorldSession>,failure:(error:unknown)=>string)=>{
    if(bootBusy)return;bootBusy=true;for(const id of recovery)(el(id) as HTMLButtonElement).disabled=true;
    try{await paintFeedback();startWorld(await make());el('feedback').textContent='文明の記録を開きました。';}
-   catch{el('feedback').textContent='文明を開けませんでした。保存値は保持しています。';for(const id of recovery)(el(id) as HTMLButtonElement).disabled=false;}
-   finally{bootBusy=false;}
+   catch(error){el('feedback').textContent=failure(error);for(const id of recovery)(el(id) as HTMLButtonElement).disabled=false;}
+   finally{bootBusy=false;refreshStoredSavesButton();}
   };
-  const fresh=(seed:number)=>recover(async()=>(await import('./story/new-world.js')).createNewArchitectureWorld(seed));
+  const fresh=(seed:number)=>recover(async()=>(await import('./story/new-world.js')).createNewArchitectureWorld(seed),()=>'文明を作れませんでした。保存データはそのまま残しています。');
   el('restart').onclick=()=>void fresh(Number((el('seed') as HTMLInputElement).value)||randomSeed());el('random').onclick=()=>void fresh(randomSeed());
-  const file=el('import-file') as HTMLInputElement;el('import').onclick=()=>file.click();file.onchange=()=>{const f=file.files?.[0];if(!f)return;void recover(async()=>{if(f.size>16*1024*1024)throw Error('File too large');return restoreWorldSession(await decodeWorldSave(await f.text()));});file.value='';};
- }finally{bootBusy=false;}
+  el('old-saves').onclick=()=>{if(bootBusy)return;bootBusy=true;void manageStoredSaves().finally(()=>{bootBusy=false;});};
+  const file=el('import-file') as HTMLInputElement;el('import').onclick=()=>file.click();file.onchange=()=>{const f=file.files?.[0];if(!f)return;void recover(()=>openFileWorld(f),fileNote);file.value='';};
+ }finally{bootBusy=false;refreshStoredSavesButton();}
 }
 await boot();

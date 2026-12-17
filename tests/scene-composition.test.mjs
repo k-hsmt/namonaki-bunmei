@@ -1,8 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {composeScene} from '../dist/scene/composition.js';
-import {snapshotAt} from '../dist/scene/model.js';
-import {createCivilization,step,chooseAutomatically} from '../dist/story/engine.js';
+import {projectSceneComposition} from '../dist/scene/composition.js';
+import {createCivilizationV2World,advanceCivilizationV2World} from '../dist/story/civilization-rule-v2.js';
+import {architectureProductionSession,observeGeneratedWorldSession} from '../dist/story/world-view.js';
+import {fileText,readText} from './helpers/world-save-v11.mjs';
+// D5-2a-2 a2-5 (docs/issue40-d5-2a2-tests.md §7.5): composeScene (the fixed-terrain entry, which checked the fixed river)
+// was removed. The synthetic cases call the projection directly with a placeholder ground: the projection only carries
+// the ground, whose own check (generated-ground-review) is tested in generated-scene-review.
+const ground={};
+const composeScene=snapshot=>projectSceneComposition(snapshot,undefined,ground);
 const base={
  year:50,population:1200,phase:'fixture',atmosphere:'',sceneEvent:null,eventYear:null,scars:[],
  local:{index:0,population:1200},
@@ -31,13 +37,18 @@ test('only an actual usable market or workshop enables working river bank',()=>{
  assert.equal(composeScene({...base,objects:[house,market]}).riverUse,'working');
  assert.equal(composeScene({...base,objects:[house,{...market,condition:'ruined'}]}).riverUse,'natural');
 });
-test('confirmed past composition is pure and identical after a millennium and JSON restoration',()=>{
- const s=createCivilization(42);
- const until=(n)=>{while(s.year<n){step(s);if(s.pending)chooseAutomatically(s);}};
- until(500);const before=JSON.stringify(s);
- const original=composeScene(snapshotAt(s,400,0));
- assert.equal(JSON.stringify(s),before);
- until(1300);
- assert.deepEqual(composeScene(snapshotAt(s,400,0)),original);
- assert.deepEqual(composeScene(snapshotAt(JSON.parse(JSON.stringify(s)),400,0)),original);
+// The history case moves from the fixed-terrain world to a v2 world (seed 42, the world of the other v2 scene tests;
+// it already has structures at year 400), and the restoration from JSON to the v11 file.
+test('confirmed past composition is pure and identical after a millennium and v11 restoration',async()=>{
+ const view=(world,year,site)=>observeGeneratedWorldSession(architectureProductionSession(world),year,site).composition;
+ const world=await advanceCivilizationV2World(await createCivilizationV2World(42),500,'automatic');
+ const before=JSON.stringify(world);
+ const original=[0,1,2].map(i=>view(world,400,i));
+ assert.ok(original.every(c=>c.structures.length>0));
+ assert.equal(JSON.stringify(world),before);
+ const later=await advanceCivilizationV2World(world,800,'automatic');
+ assert.equal(later.terrain.review.state.year,1300);
+ assert.deepEqual([0,1,2].map(i=>view(later,400,i)),original);
+ const restored=await readText(await fileText(later));
+ assert.deepEqual([0,1,2].map(i=>view(restored,400,i)),original);
 });

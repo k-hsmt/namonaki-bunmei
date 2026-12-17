@@ -1,4 +1,5 @@
 import {bindTerrainReviewInternal,type TerrainReviewProvider} from '../story/terrain-review-binding-internal.js';
+import {civilizationRuleInternal} from '../story/civilization-rule.js';
 import type {VegetationEvent} from '../vegetation/history-v1.js';
 /** Neutral annual ecology foundation. Still B, not an economic C2 trial/save. */
 import type {GeneratedBridgeReview} from '../story/generated-bridge-review.js';
@@ -12,7 +13,7 @@ import {freezeReviewWriterDataInternal} from './wire-v1.js';
 import type {GeneratedAdvanceOptions} from '../story/generated-facility-review.js';
 import {generatedPublicSpaceExtension,validateGeneratedPublicSpaceLedger} from '../story/generated-public-space-review.js';
 import {validateGeneratedBridgeLedger} from '../story/generated-bridge-history-review.js';
-import {lastObservedYear} from '../story/engine.js';
+import {lastObservedYear} from '../story/civilization-state-read.js';
 import {annualLandSources} from '../environment/annual-land-sources-internal.js';
 import {irrigationEnvironmentRunner,type CoupledVegetation,type IrrigationPatchEffects} from '../environment/model-v1.js';
 import {calmClimateTarget,climateTarget} from '../environment/progression-v1.js';
@@ -34,6 +35,8 @@ export interface CoupledKernelHooks {
  readonly checkpoint?:(year:number,review:GeneratedBridgeReview['review'],phaseCount:number)=>void;
  /** Issue #35 D3-a: production terrain only. Read-only interaction tap; nothing is recorded by v8. */
  readonly observeInteraction?:import('../story/economy-observer.js').InteractionObserverInternal;
+ /** Issue #40 D5-1b: production terrain only. Read-only taps on civilization-rule-v2 (the world is the same without them). */
+ readonly ruleHooks?:import('../story/civilization-rule.js').CivilizationRuleHooksInternal;
 }
 
 function annualKernelSessionInternal(input:GeneratedBridgeReview,options:GeneratedAdvanceOptions={},trial?:CoupledKernelHooks){
@@ -45,7 +48,11 @@ function annualKernelSessionInternal(input:GeneratedBridgeReview,options:Generat
  let prepare:()=>CoupledAnnualModifier=()=>{throw Error('Annual prefix not initialized');},prepared=trial?.prepared??null;
  const capture=(c:CoupledReceiptCaptureInternal)=>{if(!trial||!prepared)throw Error('Missing prepared economy effect');trial.capture(c,prepared);};
  if(trial?.observeInteraction!==undefined&&(trial.mode!=='terrain-production'||typeof trial.observeInteraction!=='function'))throw Error('Interaction observation is production-terrain only');
- const batch=terrainMode?(trial!.mode==='terrain-production'?createTerrainProductionFacilityBatch(input.review,generatedPublicSpaceExtension,()=>prepare(),capture,terrainHooks!.at,trial!.observeInteraction):createTerrainChangeFacilityBatch(input.review,generatedPublicSpaceExtension,()=>prepare(),capture,terrainHooks!.at)):trial?(trial.mode==='production'?createEconomicProductionFacilityBatch:createCoupledFacilityBatch)(input.review,generatedPublicSpaceExtension,()=>prepare(),capture):createGeneratedFacilityBatch(input.review,generatedPublicSpaceExtension,options.observeEconomy);
+ if(trial?.ruleHooks!==undefined&&trial.mode!=='terrain-production')throw Error('Rule hooks are production-terrain only');
+ // Issue #40 D5-1b: a production terrain world runs civilization-rule-v2 (story/civilization-rule); every later step reads
+ // this one rule. The other land modes keep the former rule (no rule object) until old saves are handled again (D5-3a).
+ const eventPolicy=trial?.mode==='terrain-production'?civilizationRuleInternal(trial.ruleHooks):undefined;
+ const batch=terrainMode?(trial!.mode==='terrain-production'?createTerrainProductionFacilityBatch(input.review,generatedPublicSpaceExtension,()=>prepare(),capture,terrainHooks!.at,trial!.observeInteraction,eventPolicy):createTerrainChangeFacilityBatch(input.review,generatedPublicSpaceExtension,()=>prepare(),capture,terrainHooks!.at)):trial?(trial.mode==='production'?createEconomicProductionFacilityBatch:createCoupledFacilityBatch)(input.review,generatedPublicSpaceExtension,()=>prepare(),capture):createGeneratedFacilityBatch(input.review,generatedPublicSpaceExtension,options.observeEconomy);
  const world={...input,review:{...batch.review,plans:input.review.plans,bridgeReview:{...batch.review.bridgeReview!,hydrology:input.review.bridgeReview!.hydrology}}};
  if(terrainHooks)bindTerrainReviewInternal(world.review,terrainHooks.at);
  const e=input.environment!,i=input.irrigation!,v=input.vegetation as CoupledVegetation;
@@ -64,7 +71,10 @@ function annualKernelSessionInternal(input:GeneratedBridgeReview,options:Generat
  }
  const commit=(phase:import('../story/generated-land-batch-internal.js').LandPhaseReceipt)=>{
   const draws=boundedRngDraws(phase.rngBefore,phase.rngAfter,phase.phase==='step'?64:phase.phase==='manual-choice'?0:1);
-  if(phase.phase==='step'?draws<6:phase.phase==='automatic-choice'?draws!==1:draws!==0)throw Error('Unexpected annual RNG consumption');
+  // Issue #40 D2b: with the issue-based decisions (civilization-rule-v2) the people's choice was drawn when the branch was
+  // presented, so an automatic choice draws nothing (like a manual one). Without them (other land modes) exactly one draw.
+  const automaticDraws=eventPolicy?.decisions?0:1;
+  if(phase.phase==='step'?draws<6:phase.phase==='automatic-choice'?draws!==automaticDraws:draws!==0)throw Error('Unexpected annual RNG consumption');
   totalDraws+=draws;if(totalDraws>1000000)throw Error('Annual RNG batch exceeds bound');
   const ecologyBefore=through,record=()=>phases.push(freezeReviewWriterDataInternal({...phase,draws,ecologyBefore,ecologyAfter:through}));
   if(phase.confirmedBefore!==through)throw Error('Ecology did not commit before next phase');
@@ -93,13 +103,5 @@ function annualKernelSessionInternal(input:GeneratedBridgeReview,options:Generat
  };
  return {batch,commit,finish};
 }
-export function runAnnualKernel(input:GeneratedBridgeReview,run:(batch:ReturnType<typeof createGeneratedFacilityBatch>,commit:(p:import('../story/generated-land-batch-internal.js').LandPhaseReceipt)=>void)=>void,options:GeneratedAdvanceOptions={},trial?:CoupledKernelHooks){const session=annualKernelSessionInternal(input,options,trial);run(session.batch,session.commit);return session.finish();}
 /** D4 alone may pause its private batch for an asynchronous terrain commitment. */
 export async function runAnnualTerrainKernelInternal(input:GeneratedBridgeReview,run:(batch:ReturnType<typeof createGeneratedFacilityBatch>,commit:(p:import('../story/generated-land-batch-internal.js').LandPhaseReceipt)=>void)=>Promise<void>,trial:CoupledKernelHooks){if(trial.mode!=='terrain-trial'&&trial.mode!=='terrain-production')throw Error('Asynchronous annual kernel requires terrain boundary');const session=annualKernelSessionInternal(input,{},trial);await run(session.batch,session.commit);return session.finish();}
-export function advanceAnnualBaseline(input:GeneratedBridgeReview,years:number,choices:'stop'|'automatic'='automatic',options:GeneratedAdvanceOptions={}){
- if(!Number.isSafeInteger(years)||years<0||years>10000||input.review.state.year+years>10000||!['stop','automatic'].includes(choices))throw Error('Invalid annual baseline advance');
- return runAnnualKernel(input,(batch,commit)=>batch.advance(years,choices,options.stopAtNewRecord,commit),options);
-}
-export function chooseAnnualBaseline(input:GeneratedBridgeReview,index:number|'random'){
- return runAnnualKernel(input,(batch,commit)=>batch.choose(index,commit));
-}

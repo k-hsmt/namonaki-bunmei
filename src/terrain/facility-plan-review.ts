@@ -5,23 +5,10 @@ import type {ValidatedTerrainRecord} from './terrain-record.js';
 import type {GrowthPattern} from './organic-placement-v2.js';
 import {proposeInitialAccess} from './initial-access-review.js';
 import {findPlacementReview,type SearchReviewRequest} from './placement-search-review.js';
-import {southEntrance,type GroundPurpose,type GroundOccupation,type GroundPlot} from './ground-access-review.js';
-export type ReservationReviewMode='wide'|'field-only'|'none';
-export interface ReviewFacilitySlot {readonly slot:number;readonly id:string;readonly kind:GroundPurpose|'bridge';readonly plot:GroundPlot|null;readonly reason:string|null}
-export interface ReviewFacilityPlan {
- readonly status:'review-only';readonly site:RecordSite;readonly placementPolicy:null;
- readonly nucleus:RecordPoint;readonly primaryRoot:RecordPoint;readonly accessRoots:readonly RecordPoint[];
- readonly slots:readonly ReviewFacilitySlot[];
- readonly metrics:{readonly searches:number;readonly accessEvaluations:number;readonly scoreEvaluations:number};
-}
+import {southEntrance,type GroundPurpose,type GroundPlot} from './ground-access-review.js';
+import {reviewNeighborEntrances,selectReviewReservations,reviewFacilityAnchor,type ReservationReviewMode,type ReviewFacilitySlot,type ReviewFacilityPlan,type TypedGroundOccupation} from './facility-reservation-review.js';
+export {reviewNeighborEntrances,selectReviewReservations,reviewFacilityAnchor,type ReservationReviewMode,type ReviewFacilitySlot,type ReviewFacilityPlan,type TypedGroundOccupation};
 const sites:readonly RecordSite[]=['river-bank','hill-side','coast-inlet'];
-export interface TypedGroundOccupation extends GroundOccupation {readonly kind:GroundPurpose|'bridge'}
-/** Related targets must be confirmed occupation, never unbuilt reservations. */
-export function reviewNeighborEntrances(purpose:GroundPurpose,occupancy:readonly TypedGroundOccupation[]):readonly RecordPoint[]{
- const kinds=purpose==='field'?['house']:purpose==='workshop'||purpose==='granary'?['field']:
-  purpose==='civic'||purpose==='public-space'?['hall']:['house','housing'];
- return occupancy.filter(o=>kinds.includes(o.kind)).slice().sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0).map(o=>o.entrance);
-}
 export function planFacilitySitesReview(terrain:ValidatedTerrainRecord,site:RecordSite,growthPattern?:GrowthPattern):ReviewFacilityPlan|{status:'hold';reason:string}{
  const initial=proposeInitialAccess(terrain,site,growthPattern);if(initial.status==='hold')return initial;
  const definitions=fixedFacilityLotReservations(sites.indexOf(site));
@@ -43,14 +30,4 @@ export function planFacilitySitesReview(terrain:ValidatedTerrainRecord,site:Reco
   else {slots[slot]={...definition,reason:result.reason};if(slot===1)return {status:'hold',reason:'initial-field-'+result.reason};}
  }
  return {status:'review-only',placementPolicy:null,site,nucleus:initial.nucleus,primaryRoot:initial.primaryRoot,accessRoots:initial.accessRoots,slots,metrics};
-}
-export function selectReviewReservations(plan:ReviewFacilityPlan,mode:ReservationReviewMode,builtIds:ReadonlySet<string>=new Set()):readonly {id:string;plot:GroundPlot}[]{
- if(!['wide','field-only','none'].includes(mode))throw Error('Unknown reservation review mode');
- return plan.slots.filter(s=>s.slot>0&&s.kind!=='bridge'&&s.plot!==null&&!builtIds.has(s.id)&&
-  (mode==='wide'||mode==='field-only'&&s.kind==='field')).map(s=>({id:s.id,plot:s.plot!}));
-}
-/** Existing anchor conventions are inverted in one place, without sprite bounds. */
-export function reviewFacilityAnchor(kind:Exclude<GroundPurpose,'public-space'>,plot:GroundPlot):RecordPoint {
- return kind==='field'?[plot.x+13,plot.y+8]:kind==='civic'?[plot.x+Math.floor(plot.width/2),plot.y+plot.depth-5]:
-  [plot.x+Math.floor(plot.width/2),plot.y+plot.depth-3];
 }

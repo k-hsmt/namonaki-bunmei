@@ -1,21 +1,22 @@
 import type {ChannelState,ChannelSystem,ChannelEvent} from './review-types-v1.js';
+import {yieldToEventLoop} from '../story/event-loop-yield.js';
 import type {PatchState} from '../environment/model-v1.js';
 export type RecordedPrefixObserver=(year:number,prefix:{channel:ChannelState|null;systems:readonly ChannelSystem[];events:readonly ChannelEvent[];humidity:number;patchAt:(index:number)=>PatchState|null})=>void;
 import {assertProductionBoundary} from '../story/trial-boundary.js';
 /** Production reader and deterministic replay. No writer, proposal search or climate generator. */
 import type {GeneratedBridgeReview} from '../story/generated-bridge-review.js';
-import {lastObservedYear} from '../story/engine.js';
+import {lastObservedYear} from '../story/civilization-state-read.js';
 import {wireObject,sameWire} from '../story/generated-state-review.js';
 import {initialEnvironment,environmentRunner,irrigationEnvironmentRunner,type EnvironmentHistory,type EnvironmentState,type IrrigationPatchEffects,type CoupledVegetation,landUseEvents} from '../environment/model-v1.js';
 import {environmentProjection} from '../environment/history-v1.js';
 import type {RecordSite} from '../terrain/terrain-record-types.js';
 import {irrigationSourcesFromWorld,type IrrigationSources} from './sources-v1.js';
 import {channelLifecycle,type NewChannelDecision} from './lifecycle-v1.js';
-import {channelStateAt} from './replay-v1.js';
+import {channelStateAt} from './channel-state-v1.js';
 import {irrigationEffects,channelPatches} from './ecology-v1.js';
 import {validateIrrigationGeometry} from './geometry-v1.js';
 import {freezeReview} from './wire-v1.js';
-import {checkAttempt} from './history-v1.js';
+import {checkAttempt} from './attempt-review-v1.js';
 import {kernelGeometry,productionGeometry,type ProductionIrrigation,type ChannelView} from './production-types-v1.js';
 const owned=new WeakSet<object>(),sources=new WeakMap<object,IrrigationSources>(),past=new WeakMap<object,Map<number,EnvironmentState>>();
 export const climateRule=(e:EnvironmentHistory)=>e.ruleId==='environment-irrigated-v1'?e.climateRule!:e.ruleId;
@@ -59,7 +60,7 @@ export function* verifyRecordedEnvironmentInternal(world:GeneratedBridgeReview,o
  }
 function* verification(world:GeneratedBridgeReview):Generator<void,GeneratedBridgeReview>{yield* verifyRecordedEnvironmentInternal(world);return ownProductionWorld(world);}
 export function validateProductionWorld(world:GeneratedBridgeReview):GeneratedBridgeReview {assertProductionBoundary(world);if(owned.has(world))return world;const task=verification(world);for(;;){const r=task.next();if(r.done)return r.value;}}
-export async function validateProductionWorldAsync(world:GeneratedBridgeReview):Promise<GeneratedBridgeReview>{assertProductionBoundary(world);if(owned.has(world))return world;const task=verification(world);let mark=performance.now();for(;;){const r=task.next();if(r.done)return r.value;if(performance.now()-mark>=8){await new Promise(resolve=>setTimeout(resolve,0));mark=performance.now();}}}
+export async function validateProductionWorldAsync(world:GeneratedBridgeReview):Promise<GeneratedBridgeReview>{assertProductionBoundary(world);if(owned.has(world))return world;const task=verification(world);let mark=performance.now();for(;;){const r=task.next();if(r.done)return r.value;if(performance.now()-mark>=8){await yieldToEventLoop();mark=performance.now();}}}
 export function productionChannelAt(world:GeneratedBridgeReview,year:number,site:RecordSite='river-bank'):ChannelView {
  const i=world.irrigation!;if(!Number.isSafeInteger(year)||year<0||year>i.confirmedThrough)throw Error('Unconfirmed production observation');
  const introduced=year>i.introducedYear,channel=site==='river-bank'&&introduced?channelStateAt(i.events,year):null,geometry=channel&&channel.status!=='retired'?i.systems.find(s=>s.id===channel.id)!.geometry:null;
@@ -78,7 +79,6 @@ export function projectRecordedEnvironmentInternal(world:GeneratedBridgeReview,y
  return environmentProjection(world.environment!,world.vegetation as CoupledVegetation,world.review,year,site,{state,moisture:effects.moisture,disturbances:world.irrigation!.events.filter(e=>e.year<=year&&(e.kind==='built'||e.kind==='backfilled')).flatMap(e=>world.irrigation!.systems.find(s=>s.id===e.systemId)!.geometry.cells.map(point=>({year:e.year,point})))});
 }
 
-export function productionEnvironmentStateAt(world:GeneratedBridgeReview,year:number):EnvironmentState {validateProductionWorld(world);if(!Number.isSafeInteger(year)||year<0||year>world.environment!.confirmedThrough)throw Error('Unconfirmed production environment');return stateAt(world,year);}
 
 /** Internal neutral read. Caller validates the exact tagged root before exposing observations. */
 export function recordedEnvironmentStateInternal(world:GeneratedBridgeReview,year:number,forceReplay=false):EnvironmentState{return stateAt(world,year,forceReplay);}

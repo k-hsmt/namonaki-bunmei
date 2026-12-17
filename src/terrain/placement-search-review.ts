@@ -22,7 +22,6 @@ interface StaticPlots {enumerated:number;physicalClear:number;plots:readonly {pl
 const staticPlots=new WeakMap<object,Map<string,StaticPlots>>();
 const organicMisses=new WeakMap<object,Set<string>>();
 const searchMetrics={requests:0,physicalBuilds:0,physicalCacheHits:0,enumerated:0,physicalClear:0,availabilityRejects:0,holdReuses:0,accessEvaluations:0,scoreEvaluations:0};
-export function generatedPlacementSearchMetrics(){return {...searchMetrics};}
 /** Physics is immutable across births, HOLDs and bridge condition changes.
  * Occupancy, reservations, access, distances and scores remain dynamic.
  */

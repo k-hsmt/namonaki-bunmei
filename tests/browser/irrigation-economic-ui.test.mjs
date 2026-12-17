@@ -1,30 +1,23 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {spawn} from 'node:child_process';import {once} from 'node:events';import {readFile} from 'node:fs/promises';import {chromium} from 'playwright';
-import {createNewIrrigatedWorld} from '../../dist/story/new-world.js';import {advanceGeneratedBridgeReview} from '../../dist/story/generated-bridge-review.js';import {generatedSession,saveWorldSession,enableWorldEconomicCoupling,prepareWorldSessionSave} from '../../dist/story/world-session.js';import {encodeWorldSave,decodeWorldSave} from '../../dist/story/world-storage.js';
-const initial=createNewIrrigatedWorld(42),old=generatedSession(advanceGeneratedBridgeReview(initial.review,575,'automatic')),oldWire=(await encodeWorldSave(saveWorldSession(old))).json,pendingWire=(await encodeWorldSave(saveWorldSession(generatedSession(advanceGeneratedBridgeReview(initial.review,1000,'stop'))))).json,newWire=(await encodeWorldSave(await prepareWorldSessionSave(await enableWorldEconomicCoupling(old)))).json,origin='http://127.0.0.1:5371';let server,browser;
+// Issue #40 D5-2a (docs/issue40-d5-design.md §25): the production-UI part of the economic tests, on v11 saves.
+// Removed with the economic adoption button (Q3: it does nothing to a current world): 'existing v6 explicitly adopts
+// economics…', 'a pending v6 choice must finish before adoption' (the adoption itself stays checked in Node:
+// tests/irrigation-economic-session.test.mjs) and 'quota failure preserves v6 while exporting v7' (a refused browser write
+// keeping every slot and offering the checked export: tests/browser/world-save-v11.test.mjs).
+import test from 'node:test';import assert from 'node:assert/strict';import {spawn} from 'node:child_process';import {once} from 'node:events';import {chromium} from 'playwright';
+import {V11_KEY,checkedWorld} from './helpers/v11-world.mjs';
+const world=await checkedWorld(42,575),OLD_KEY='namonaki-story-v6',oldValue='{"format":"namonaki-world-save","version":6}',origin='http://127.0.0.1:5371';let server,browser;
 test.before(async()=>{server=spawn(process.execPath,['scripts/serve.mjs'],{env:{...process.env,PORT:'5371'},stdio:['ignore','pipe','inherit']});await once(server.stdout,'data',{signal:AbortSignal.timeout(10000)});browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});});test.after(async()=>{await browser?.close();server?.kill();});
-const feedback=(p,t)=>p.waitForFunction(t=>document.getElementById('feedback').textContent.includes(t),t),png=p=>p.locator('#scene').evaluate(c=>c.toDataURL());
-async function pageFor(t,{pending=false,quota=false,corrupt=false,economic=false,motion=false,mobile=false}={}){
- const page=await browser.newPage({reducedMotion:motion?'no-preference':'reduce',viewport:mobile?{width:390,height:844}:{width:1280,height:900}});t.after(()=>page.close());const errors=[];page.on('pageerror',e=>errors.push(e.message));t.after(()=>assert.deepEqual(errors,[]));
- await page.addInitScript(({oldWire,pendingWire,newWire,pending,quota,corrupt,economic})=>{const write=Storage.prototype.setItem;write.call(localStorage,'namonaki-story-v6',pending?pendingWire:oldWire);if(corrupt||economic)write.call(localStorage,'namonaki-story-v7',corrupt?'broken-v7':newWire);if(quota)Storage.prototype.setItem=function(k,v){if(k==='namonaki-story-v7')throw new DOMException('controlled quota','QuotaExceededError');return write.call(this,k,v);};},{oldWire,pendingWire,newWire,pending,quota,corrupt,economic});
- await page.goto(origin);await feedback(page,corrupt?'記録を準備できませんでした':'保存された歴史を開きました');return page;
+const feedback=(p,t)=>p.waitForFunction(t=>document.getElementById('feedback').textContent.includes(t),t,{timeout:120000}),png=p=>p.locator('#scene').evaluate(c=>c.toDataURL());
+async function pageFor(t,{corrupt=false,motion=false}={}){
+ const page=await browser.newPage({reducedMotion:motion?'no-preference':'reduce',viewport:{width:1280,height:900}});t.after(()=>page.close());const errors=[];page.on('pageerror',e=>errors.push(e.message));t.after(()=>assert.deepEqual(errors,[]));
+ await page.addInitScript(({stored,corrupt,V11_KEY,OLD_KEY,oldValue})=>{if(sessionStorage.getItem('seeded'))return;sessionStorage.setItem('seeded','1');localStorage.setItem(OLD_KEY,oldValue);localStorage.setItem(V11_KEY,corrupt?'broken-v11':stored);},{stored:world.stored,corrupt,V11_KEY,OLD_KEY,oldValue});
+ await page.goto(origin);await feedback(page,corrupt?'保存された歴史を開けませんでした':'保存された歴史を開きました');return page;
 }
-test('existing v6 explicitly adopts economics, preserves past pixels and old key, and reloads v7',async t=>{
- const p=await pageFor(t,{mobile:true});await p.locator('#site-select').selectOption('1');await p.locator('#rewind-year').evaluate(e=>{e.value='100';e.dispatchEvent(new Event('input',{bubbles:true}));});const before=await png(p);
- await p.locator('#enable-economic').click();await feedback(p,'これからの収穫と維持の負担');assert.equal(await png(p),before);assert.match(await p.locator('#scene-year').textContent(),/100年/);assert.equal(await p.locator('#enable-economic').isVisible(),false);assert.equal(await p.evaluate(()=>localStorage.getItem('namonaki-story-v7')),null);
- await p.locator('#save').click();await feedback(p,'ブラウザに保存しました');const stored=await p.evaluate(()=>localStorage.getItem('namonaki-story-v7'));assert.equal((await decodeWorldSave(stored)).version,7);assert.equal(await p.evaluate(()=>localStorage.getItem('namonaki-story-v6')),oldWire);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
- await p.reload();await feedback(p,'保存された歴史を開きました');await p.locator('#site-select').selectOption('1');await p.locator('#rewind-year').evaluate(e=>{e.value='100';e.dispatchEvent(new Event('input',{bubbles:true}));});assert.equal(await png(p),before);
- const wait=p.waitForEvent('download');await p.locator('#export').click();const file=await wait;assert.equal((await decodeWorldSave(await readFile(await file.path(),'utf8'))).version,7);
-});
-test('a pending v6 choice must finish before adoption',async t=>{
- const p=await pageFor(t,{pending:true});assert.equal(await p.locator('#enable-economic').isDisabled(),true);assert.match(await p.locator('#economic-note').textContent(),/選択を終える/);await p.locator('#options .option').first().click();assert.equal(await p.locator('#enable-economic').isEnabled(),true);await p.locator('#enable-economic').click();await feedback(p,'これからの収穫と維持の負担');
-});
-test('quota failure preserves v6 while exporting the complete v7 world',async t=>{
- const p=await pageFor(t,{quota:true});await p.locator('#enable-economic').click();await feedback(p,'これからの収穫と維持の負担');const before=await png(p);await p.locator('#save').click();await feedback(p,'JSONを書き出して保存できます');assert.equal(await png(p),before);assert.equal(await p.evaluate(()=>localStorage.getItem('namonaki-story-v6')),oldWire);assert.equal(await p.evaluate(()=>localStorage.getItem('namonaki-story-v7')),null);
- const wait=p.waitForEvent('download');await p.locator('#export').click();const file=await wait;assert.equal((await decodeWorldSave(await readFile(await file.path(),'utf8'))).version,7);
-});
-test('corrupt v7 stops fallback and a valid import recovers without overwriting either stored key',async t=>{
- const p=await pageFor(t,{corrupt:true});assert.equal(await p.locator('#step').isDisabled(),true);await p.route('**/*',r=>/world-prototype|new-world\.js|capture-terrain/.test(r.request().url())?r.abort():r.continue());await p.locator('#import-file').setInputFiles({name:'world-v7.json',mimeType:'application/json',buffer:Buffer.from(newWire)});await feedback(p,'文明の記録を開きました');assert.equal(await p.locator('#step').isEnabled(),true);assert.equal(await p.evaluate(()=>localStorage.getItem('namonaki-story-v7')),'broken-v7');assert.equal(await p.evaluate(()=>localStorage.getItem('namonaki-story-v6')),oldWire);
+test('a corrupt current slot stops fallback and a valid import recovers without the producers and without overwriting either stored key',async t=>{
+ const p=await pageFor(t,{corrupt:true});assert.equal(await p.locator('#step').isDisabled(),true);const blocked=[];await p.route('**/*',r=>/world-prototype|new-world\.js|capture-terrain/.test(r.request().url())?(blocked.push(r.request().url()),r.abort()):r.continue());
+ await p.locator('#import-file').setInputFiles({name:'world.json',mimeType:'application/json',buffer:Buffer.from(world.file)});await feedback(p,'文明の記録を開きました');assert.equal(await p.locator('#step').isEnabled(),true);
+ assert.equal(await p.evaluate(k=>localStorage.getItem(k),V11_KEY),'broken-v11');assert.equal(await p.evaluate(k=>localStorage.getItem(k),OLD_KEY),oldValue);assert.deepEqual(blocked,[]);
 });
 test('recorded economic worlds retain moving scenery without advancing simulation',async t=>{
- const p=await pageFor(t,{economic:true,motion:true}),beforeYear=await p.locator('#scene-year').textContent(),a=await png(p);await p.waitForTimeout(650);assert.notEqual(await png(p),a);assert.equal(await p.locator('#scene-year').textContent(),beforeYear);assert.equal(await p.evaluate(()=>localStorage.getItem('namonaki-story-v7')),newWire);
+ const p=await pageFor(t,{motion:true}),beforeYear=await p.locator('#scene-year').textContent(),a=await png(p);await p.waitForTimeout(650);assert.notEqual(await png(p),a);assert.equal(await p.locator('#scene-year').textContent(),beforeYear);assert.equal(await p.evaluate(k=>localStorage.getItem(k),V11_KEY),world.stored);
 });

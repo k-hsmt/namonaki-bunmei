@@ -73,7 +73,8 @@ test('B1a: 未知の系統・段階・密度・倍率・個体番号・形は拒
 });
 
 test('B1a: 試作は本編（src/・dist/）と相互に読み込まない',async()=>{
- for(const f of ['../scripts/lib/plant-prototype.mjs','../scripts/preview-plants.mjs']){
+ // D5-2a-2 (§28 Q3): scripts/preview-plants.mjs is retired (docs/issue40-d5-2a2-retired-scripts.md).
+ for(const f of ['../scripts/lib/plant-prototype.mjs']){
   const text=await readFile(new URL(f,import.meta.url),'utf8');
   assert.doesNotMatch(text,/from\s+['"][^'"]*(?:\/src\/|\/dist\/)/,f);
   assert.doesNotMatch(text,/Math\.random|Date\.now|new Date/,f);

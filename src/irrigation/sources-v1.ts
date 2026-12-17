@@ -1,15 +1,10 @@
 import type {GeneratedBridgeReview} from '../story/generated-bridge-review.js';
 /** Read-only, prefix-scoped source views shared by writer and replay. */
-import {restoreGeneratedWorld,type GeneratedWorldSave} from '../story/world-save.js';
 import {irrigationFrameAt} from './context-v1.js';
-import {freezeReview} from './wire-v1.js';
 import type {IrrigationGeometry,IrrigationContext} from './types-v1.js';
 import {validateIrrigationGeometry} from './geometry-v1.js';
 import type {AnnualLandDelta} from '../environment/annual-land-sources-internal.js';
-import {lastObservedYear} from '../story/engine.js';
-export function irrigationSources(base:GeneratedWorldSave){
- return irrigationSourcesFromWorld(freezeReview(restoreGeneratedWorld(base)));
-}
+import {lastObservedYear} from '../story/civilization-state-read.js';
 export function irrigationSourcesFromWorld(world:GeneratedBridgeReview){
  const r=world.review;if(!world.environment||world.vegetation?.schemaVersion!==2)throw Error('Irrigation requires recorded D2 ecology');
  const changed=new Map<number,Set<string>>();const add=(year:number,id:string|undefined)=>{if(!id)throw Error('Missing land-use source');const list=changed.get(year)??new Set<string>();list.add(id);changed.set(year,list);};
@@ -23,7 +18,7 @@ export function irrigationSourcesFromWorld(world:GeneratedBridgeReview){
  const causes=new Map<number,typeof r.state.history>();for(const e of r.state.history)if(e.kind==='irrigation'&&e.year<=world.environment.confirmedThrough){const list=causes.get(e.year)??[];causes.set(e.year,[...list,e]);}
  return {world,environment:world.environment,vegetation:world.vegetation,at,keyAt,causes,changed:(year:number)=>[...(changed.get(year)??[])].sort()};
 }
-export type IrrigationSources=ReturnType<typeof irrigationSources>;
+export type IrrigationSources=ReturnType<typeof irrigationSourcesFromWorld>;
 export type IrrigationSourceIndex=Pick<IrrigationSources,'at'|'keyAt'|'causes'|'changed'>;
 /** Private annual writer index. Append confirmed deltas; never cache a future frame. */
 export function incrementalIrrigationSources(world:GeneratedBridgeReview){

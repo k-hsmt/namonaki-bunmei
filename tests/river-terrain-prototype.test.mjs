@@ -1,8 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {generateRiverPrototype,legacyRiverReference,prototypeWaterAt,reviewPrototypePlot,pointInPolygon,riverVariants,riverPrototypeExamples} from '../dist/terrain/river-prototype.js';
-import {isUnoccupiedGround} from '../dist/scene/housing-ground.js';
-import {createHousingCivilization,serializeHousingSave} from '../dist/story/housing-persistence.js';
+import {generateRiverPrototype,prototypeWaterAt,pointInPolygon,riverVariants} from '../dist/terrain/river-prototype.js';
+import {createCivilizationV2World} from '../dist/story/civilization-rule-v2.js';
+// D5-2a-2 a2-5 (Q5, docs/issue40-d5-2a2-tests.md §7.5): the comparison and preview parts of the river prototype
+// (the legacy fixed-river reference, the example list, the plot review) were removed. The generation properties stay:
+// the first seed of each family is found here as the removed example list found it.
+const riverPrototypeExamples=()=>{
+ const found=new Map();
+ for(let seed=1;seed<=10000&&found.size<riverVariants.length;seed++){
+  const t=generateRiverPrototype(seed);if(!found.has(t.variant))found.set(t.variant,t);
+ }
+ assert.equal(found.size,riverVariants.length,'10系統すべての代表seed');
+ return riverVariants.map(v=>found.get(v));
+};
 
 test('#31: seedから河川10系統を再現し、同じ系統でも形状が変わる',()=>{
  const examples=riverPrototypeExamples();
@@ -25,14 +35,6 @@ test('#31: seedから河川10系統を再現し、同じ系統でも形状が変
  for(const set of shapes.values())assert.ok(set.size>1,'固定の10枚を選ぶだけではない');
  for(const invalid of [-1,1.5,NaN,Infinity,2**32])assert.throws(()=>generateRiverPrototype(invalid),/seed/);
 });
-test('#31: 旧河川の参照マスクは既存の地表ゲートと一致する',()=>{
- const t=legacyRiverReference();
- for(let y=95;y<180;y++)for(let x=0;x<320;x++)
-  assert.equal(prototypeWaterAt(t,x+.5,y+.5),!isUnoccupiedGround({x,y,width:1,depth:1},[],[],0));
- assert.equal(reviewPrototypePlot(t,{x:5,y:155,width:12,depth:6}).status,'land');
- assert.equal(reviewPrototypePlot(t,{x:148,y:106,width:4,depth:4}).reason,'water');
- assert.equal(reviewPrototypePlot(t,{x:310,y:170,width:20,depth:20}).reason,'boundary');
-});
 test('#31: 中州は外側の河道内の陸地として残り、水面を建設可能扱いしない',()=>{
  const t=riverPrototypeExamples().find(t=>t.variant==='island-channels');
  let island=0,water=0;
@@ -41,9 +43,7 @@ test('#31: 中州は外側の河道内の陸地として残り、水面を建設
    assert.ok(t.water.some(p=>pointInPolygon(x+.5,y+.5,p)),'島が河道の外へはみ出ない');
    assert.equal(prototypeWaterAt(t,x+.5,y+.5),false);island++;
   }
-  if(prototypeWaterAt(t,x+.5,y+.5)){
-   assert.equal(reviewPrototypePlot(t,{x,y,width:1,depth:1}).reason,'water');water++;
-  }
+  if(prototypeWaterAt(t,x+.5,y+.5))water++;
  }
  assert.ok(island>50);assert.ok(water>500);
 });
@@ -85,10 +85,8 @@ test('#31: 合流・分流・網状流・1島と2島を水面マスクで区別�
  assert.equal(components(masks.get('island-channels'),0,true),1,'1つの中州');
  assert.equal(components(masks.get('twin-islands'),0,true),2,'2つの独立した中州');
 });
-test('#31: 試作から既存の保存・乱数・地形を変更しない',()=>{
- const state=createHousingCivilization(42),before=serializeHousingSave(state);
- const reference=legacyRiverReference();reference.water[0][0][0]=0;
- assert.equal(legacyRiverReference().water[0][0][0],131,'参照は呼び出しごとに独立');
+test('#31: 試作から現行の世界・乱数・地形を変更しない',async()=>{
+ const world=await createCivilizationV2World(42),before=JSON.stringify(world);
  for(const seed of [7,42,82])generateRiverPrototype(seed);
- assert.equal(serializeHousingSave(state),before);
+ assert.equal(JSON.stringify(world),before);
 });
