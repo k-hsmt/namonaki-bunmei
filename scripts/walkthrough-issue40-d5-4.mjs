@@ -31,7 +31,7 @@ for(const [vp,opts] of Object.entries(VIEWPORTS).filter(([k])=>(process.env.VIEW
   if(shot==='viewport')await p.screenshot({path:`${dir}/${file}`}).catch(()=>{});else if(shot)await p.locator(shot).first().screenshot({path:`${dir}/${file}`}).catch(()=>{});
   steps.push({name,ms,error,facts:f,file:shot?file:null});console.error(vp,name,ms,'ms',error??'',f?.year,f?.headline?.slice(0,30));};
  await step('open',async()=>{await p.goto(ORIGIN);await ready(p);});
- await step('create',async()=>{await p.fill('#seed',String(SEED));await p.click('#restart');await p.waitForFunction(t=>document.getElementById('feedback').textContent.includes(t),'新しい文明が生まれました',{timeout:120000});await ready(p);});
+ await step('create',async()=>{await p.fill('#seed',String(SEED));await p.click('#restart');await p.locator('#save-dialog-actions button',{hasText:'新しい文明を始める'}).click();await p.waitForFunction(t=>document.getElementById('feedback').textContent.includes(t),'新しい文明が生まれました',{timeout:120000});await ready(p);});
  await step('scene-at-start',async()=>{await p.locator('.scene-frame').scrollIntoViewIfNeeded();},'.scene-frame');
  for(let i=1;i<=5;i++)await step(`advance-${i}`,async()=>{await p.click('#step');await ready(p);},i===5?'viewport':null);
  await step('autoplay-to-choice',async()=>{await p.selectOption('#speed','rapid');await p.click('#play');

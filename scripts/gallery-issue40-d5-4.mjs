@@ -7,7 +7,7 @@
 //                (state hash), save it (prepareCheckedWorldSave) → artifacts/issue40-d5-4/gallery/worlds.json, saves/<id>.txt
 // PHASE=render : the page at each chosen year and district → png/<id>-<year>-<site>.png, shots.json
 // PHASE=html   : gallery.html (WebP, prototypes/d5-2c/to-webp.py)
-// PHASE=files  : 10,000-year save files (the form 「記録ファイルを開く」 reads) for the device check
+// PHASE=files  : 10,000-year save files (the form 「記録ファイルを開く」 reads) for the device check; YEARS=9000 for one that can still advance
 //                (docs/issue40-d5-4-device-check.md §2) → artifacts/issue40-d5-4/device-files/; SEEDS=s,s,... (default 473,736,144)
 import {mkdir,writeFile,readFile} from 'node:fs/promises';import {existsSync} from 'node:fs';import {spawn,execSync,execFileSync} from 'node:child_process';import {once} from 'node:events';
 import {createHash} from 'node:crypto';
@@ -41,7 +41,8 @@ function choose(rows){const ok=rows.filter(r=>r.status==='ok'&&r.d4d),picked=[],
  add('制度の入れ替わりが最多',by(r=>r.d4d.livesAll),r=>`制度の生涯 ${r.d4d.livesAll}`);
  return picked;}
 
-const years=(r)=>{const ys=new Set([30,300,1000,3000,6000,10000]);if(r.d4d.maxFallAt){ys.add(Math.max(0,r.d4d.maxFallAt-100));ys.add(Math.min(HORIZON,r.d4d.maxFallAt+30));}return [...ys].sort((a,b)=>a-b);};
+const FIXED=[30,300,1000,3000,6000,10000];
+const years=(r)=>{const ys=new Set(FIXED);if(r.d4d.maxFallAt){ys.add(Math.max(0,r.d4d.maxFallAt-100));ys.add(Math.min(HORIZON,r.d4d.maxFallAt+30));}return [...ys].sort((a,b)=>a-b);};
 
 if(PHASE==='worlds'){
  const {createCivilizationV2World,advanceCivilizationV2World,chooseCivilizationV2World}=await import('../dist/story/civilization-rule-v2.js');
@@ -87,13 +88,15 @@ if(PHASE==='html'){
  const img=f=>existsSync(f)?`<img loading="lazy" alt="" src="data:image/webp;base64,${execFileSync('python3',['-I','prototypes/d5-2c/to-webp.py',f,'1'],{maxBuffer:1<<28}).toString('base64')}">`:'<p>（画像なし）</p>';
  let body=notOccurred.length?`<p class="rule">起きていない場面（規則に当てはまる世界がなく、画像はない）：${notOccurred.map(esc).join('／')}</p>`:'';
  for(const w of worlds){body+=`<section><h2>${esc(w.id)} · seed ${w.seed} · ${esc(w.biome)}</h2><p class="rule">${esc(w.rule)}：${esc(w.why)}</p><p class="meta">人口（1000年ごと）：${Object.entries(w.popAt).map(([y,v])=>`${y}年 ${v}`).join(' / ')}</p><div class="row">`;
-  for(const s of w.shots){const t=shots.find(x=>x.id===w.id&&x.year===s.year&&x.site===s.site)??{};
-   body+=`<figure>${img(`${OUT}/png/${t.file}`)}<figcaption><b>${s.year}年 · ${SITES[s.site]}</b>（文明全体 ${s.population}人、地区 ${s.residents.join('/')}）<br>${esc(t.phase)} · ${esc(t.atmosphere)}<br><span class="rec">この年の記録：${esc(t.headline)}</span><br><span class="rec">直前の文明の記録：${s.recent.map(r=>`${r.year}年 ${esc(r.title)}`).join(' / ')||'なし'}</span></figcaption></figure>`;}
+  // labels for comparing (the years are years() above: fixed 30…10000, and the two around the largest fall)
+  const fall=w.shots.map(s=>s.year).filter(y=>!FIXED.includes(y)),label=y=>y===fall[0]&&fall.length===2?'衰退前':y===fall[1]?'衰退後':y<=300?'初期':'長期経過';
+  for(const s of w.shots){const t=shots.find(x=>x.id===w.id&&x.year===s.year&&x.site===s.site)??{},l=label(s.year);
+   body+=`<figure>${img(`${OUT}/png/${t.file}`)}<figcaption><span class="tag t-${l}">${l}</span> <b>${s.year}年 · ${SITES[s.site]}</b>（文明全体 ${s.population}人、地区 ${s.residents.join('/')}）<br>${esc(t.phase)} · ${esc(t.atmosphere)}<br><span class="rec">この年の記録：${esc(t.headline)}</span><br><span class="rec">直前の文明の記録：${s.recent.map(r=>`${r.year}年 ${esc(r.title)}`).join(' / ')||'なし'}</span></figcaption></figure>`;}
   body+='</div></section>';}
  const html=`<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>D5-4 長期世界</title>
 <style>:root{font-family:system-ui,sans-serif;background:#f6f4ed;color:#2e332f}body{margin:0 auto;max-width:1500px;padding:16px}h2{font-size:16px;margin:28px 0 2px}.rule{margin:0;font-size:13px}.meta{font-size:12px;color:#6f7369;margin:2px 0 8px}
-.row{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}figure{margin:0;background:#fff;border:1px solid #e1dfd5;padding:6px;min-width:0}img{width:100%;height:auto;display:block}figcaption{font-size:12px;line-height:1.5;margin-top:4px}.rec{color:#52695d}</style></head>
-<body><h1>Issue #40 D5-4b — 1万年の世界の風景と記録</h1><p class="meta">D5-4a 監査（集合 ${esc(set)}）の世界から、指標に基づく固定の規則で選んだ世界（画像を見て選んでいない）。commit ${esc(commit)} の本番ビルドの画面（Chromium、PC 幅）。保存した 10,000年の世界をブラウザの保存枠から開き、画面の年のスライダーで年を合わせ、その年に最も人の多い地区を表示。全て実例（合成の場面なし）。画像は WebP。</p>${body}</body></html>`;
+.row{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}figure{margin:0;background:#fff;border:1px solid #e1dfd5;padding:6px;min-width:0}img{width:100%;height:auto;display:block}figcaption{font-size:12px;line-height:1.5;margin-top:4px}.rec{color:#52695d}.tag{display:inline-block;padding:0 6px;border-radius:3px;color:#fff;font-size:11px}.t-初期{background:#5b7f9a}.t-長期経過{background:#6b6b5b}.t-衰退前{background:#4f8a5b}.t-衰退後{background:#a8553f}</style></head>
+<body><h1>Issue #40 D5-4b — 1万年の世界の風景と記録</h1><p class="meta">D5-4a 監査（集合 ${esc(set)}）の世界から、指標に基づく固定の規則で選んだ世界（画像を見て選んでいない）。commit ${esc(commit)} の本番ビルドの画面（Chromium、PC 幅）。保存した 10,000年の世界をブラウザの保存枠から開き、画面の年のスライダーで年を合わせ、その年に最も人の多い地区を表示。全て実例（合成の場面なし）。画像は WebP。</p><p class="meta">見比べ方：各世界の画像は年の順。<b>初期</b>（30・300年）と<b>長期経過</b>（1000・3000・6000・10000年）を比べると、1000年以降の風景の変化の程度が分かる。<b>衰退前</b>（最大の落ち込みの100年前）と<b>衰退後</b>（その30年後）は隣り合って並ぶ（落ち込みの年が固定の年と重なる世界は、その分の画像がない）。</p>${body}</body></html>`;
  await writeFile(`${OUT}/gallery.html`,html);console.log(`${OUT}/gallery.html`,Math.round(html.length/1024),'KB');}
 
 if(PHASE==='files'){
@@ -101,8 +104,10 @@ if(PHASE==='files'){
  const {prepareCheckedWorldSave,openWorldSaveText}=await import('../dist/story/production-storage.js');
  // the seeds alone make the files (no audit report needed); where this gallery's worlds.json exists, each re-run is checked against the audit
  const worlds=existsSync(`${OUT}/worlds.json`)?JSON.parse(await readFile(`${OUT}/worlds.json`,'utf8')).worlds:[],dir='artifacts/issue40-d5-4/device-files';await mkdir(dir,{recursive:true});
+ const YEARS=Number(process.env.YEARS??HORIZON);if(!Number.isSafeInteger(YEARS)||YEARS<1||YEARS>HORIZON)throw Error('YEARS: 1..10000');
  for(const seed of (process.env.SEEDS??'473,736,144').split(',').map(Number)){
-  const w=await advanceCivilizationV2World(await createCivilizationV2World(seed),HORIZON,'automatic'),known=worlds.find(x=>x.seed===seed);
+  // YEARS below 10000 makes a world that can still advance (the device check's long observation); only 10000 is compared with the audit
+  const w=await advanceCivilizationV2World(await createCivilizationV2World(seed),YEARS,'automatic'),known=YEARS===HORIZON?worlds.find(x=>x.seed===seed):undefined;
   if(known&&H(J(w.terrain.review.state))!==known.state)throw Error(`${known.id}: the re-run differs from the audit`);
   const saved=await prepareCheckedWorldSave(w);await openWorldSaveText(saved.file);
-  const f=`${dir}/namonaki-${seed}-10000.json`;await writeFile(f,saved.file);console.log(known?.id??'(not in the gallery)',f,saved.file.length,known?'same as the audit':'');}}
+  const f=`${dir}/namonaki-${seed}-${YEARS}.json`;await writeFile(f,saved.file);console.log(known?.id??'(not in the gallery)',f,saved.file.length,known?'same as the audit':'');}}

@@ -557,8 +557,18 @@ async function restart(seed:number){
  catch{if(ticket===operation)el('feedback').textContent='新しい文明を作れませんでした。現在の歴史はそのままです。';}
  finally{if(ticket===operation){setBusy(false);render();}}
 }
-el('restart').addEventListener('click',()=>void restart(Number(input.value)||1));
-el('random').addEventListener('click',()=>{if(!busy)void restart(randomSeed());});
+/**
+ * Issue #40 D5-4 (Human review Q9): starting a new civilization asks first. Automatic progress stops when it asks (so no
+ * step is in progress when the answer comes); cancelling keeps the world as it is. Nothing stored is touched either way
+ * (restart() never writes a save). The boot's recovery handlers (no world displayed) do not ask.
+ */
+async function confirmNewWorld():Promise<boolean>{
+ return await askSaveDialog({title:'新しい文明を始めますか？',body:'現在観察している文明の未保存の進行は失われます。残しておきたい場合は、先に歴史を保存してください。',
+  actions:[{id:'cancel',label:'取り消す'},{id:'start',label:'新しい文明を始める',primary:true}]})==='start';
+}
+async function askAndRestart(seed:()=>number){if(busy)return;stop();if(await confirmNewWorld())void restart(seed());}
+el('restart').addEventListener('click',()=>void askAndRestart(()=>Number(input.value)||1));
+el('random').addEventListener('click',()=>void askAndRestart(randomSeed));
 el('save').addEventListener('click',async()=>{
  if(busy)return;stop();setBusy(true);const source=world,ticket=++operation;const stale=()=>ticket!==operation||world!==source;
  el('feedback').textContent='歴史を保存しています（保存した内容から同じ世界を復元できるか確かめています）。';

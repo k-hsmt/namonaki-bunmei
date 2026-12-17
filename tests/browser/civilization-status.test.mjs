@@ -27,7 +27,7 @@ async function open(t,options={}){
  const page=await browser.newPage({reducedMotion:'reduce',viewport:{width:1280,height:1000},...options});t.after(()=>page.close());
  const errors=[];page.on('pageerror',e=>errors.push(e.message));t.after(()=>assert.deepEqual(errors,[]));
  await page.goto(origin);await page.waitForFunction(()=>!document.getElementById('restart').disabled,null,{timeout:60000});
- await page.fill('#seed','42');await page.click('#restart');
+ await page.fill('#seed','42');await page.click('#restart');await page.locator('#save-dialog-actions button',{hasText:'新しい文明を始める'}).click();// D5-4 (Q9): confirmed
  await page.waitForFunction(()=>document.getElementById('feedback').textContent.includes('新しい文明が生まれました'),null,{timeout:60000});
  for(let i=0;i<STEPS;i++){
   const year=await page.locator('#year').textContent();

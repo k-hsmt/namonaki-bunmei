@@ -31,7 +31,8 @@ test('production UI cold-loads saved terrain without generators, preserves past 
 });
 test('failed generation and invalid import keep the displayed world and both save values',async t=>{
  const p=await pageFor(t,{block:true});await feedback(p,'保存された歴史を開きました');const before=await png(p);
- await p.locator('#seed').fill('7');await p.locator('#restart').click();await feedback(p,'新しい文明を作れませんでした');assert.equal(await png(p),before);
+ await p.locator('#seed').fill('7');await p.locator('#restart').click();await p.locator('#save-dialog-actions button',{hasText:'新しい文明を始める'}).click();// D5-4 (Q9): confirmed
+ await feedback(p,'新しい文明を作れませんでした');assert.equal(await png(p),before);
  await p.locator('#import-file').setInputFiles({name:'broken.json',mimeType:'application/json',buffer:Buffer.from('broken')});await feedback(p,'記録ファイルを開けませんでした');assert.equal(await png(p),before);
  assert.equal(await p.evaluate(k=>localStorage.getItem(k),V11_KEY),world.stored);assert.equal(await p.evaluate(k=>localStorage.getItem(k),OLD_KEY),old);
 });
