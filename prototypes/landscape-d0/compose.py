@@ -23,3 +23,18 @@ cells=[(f'{n} · {y}年',f'{A}/mock-river-{k}.png',MOCK,True) for n,y,k in eras]
 sheet(3,2,cells,'川辺の時代の移り変わり（提案・手動配置のモックアップ）',f'{O}/eras-river.png')
 cells=[(f'{y}年',f'{A}/real-0-{y}.png',REAL,False) for y in [330,1030,3030,4330,6030,9930]]
 sheet(2,3,cells,'現状：1000年以降ほとんど変わらない（4330年は、4313年に文明全体の人口が約3割減った直後）',f'{O}/current-river.png',w=420)
+
+# ---- D0-2: qualitative levels, decline and revival of the advanced city, resolution ----
+lv=[('レベル1 発展した村（D0の発展期）· 3030年',f'{A}/mock-river-3-town.png'),('レベル2 舗装と新しい建材の町 · 5030年',f'{A}/city-L2.png'),
+    ('レベル3 街区・多層建築・公共空間の都市 · 6530年',f'{A}/city-L3.png'),('レベル4 複数の伝統が重なる成熟した都市 · 8030年',f'{A}/city-L4.png'),
+    ('レベル5 歴史的中心を残し、縁に新しい大建築 · 9230年',f'{A}/city-L5.png'),('別の道：都市化しない農村 · 3030年',f'{A}/mock-river-3b-rural.png')]
+sheet(3,2,[(n,p,MOCK,True) for n,p in lv],'川辺（seed 255）文明の質的発展（レベルは説明用の仮称。年は植生と季節を借りた年）',f'{O}/levels-river.png')
+dr=[('最盛期（レベル4）· 8030年',f'{A}/city-L4.png'),('高度な都市の衰退 · 9530年',f'{A}/city-decline.png'),('再興：都市の痕跡の上の新しい暮らし · 9930年',f'{A}/city-revival.png')]
+sheet(1,3,[(n,p,MOCK,True) for n,p in dr],'高度な都市の衰退と再興（同じ地形・同じ視点）',f'{O}/decline-revival-city.png',w=520)
+# resolution: the same core at 320×180 (enlarged 4×) and 640×360 (enlarged 2×)
+a=Image.open(f'{A}/city-L4.png');b=Image.open(f'{A}/city-L4-640.png').resize((1280,720),Image.NEAREST)
+box=(180*4,96*4,320*4,164*4);cw,ch=box[2]-box[0],box[3]-box[1]
+W=Image.new('RGB',(2*cw+30,ch+80),(246,244,237));d=ImageDraw.Draw(W);d.text((10,8),'解像度の比較：同じ中心部（レベル4）。左 320×180（本番と同じ）、右 640×360（建物・舗装・護岸だけを2倍の細かさで描画、地形と植生は320の拡大）',fill=(40,45,40),font=F(16))
+for i,(im,lab) in enumerate([(a,'320×180'),(b,'640×360')]):
+  t=im.crop(box);dd=ImageDraw.Draw(t);f=F(16);dd.rectangle([0,0,dd.textlength(MOCK+' '+lab,font=f)+8,24],fill=(150,60,40));dd.text((4,4),MOCK+' '+lab,fill='white',font=f);W.paste(t,(10+i*(cw+10),40))
+W.save(f'{O}/resolution-city.png',optimize=True);print(f'{O}/resolution-city.png',W.size)
