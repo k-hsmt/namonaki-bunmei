@@ -1,5 +1,6 @@
 import {environmentLabel} from './environment/presentation-v1.js';
 import {SceneMotionPlayer} from './scene/motion-player.js';
+import {setTownscapeD1,lastTownscapeD1,TIER_NAMES} from './townscape/river-d1.js';
 import {lastObservedYear,memoryOf,legacyNames} from './story/civilization-state-read.js';
 import {inspectWorldSlots,openWorldSaveText,prepareCheckedWorldSave,writeCheckedWorldSave,currentSlotOpens,rawSlotFile,deleteOldSlots,OldWorldSaveError,WorldSaveTooLargeError,WORLD_SAVE_V11_KEY} from './story/production-storage.js';
 import {restoreWorldSaveV11} from './story/world-save-v11.js';
@@ -28,6 +29,13 @@ const scrubber=el('rewind-year') as HTMLInputElement;
 const siteSelect=el('site-select') as HTMLSelectElement;
 const canvas=el('scene') as HTMLCanvasElement;
 const motion=new SceneMotionPlayer(canvas,el('scene-motion') as HTMLInputElement);
+// Issue #122 D1 (prototype): the river-bank townscape drawn from the civilization's progress
+const townscapeToggle=el('townscape-d1') as HTMLInputElement;
+// off by default (the released look and its tests are unchanged); ?townscape=d1 or the remembered choice turns it on
+{const q=new URLSearchParams(location.search).get('townscape');let saved:string|null=null;try{saved=localStorage.getItem('namonaki-townscape-d1');}catch{}
+ townscapeToggle.checked=q==='d1'||(q!=='off'&&saved==='on');}
+setTownscapeD1(townscapeToggle.checked);
+townscapeToggle.addEventListener('change',()=>{setTownscapeD1(townscapeToggle.checked);try{localStorage.setItem('namonaki-townscape-d1',townscapeToggle.checked?'on':'off');}catch{}motion.refresh();render();});
 const slot=el('choice');
 const speedInput=el('speed') as HTMLSelectElement;
 const autoChoiceInput=el('auto-choice') as HTMLInputElement;
@@ -428,6 +436,7 @@ function render(){
  const awaitingChoice=!viewingPast&&Boolean(state.pending);
  const siteIndex=Number(siteSelect.value);
  const scene=motion.show(world,y,siteIndex,viewingPast?0:seasonTransition);
+ {const d1=lastTownscapeD1;el('townscape-d1-note').textContent=d1?`（${TIER_NAMES[d1.tier]}・${d1.lots}軒${d1.ruins?`・廃墟${d1.ruins}`:''}）`:'';}
  const environment=motion.environment;el('site-environment').hidden=!environment;el('site-environment').textContent=environment?environmentLabel(environment):'';
  const channel=motion.channelView,waterline=el('site-waterway');waterline.hidden=!channel||siteIndex!==0;waterline.textContent=!channel?'':!channel.introduced?'水路の記録はまだありません':channel.channel?({active:'水路に水が流れています',idle:'水路は休止しています',damaged:'水路は傷み、水が止まっています',abandoned:'放棄された水路の跡があります',retired:'水路は埋め戻されています'}[channel.channel.status]):'記録された水路はありません';
  const terrainLine=el('site-terrain'),terrainInfo=siteIndex===1?worldTerrainDevelopmentAtYear(world,y):null;terrainLine.hidden=!terrainInfo;

@@ -162,3 +162,8 @@ export function worldTerrainDevelopmentAtYear(session:WorldSession,year:number){
 }
 
 export {architecture as isArchitectureSessionInternal,terrain as isTerrainSessionInternal,economic as isEconomicSessionInternal};
+/** Issue #122 D1 (prototype townscape, appearance only): the same building and weathering drawers, through this gate. */
+export {drawArchitecture} from '../architecture/draw-v1.js';
+export type {RectTarget} from '../architecture/draw-v1.js';
+export {drawMiniature} from '../architecture/miniature-v1.js';
+export {drawWeatheredArchitecture,ruinAppearanceOf,settledRuinAppearance} from '../ruin/ruin-weathering-v1.js';

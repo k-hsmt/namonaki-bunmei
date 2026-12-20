@@ -76,6 +76,8 @@ export interface GeneratedStructurePainter {
  readonly faunaKey?:(o:GeneratedSceneObservation)=>string;
  /** Issue #40 D5-3c-2 (R1): the painter's year state the prepared layers depend on (two years with the same key draw alike). */
  readonly layerKey?:(year:number)=>string;
+ /** Issue #122 D1 (prototype): ground painted after the housing plots, inside the same mirroring (on occupied plots only). */
+ readonly ground?:(c:CanvasRenderingContext2D)=>void;
 }
 /** Layers of a frame that the animals' depth tests read (never drawn again). */
 export interface SceneFaunaLayers {readonly structures:HTMLCanvasElement;readonly flora:PreparedSceneFlora}
@@ -119,7 +121,7 @@ export function drawGeneratedSceneReview(canvas:HTMLCanvasElement,observation:Ge
  if(!layer)for(const t of (vegetation?.trees??presentation.trees) as readonly TreePaint[])drawSceneTree(c,t.point[0],t.point[1],t.scale,0,t.palette,t.foliage);
  if(layer!=='structures'){
  c.fillStyle=presentation.drought?'#aa9b77':'#b1a180';for(const [x,y] of presentation.wear)c.fillRect(x,y,1,1);
- drawConfirmedPublicSpaces(c,s.publicSpaces??[]);drawHousingPlotSurface(c,scene);
+ drawConfirmedPublicSpaces(c,s.publicSpaces??[]);drawHousingPlotSurface(c,scene);painter?.ground?.(c);
  }
  const facility=(o:typeof s.objects[number])=>{
   const f=ground.facilities.find(p=>p.id===o.id)!.plot;

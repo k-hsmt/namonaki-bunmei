@@ -5,6 +5,7 @@ import {type GeneratedSceneObservation} from './generated-scene-review.js';
 import {drawGeneratedSceneReview,type GeneratedStructurePainter} from './draw-generated-review.js';
 import {prepareSceneMotion,drawSceneMotion,sceneMotionVisualKey,type PreparedSceneMotion} from './motion-frame.js';
 import type {SiteSnapshot} from './model.js';
+import {townscapeD1} from '../townscape/river-d1.js';
 import type {SeasonalView} from '../season/season-presentation-v1.js';
 /** Issue #36 D3: a season transition — the NEW year drawn in the previous phase, fading into its own phase. */
 interface SeasonTransition {readonly from:PreparedSceneMotion;readonly ms:number;readonly start:number}
@@ -59,7 +60,7 @@ export class SceneMotionPlayer {
  show(world:WorldSession,year:number,site:number,seasonTransitionMs=0):SiteSnapshot {
   if(this.disposed)throw Error('Disposed scene player');if(this.world===world&&this.year===year&&this.site===site)return this.snapshot!;
   if(world.mode==='generated'){
-   const observation=observeGeneratedWorldSession(world,year,site),painter=worldStructurePainter(world),key=sceneMotionVisualKey(observation)+(painter?.flora?(f=>JSON.stringify([f.views.map(v=>v?.stage??-1),f.season??null]))(painter.flora(observation)):'')
+   const {observation,painter}=townscapeD1(world,observeGeneratedWorldSession(world,year,site),worldStructurePainter(world)),key=sceneMotionVisualKey(observation)+(painter?.flora?(f=>JSON.stringify([f.views.map(v=>v?.stage??-1),f.season??null]))(painter.flora(observation)):'')
     // Issue #38 D2: the animals follow the exact year (population, plots, plants); never reuse an earlier year's animals
     +(painter?.faunaKey?.(observation)??'')
     // Issue #40 D5-3c-2 (R1): the painter's year state (births, building timelines, weathering, reclaimed ground)
@@ -85,5 +86,7 @@ export class SceneMotionPlayer {
   try{this.configure();}catch(error){this.year=-1;throw error;}
   return this.snapshot;
  }
+ /** Issue #122 D1: forget the shown year so that the next show draws again (the prototype switch changed). */
+ refresh(){this.year=-1;this.visualKey=null;}
  dispose(){this.disposed=true;this.stopClock();this.control.removeEventListener('change',this.change);this.media.removeEventListener('change',this.configure);document.removeEventListener('visibilitychange',this.visibility);this.prepared=null;this.transition=null;this.pendingTransition=null;this.observation=null;this.world=null;this.snapshot=null;this.terrain=null;this.visualKey=null;}
 }
