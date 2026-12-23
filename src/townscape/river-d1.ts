@@ -6,19 +6,19 @@
  * 規則・閾値・配置はすべて仮のもので、本番仕様として固定しない（docs/issue122-townscape-d1.md）。
  */
 import type {WorldSession} from '../story/world-view.js';
-import {worldRuinContext,drawArchitecture,drawMiniature,drawWeatheredArchitecture,ruinAppearanceOf,settledRuinAppearance,type RectTarget} from '../story/world-view.js';
+import {observeGeneratedWorldSession,worldRuinContext,drawArchitecture,drawMiniature,drawWeatheredArchitecture,ruinAppearanceOf,settledRuinAppearance,type RectTarget} from '../story/world-view.js';
 import {metricsAt,observationAt} from '../story/observations.js';
 import type {GeneratedSceneObservation} from '../scene/generated-scene-review.js';
-import type {GeneratedStructurePainter} from '../scene/draw-generated-review.js';
+import {drawSceneTree,type GeneratedStructurePainter} from '../scene/draw-generated-review.js';
 import {readOwnedRecordPhysics} from '../terrain/owned-record-physics.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Spec=any;
 type Draw=(c:CanvasRenderingContext2D)=>void;
-let enabled=false;
-/** The prototype switch (the scene's 「街並み試作」 checkbox). Off, the scene is drawn exactly as before. */
-export function setTownscapeD1(on:boolean){enabled=on;}
-export function townscapeD1Enabled(){return enabled;}
+export type TownscapeMode='off'|'d1'|'d2';
+let mode:TownscapeMode='off';
+/** The prototype switch (the scene's 「街並み試作」 selector). Off, the scene is drawn exactly as before. */
+export function setTownscapeMode(m:TownscapeMode){mode=m;}
 
 const STEP=25;
 const ROWS=[104,116,128,141,155,170] as const;
@@ -55,9 +55,11 @@ export const TIER_NAMES=['草葺きの村','木造の村','煉瓦の町','石の
 /* ------------------------------------------------------------------ static layout of the site ------ */
 interface Slot {readonly id:number;readonly x:number;readonly y:number;readonly w:number;readonly row:number;readonly d:number;readonly rank:number;readonly period:number}
 interface Layout {readonly wet:(x:number,y:number)=>boolean;readonly slots:readonly Slot[];readonly core:{x:number;row:number};readonly lanes:readonly number[]}
-const layoutCache=new WeakMap<object,Layout>();
-function layoutOf(physics:any):Layout {
- let L=layoutCache.get(physics);if(L)return L;
+const layoutCache=new WeakMap<object,Map<string,Layout>>();
+/** `origin` (D2): the town grows from this point (the first real settlement); omitted (D1), from the densest dry ground. */
+function layoutOf(physics:any,origin?:{x:number;y:number}|null):Layout {
+ const okey=origin?`${origin.x},${origin.y}`:'';let byOrigin=layoutCache.get(physics);if(!byOrigin){byOrigin=new Map();layoutCache.set(physics,byOrigin);}
+ let L=byOrigin.get(okey);if(L)return L;
  const r=readOwnedRecordPhysics(physics);
  const wet=(x:number,y:number)=>x<0||x>=320||y<96||y>=180||r.surface[y*320+x]===2||r.surface[y*320+x]===3;
  const dry=(x0:number,x1:number,y0:number,y1:number)=>{for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(wet(x,y))return false;return true;};
@@ -72,14 +74,16 @@ function layoutOf(physics:any):Layout {
   }
  }
  // walking distance over dry ground; water can be crossed at a cost (a ford or ferry; real bridges are drawn as they are)
- const dist=new Float64Array(57600).fill(Infinity),cost=(x:number,y:number)=>wet(x,y)?(y<96?Infinity:9):1;
+ const dist=new Float64Array(57600).fill(Infinity),cost=(x:number,y:number)=>wet(x,y)?(y<96?Infinity:origin?4:9):1;
  // the core: the lot with the most buildable ground around it (the densest dry area), stable for the whole history
  let best=raw[0],bestScore=-1;
  for(const a of raw){let s=0;for(const b of raw){const dx=a.x-b.x,dy=(a.y-b.y)*2;s+=Math.exp(-(dx*dx+dy*dy)/(2*55*55));}
   // the riverside is preferred a little (towns face their river)
   let water=99;for(let dx=-40;dx<=40;dx+=4)for(let dy=-12;dy<=12;dy+=4)if(wet(a.x+dx,a.y+dy)&&a.y+dy>=96)water=Math.min(water,Math.abs(dx)+Math.abs(dy)*2);
-  s*=water<99?1.15:1;if(a.row===0)s*=.6;if(a.row>=4)s*=.7;if(s>bestScore){bestScore=s;best=a;}}
- if(!best){L={wet,slots:[],core:{x:160,row:1},lanes:[]};layoutCache.set(physics,L);return L;}
+  s*=water<99?1.15:1;if(a.row===0)s*=.6;if(a.row>=4)s*=.7;
+  if(origin)s=1/(1+Math.abs(a.x-origin.x)+2*Math.abs(a.y-origin.y))+(a.row===0||a.row>=4?-1:0);
+  if(s>bestScore){bestScore=s;best=a;}}
+ if(!best){L={wet,slots:[],core:{x:160,row:1},lanes:[]};byOrigin.set(okey,L);return L;}
  // Dijkstra with small integer costs (bucket queue); vertical steps cost 2 (the view is foreshortened)
  const buckets:number[][]=[];const push=(i:number,d:number)=>{if(d<dist[i]!){dist[i]=d;(buckets[d]??=[]).push(i);}};
  push(best.y*320+best.x,0);
@@ -91,7 +95,7 @@ function layoutOf(physics:any):Layout {
  const kept=raw.filter(s=>!lanes.some(l=>Math.abs(l-s.x)<s.w/2+2));
  const ranked=kept.map(s=>({...s,d:(dist[s.y*320+s.x]??Infinity)+hash('j',s.x,s.y)*14})).filter(s=>Number.isFinite(s.d)).sort((a,b)=>a.d-b.d);
  const slots=ranked.map((s,rank)=>({...s,id:s.row*1000+s.x,rank,period:Math.round(160+hash('period',s.x,s.y)*340+s.d*1.2)}));
- L={wet,slots,core:{x:best.x,row:coreRow},lanes};layoutCache.set(physics,L);return L;
+ L={wet,slots,core:{x:best.x,row:coreRow},lanes};byOrigin.set(okey,L);return L;
 }
 
 /* ------------------------------------------------------------------ styles -------------------------- */
@@ -104,10 +108,12 @@ function stylesOf(births:readonly any[]):Styles {
  const base=birth('house');
  const mk=(o:Spec)=>{const s={...base,ornaments:[],...o};try{drawArchitecture(noop,s,40,40);return s;}catch{return {...base,use:o.use??'house'};}};
  S={
-  house:base,row:birth('rowhouse'),court:birth('courtyard'),hall:birth('hall'),market:birth('market'),granary:birth('granary'),
+  house:base,workshop:birth('workshop'),row:birth('rowhouse'),court:birth('courtyard'),hall:birth('hall'),market:birth('market'),granary:birth('granary'),
   thatch:mk({structure:'S01',wall:'wattle',roofMaterial:'thatch',roofFamily:'R02',pitch:'high',foundation:'F1',storeys:1}),
   timber:mk({structure:'S02',wall:'plank',roofMaterial:'shingle',roofFamily:'R01',pitch:'mid',foundation:'F1',storeys:1}),
   brick:mk({structure:'S05',wall:'ashlar',roofMaterial:'tile',palette:'P02',storeys:2,roofFamily:'R01',pitch:'mid'}),
+  brick1:mk({structure:'S05',wall:'ashlar',roofMaterial:'tile',palette:'P02',storeys:1,roofFamily:'R01',pitch:'mid'}),
+  stone1:mk({structure:'S05',wall:'ashlar',roofMaterial:'slate',palette:'P03',storeys:1,roofFamily:'R03'}),
   brickHip:mk({structure:'S05',wall:'ashlar',roofMaterial:'tile',palette:'P02',storeys:2,roofFamily:'R03'}),
   stone:mk({structure:'S05',wall:'ashlar',roofMaterial:'slate',palette:'P03',storeys:2,roofFamily:'R03'}),
   stoneHall:mk({use:'hall',structure:'X2',wall:'ashlar',roofMaterial:'slate',palette:'P03',foundation:'F4',storeys:2}),
@@ -126,8 +132,10 @@ function brickCol(col:string){let v=brickMemo.get(col);if(v)return v;v=col;
   if(!(s>.28||l<.42||l>.85)){const k=l/.62,f=(u:number)=>Math.max(0,Math.min(255,Math.round(u*k)));v='#'+[f(166),f(120),f(100)].map(u=>u.toString(16).padStart(2,'0')).join('');}}
  brickMemo.set(col,v);return v;}
 const wrap=(t:RectTarget,map:(c:string)=>string):RectTarget=>({rect:(x,y,w,h,col)=>t.rect(x,y,w,h,map(col))});
-interface Look {readonly spec:Spec;readonly w:number;readonly h:number;readonly brick?:boolean;readonly floors?:number;readonly mini?:boolean}
+interface Look {readonly spec:Spec;readonly w:number;readonly h:number;readonly brick?:boolean;readonly floors?:number;readonly mini?:boolean;readonly units?:readonly Look[]}
 function building(t:RectTarget,L:Look,x:number,y:number){
+ // D2: a terrace of narrow houses sharing walls, drawn left to right across the lot
+ if(L.units){let x0=x-L.w/2;for(const u of L.units){building(t,u,Math.round(x0+u.w/2),y);x0+=u.w;}return;}
  const tt=L.brick?wrap(t,brickCol):t;
  if(L.mini){drawMiniature(tt,L.spec,x,y,'far');return;}
  const storeys=L.spec.storeys??1,hh=Math.max(8,L.h-(storeys-1)*8);drawArchitecture(tt,L.spec,x,y,{width:Math.min(120,Math.max(8,Math.round(L.w))),height:Math.min(120,hh)});
@@ -154,7 +162,7 @@ function lookOf(S:Styles,s:Slot,tier:number,q:number,k:number):Look {
 }
 
 /* ------------------------------------------------------------------ ground ------------------------- */
-type Kind='dirt'|'path'|'brick'|'sett'|'slab'|'garden'|'yard'|'park'|'found';
+type Kind='dirt'|'path'|'brick'|'sett'|'slab'|'garden'|'yard'|'park'|'found'|'curb'|'meadow';
 function pat(kind:Kind,X:number,Y:number,wild:number):string|null {
  if(wild&&hash('w',X>>1,Y>>1)<wild)return hash('w2',X,Y)<.5?'#7a9065':'#8fa173';
  const h=hash(kind,X,Y);
@@ -168,13 +176,15 @@ function pat(kind:Kind,X:number,Y:number,wild:number):string|null {
   case 'garden':return X%3===0?'#73874f':'#9c9568';
   case 'park':return h<.2?'#6f8a58':'#86995f';
   case 'found':return '#8f8b7b';
+  case 'curb':return '#d3ccb6';
+  case 'meadow':return h<.3?'#8fa06c':h<.5?'#9aa874':null;
  }
 }
 
 /* ------------------------------------------------------------------ the scene of one year ----------- */
 interface Item {readonly x:number;readonly y:number;readonly draw:Draw;readonly key:string;readonly ruined?:boolean}
 interface Area {readonly x:number;readonly y:number;readonly w:number;readonly h:number;readonly kind:Kind;readonly wild:number}
-export interface TownscapeD1Summary {readonly tier:number;readonly lots:number;readonly ruins:number;readonly k:number;readonly people:number}
+export interface TownscapeD1Summary {readonly tier:number;readonly lots:number;readonly ruins:number;readonly k:number;readonly people:number;readonly zones?:{core:number;inner:number;edge:number}}
 interface Plan {readonly items:Item[];readonly areas:Area[];readonly key:string;readonly summary:TownscapeD1Summary}
 
 function planOf(world:any,o:GeneratedSceneObservation):Plan|null {
@@ -257,6 +267,192 @@ function planOf(world:any,o:GeneratedSceneObservation):Plan|null {
  return {items,areas,summary,key:JSON.stringify([summary,plazaOn,decline,areas.length,items.map(i=>i.key)])};
 }
 
+/* ================================================================== D2: 都市形成（街路を骨格にした街） ===== */
+/**
+ * D2（仮）: 実在の最初の集落を起点に、中心からの歩行距離で「中心部・中心の周辺・周縁・農地・自然」を分ける。
+ * 中心部は通りに面して隙間なく並ぶ連棟と商店、周辺は庭のある家と工房、周縁は低い家と畑、外側は手を付けない。
+ * 通りは中心ほど広く舗装され、外へ行くほど土の道、踏み跡へと薄れる。広場は建物で囲み、橋と通りを結び、川辺は護岸する。
+ */
+type Zone='core'|'inner'|'edge';
+const originCache=new WeakMap<object,{x:number;y:number}|null>();
+/** The first recorded settlement of the site (its houses' centre): stable once the history has it. */
+function originOf(world:any,site:number):{x:number;y:number}|null {
+ const key=world.state;if(originCache.has(key))return originCache.get(key)!;
+ let found:{x:number;y:number}|null=null;const last=world.state?.observation?.lastYear??0;
+ for(let y=0;y<=last&&!found;y+=y<200?25:100){
+  let o:GeneratedSceneObservation;try{o=observeGeneratedWorldSession(world,y,site);}catch{continue;}
+  const pts=[...o.snapshot.objects.filter(x=>x.kind==='house'||x.kind==='hall'||x.kind==='market'||x.kind==='granary'||x.kind==='workshop').map(x=>[x.x,x.y] as const),
+   ...o.composition.residentialBlocks.map(b=>[b.footprint.x+b.footprint.width/2,b.footprint.y+b.footprint.depth] as const)];
+  if(pts.length)found={x:Math.round(pts.reduce((a,p)=>a+p[0],0)/pts.length),y:Math.round(pts.reduce((a,p)=>a+p[1],0)/pts.length)};
+ }
+ originCache.set(key,found);return found;
+}
+const bridgeCache=new WeakMap<object,number|null>();
+/** The street row of the site's first bridge (its deck), stable once the history has one. */
+function bridgeRowOf(world:any,site:number):number|null {
+ const key=world.state;if(bridgeCache.has(key))return bridgeCache.get(key)!;
+ let row:number|null=null;const last=world.state?.observation?.lastYear??0;
+ for(let y=0;y<=last&&row===null;y+=100){let o:GeneratedSceneObservation;try{o=observeGeneratedWorldSession(world,y,site);}catch{continue;}
+  const b=o.ground.bridges[0];if(b){const yb=b.deck.y+2;row=ROWS.reduce((m,r,i)=>Math.abs(r-yb)<Math.abs(ROWS[m]!-yb)?i:m,0);}}
+ bridgeCache.set(key,row);return row;
+}
+function lookD2(S:Styles,s:Slot,zone:Zone,tier:number,k:number,front=false):Look {
+ const v=hash('v2',s.id),u=hash('u2',s.id);
+ if(s.y<106){const spec=tier>=3?(v<.5?S.stone:S.brick):tier===2?(v<.5?S.brick:S.timber):tier===1?(v<.5?S.timber:S.house):(v<.5?S.thatch:S.house);
+  return zone==='core'&&tier>=2?{spec,w:s.w,h:9,brick:spec===S.brick}:{spec,w:s.w*.7,h:7,mini:true,brick:spec===S.brick};}
+ if(zone==='core'){
+  // 連棟: 区画いっぱいに建ち、隣と軒を接する。高さは列ごとにほぼ揃う（増やさない）。
+  // 間口の狭い家が壁を接して並ぶ（区画を2〜3戸に割る）。高さは列でほぼ揃え、少しだけ揺らす。
+  const parts=Math.max(1,Math.round(s.w/8)),uw=s.w/parts,side=hash('side',Math.floor(s.x/70))<.5,units:Look[]=[];
+  for(let i=0;i<parts;i++){const q=hash('unit',s.id,i),dh=q<.25?-1:q>.8?1:0;
+   // 大通りより手前の列は低い店並み（奥の高い家並みと通りが見える）
+   if(front){units.push(tier===2?{spec:S.brick1,w:uw,h:10+dh,brick:true}:q<.5?{spec:S.stone1,w:uw,h:10+dh}:{spec:tier>=4&&!side?S.flat:S.brick1,w:uw,h:10+dh,brick:tier<4||side});continue;}
+   units.push(tier===2?{spec:q<.6?S.brick:S.brickHip,w:uw,h:14+dh,brick:true}
+    :tier===3?(q<.4?{spec:S.stone,w:uw,h:16+dh}:{spec:q<.8?S.brick:S.brickHip,w:uw,h:15+dh,brick:true})
+    :side?(q<.5?{spec:S.stone,w:uw,h:17+dh}:{spec:S.brickHip,w:uw,h:16+dh,brick:true}):{spec:q<.5?S.terrace:S.eave,w:uw,h:15+dh});}
+  void v;void u;return {spec:units[0]!.spec,w:s.w,h:16,units};
+ }
+ const fill=zone==='inner'?Math.min(.8,.62+k*.08):.55,w=s.w*fill;
+ if(zone==='inner'){
+  if(u<.16&&tier>=1)return {spec:S.workshop,w:Math.max(w,s.w*.75),h:11};
+  switch(tier){
+   case 0:return {spec:v<.55?S.house:S.thatch,w:Math.max(10,w),h:9};
+   case 1:return {spec:v<.4?S.timber:v<.8?S.house:S.court,w,h:10};
+   case 2:return {spec:v<.45?S.timber:v<.75?S.house:S.brick,w,h:v>=.75?13:10,brick:v>=.75};
+   case 3:return {spec:v<.5?S.brick:v<.8?S.timber:S.eave1,w,h:v<.5?13:10,brick:v<.5};
+   default:return {spec:v<.4?S.brick:v<.7?S.eave1:S.flat,w,h:v<.4?13:10,brick:v<.4};
+  }
+ }
+ // 周縁: 低い家。材料は中心より一段古いまま残りやすい。
+ const t=Math.max(0,tier-1);
+ return {spec:t===0?(v<.5?S.thatch:S.house):t===1?(v<.5?S.timber:S.house):(v<.5?S.timber:S.eave1),w:Math.max(9,w),h:9};
+}
+function shopfront(t:RectTarget,x:number,y:number,w:number,col:string){
+ const x0=Math.round(x-w/2)+1,ww=Math.round(w)-2;if(ww<4)return;
+ for(let i=0;i<ww;i++)t.rect(x0+i,y-6,1,2,i%2?col:'#e7dcc2');
+ t.rect(x0,y-4,ww,1,'#5f4c3d');t.rect(x0+1,y-3,Math.max(1,ww-2),2,'#3e423d');t.rect(x0+2,y-3,1,1,'#c79a4a');if(ww>6)t.rect(x0+ww-3,y-3,1,1,'#b0553f');
+}
+const ZRANK:Record<string,number>={none:0,path:1,dirt:2,brick:3,sett:4};
+function planD2(world:any,o:GeneratedSceneObservation):Plan|null {
+ const arch=world.architecture,ledger=world.state?.observation;if(!arch||!ledger)return null;
+ const year=o.snapshot.year,site=o.ground.site,siteIndex=o.composition.siteIndex,s=seriesOf(ledger,siteIndex,year),now=Math.floor(year/STEP);
+ const physics=o.ground.terrain.sites[site]!.physics,origin=originOf(world,siteIndex),L=layoutOf(physics,origin),S=stylesOf(arch.architecture.births);
+ const ruins=worldRuinContext(arch),n=L.slots.length,br=bridgeRowOf(world,siteIndex);
+ // 街路が骨格: 中心の通りと橋の通りに沿って先に建つ（距離を通り沿いで短く数える）
+ const along=(row:number)=>row===L.core.row?.5:row===br?.65:Math.abs(row-L.core.row)===1?.85:1.15;
+ const order=[...L.slots].sort((a,b)=>a.d*along(a.row)-b.d*along(b.row)),rank2=new Map(order.map((sl,i)=>[sl.id,i]));
+ const tierAt=(i:number)=>tierOf(s.k[i]!,s.people[i]!);
+ const tiers=Array.from({length:now+1},(_,i)=>tierAt(i)),peakTier=tiers.map((t,i)=>Math.max(t,i?0:0));for(let i=1;i<=now;i++)peakTier[i]=Math.max(peakTier[i-1]!,tiers[i]!);
+ const tier=peakTier[now]!;
+ // the town's reach per step: lots needed at the zone densities, never more than ~60% of the buildable lots (nature stays)
+ const reach=(i:number)=>Math.min(Math.round(s.lots[i]!/.8),Math.floor(n*[.45,.52,.62,.72,.8][peakTier[i]!]!)),fieldsReach=(i:number)=>Math.min(Math.round(reach(i)*1.5)+4,Math.floor(n*.9));
+ const coreShare=[0,0,.3,.44,.58];
+ const zoneAt=(sl:Slot,i:number):Zone=>{const r=reach(i),f=r?rank2.get(sl.id)!/r:1;return f<coreShare[peakTier[i]!]!?'core':f<.76?'inner':'edge';};
+ const density:Record<Zone,number>={core:1,inner:.9,edge:.55};
+ const occupiedAt=(sl:Slot,i:number)=>rank2.get(sl.id)!<reach(i)&&hash('dens',sl.id)<density[zoneAt(sl,i)];
+ const items:Item[]=[],areas:Area[]=[];
+ const area=(x:number,y:number,w:number,h:number,kind:Kind,wild=0)=>{if(w>0&&h>0)areas.push({x:Math.round(x),y:Math.round(y),w:Math.round(w),h:Math.round(h),kind,wild});};
+ const cr=L.core.row,pcx=L.core.x,PW=26,plazaOn=tier>=1&&s.people[now]!>=3000;
+ const overlaps=(sl:Slot,a:number,b:number)=>sl.x+sl.w/2>a&&sl.x-sl.w/2<b;
+ const inPlaza=(sl:Slot)=>plazaOn&&(sl.row===cr&&overlaps(sl,pcx-13,pcx+13)||sl.row===cr+1&&overlaps(sl,pcx-13,pcx+13)||sl.row===cr+2&&overlaps(sl,pcx-PW,pcx+PW));
+ // street segments per row: [x0,x1,kind]
+ const segs=new Map<number,[number,number,Kind][]>(),seg=(row:number,x0:number,x1:number,kind:Kind)=>{(segs.get(row)??segs.set(row,[]).get(row)!).push([x0,x1,kind]);};
+ const zoneLots=new Map<number,{x:number;zone:Zone}[]>(),zc={core:0,inner:0,edge:0};
+ const ground1:Area[]=[],ground2:Area[]=[];// fields/gardens first, yards after
+ let ruinCount=0,lots=0;const fieldsTo=fieldsReach(now),boulevard=tier>=2,boulevardSpan:number[]=[];
+ const streetKind=(zone:Zone,row:number):Kind=>{
+  if(zone==='core')return row===cr?(tier>=3?'sett':'brick'):(tier>=3?'brick':'dirt');
+  if(zone==='inner')return tier===0?'path':row===cr||tier>=2?'dirt':'path';
+  return tier>=1?'path':'none' as Kind;};
+ for(const sl of L.slots){
+  if(inPlaza(sl))continue;
+  // 大通り: 町になると、中心の通りの手前の列（中心部）は建てずに広い舗装の通りにする（奥の家並みが見える）
+  if(boulevard&&sl.row===cr+1&&zoneAt(sl,now)==='core'){boulevardSpan.push(sl.x-sl.w/2,sl.x+sl.w/2);continue;}
+  let start=-1,last=-1;
+  for(let i=now;i>=0;i--){if(occupiedAt(sl,i)){if(last<0)last=i;start=i;}else if(last>=0)break;}
+  const occupied=last===now,x0=sl.x-sl.w/2;
+  if(!occupied&&(last<0||year-last*STEP>900)){
+   // 畑: 町の外側の区画（遠い列は除く）。中にある空き区画は家庭菜園。
+   if(rank2.get(sl.id)!<fieldsTo&&sl.y>=116&&s.lots[now]!>0){(ground1).push({x:Math.round(x0),y:sl.y-9,w:sl.w,h:10,kind:'garden',wild:0});if(rank2.get(sl.id)!<reach(now))seg(sl.row,x0,x0+sl.w,'path');}
+   continue;
+  }
+  const rb=Math.max(start,Math.min(last,start+Math.floor((Math.max(0,(occupied?now:last)-start)*STEP)/sl.period)*Math.round(sl.period/STEP)));
+  const zone=zoneAt(sl,rb),bt=tiers[rb]!,look=lookD2(S,sl,zone,bt,s.k[rb]!,boulevard&&sl.row>=cr+2),hw=Math.round(look.w/2);
+  if(occupied){
+   lots++;zc[zone]++;(zoneLots.get(sl.row)??zoneLots.set(sl.row,[]).get(sl.row)!).push({x:sl.x,zone});
+   const zNow=zoneAt(sl,now);seg(sl.row,x0,x0+sl.w,streetKind(zNow,sl.row));
+   if(zone==='core')ground2.push({x:Math.round(x0),y:sl.y-4,w:sl.w,h:4,kind:bt>=3?'sett':'brick',wild:0});
+   else if(zone==='inner'){ground1.push({x:Math.round(x0),y:sl.y-7,w:sl.w,h:7,kind:'garden',wild:0});ground2.push({x:sl.x-hw,y:sl.y-4,w:hw*2,h:4,kind:'yard',wild:0});}
+   else {ground1.push({x:Math.round(x0)-2,y:sl.y-9,w:sl.w+4,h:10,kind:'garden',wild:0});ground2.push({x:sl.x-hw,y:sl.y-4,w:hw*2,h:4,kind:'yard',wild:0});}
+   if(tier<=1)ground2.push({x:sl.x-1,y:sl.y,w:3,h:3,kind:'path',wild:0});
+   const shop=zone==='core'&&bt>=2&&(sl.row===cr||sl.row===cr+1)&&hash('shop',sl.id)<.75,awn=['#b0553f','#5f7f6a','#c79a4a','#7d6aa0'][Math.floor(hash('awn',sl.id)*4)]!;
+   items.push({x:sl.x,y:sl.y,key:`${sl.id}:${zone}:${bt}${shop?'s':''}`,draw:c=>{const t=target(c);building(t,look,sl.x,sl.y);if(shop)shopfront(t,sl.x,sl.y,look.w,awn);}});
+  }else{
+   const a=year-last*STEP-STEP+1;ruinCount++;seg(sl.row,x0,x0+sl.w,'path');
+   ground2.push({x:sl.x-hw,y:sl.y-4,w:hw*2,h:4,kind:'yard',wild:Math.min(.8,a/500)});
+   const ap=a<300?ruinAppearanceOf(look.spec,{abandonedYears:a,ruinedYears:a>30?a-30:null},ruins.climate):settledRuinAppearance(look.spec,ruins.climate);
+   items.push({x:sl.x,y:sl.y,ruined:a>30,key:`${sl.id}:r${bt}:${Math.floor(a/20)}`,draw:c=>drawWeatheredArchitecture(target(c),`d2:${sl.id}`,t=>building(t,look,sl.x,sl.y),ap,ruins.look)});
+  }
+ }
+ areas.push(...ground1,...ground2);
+ // streets: per row, adjacent segments join (gaps of a few pixels become the lower kind); paved centre, dirt, then footpaths
+ const decline=s.lots[now]!<Math.max(...s.lots.slice(0,now+1))*.75,wildSt=decline?.45:0;
+ const streetAreas:Area[]=[];
+ for(const [row,list] of segs){
+  list.sort((a,b)=>a[0]-b[0]);const merged:[number,number,Kind][]=[];
+  for(const [a,b,k] of list){const m=merged.at(-1);
+   if(m&&a-m[1]<=10){if(m[2]===k)m[1]=Math.max(m[1],b);else{if(a>m[1])merged.push([m[1],a,ZRANK[m[2]]!<ZRANK[k]!?m[2]:k]);merged.push([a,b,k]);}}else merged.push([a,b,k]);}
+  const y=ROWS[row]!+1;
+  for(const [a,b,k] of merged){if(k==='none' as Kind)continue;
+   const th=k==='sett'?4:k==='brick'?3:k==='dirt'?2:1;
+   streetAreas.push({x:Math.round(a)-1,y,w:Math.round(b-a)+2,h:th,kind:k,wild:k==='path'?0:wildSt});
+   if(k==='sett'&&row===cr)streetAreas.push({x:Math.round(a)-1,y:y+th,w:Math.round(b-a)+2,h:1,kind:'curb',wild:0});}
+ }
+ // the order of painting: lower kinds first, so a paved street wins where they meet
+ streetAreas.sort((p,q)=>ZRANK[p.kind]!-ZRANK[q.kind]!);areas.push(...streetAreas);
+ if(boulevard&&boulevardSpan.length){
+  const a=Math.min(...boulevardSpan,plazaOn?pcx-PW:999),b=Math.max(...boulevardSpan,plazaOn?pcx+PW:-999),y0=ROWS[cr]!+1,y1=ROWS[cr+1]!+2;
+  area(a,y0,b-a,y1-y0,tier>=3?'sett':'brick',wildSt);area(a,y0,b-a,1,'curb');area(a,y1-1,b-a,1,'curb');
+  if(tier>=3)for(let x=Math.round(a)+6;x<b-4;x+=17)if(!(plazaOn&&Math.abs(x-pcx)<PW+2)&&!L.wet(x,y1-2))items.push({x,y:y1-2,key:'avenue-tree',draw:c=>drawSceneTree(c,x,y1-2,.42)});
+ }
+ // cross streets: gaps between blocks where both rows are built up near them (the centre first)
+ const builtNear=(row:number,x:number,zones:Zone[])=>(zoneLots.get(row)??[]).filter(l=>Math.abs(l.x-x)<22&&zones.includes(l.zone)).length>=1;
+ if(tier>=1)for(const lx of L.lanes)for(let row=0;row+1<ROWS.length;row++){
+  const core=builtNear(row,lx,['core'])&&builtNear(row+1,lx,['core']),inner=builtNear(row,lx,['core','inner'])&&builtNear(row+1,lx,['core','inner']);
+  if(core&&tier>=2)area(lx-1,ROWS[row]!+1,3,ROWS[row+1]!-ROWS[row]!+1,tier>=3?'sett':'brick',wildSt);
+  else if(inner&&tier>=2)area(lx-1,ROWS[row]!+1,2,ROWS[row+1]!-ROWS[row]!+1,'dirt',wildSt);
+ }
+ // the bridge joins the streets: from each end of a usable deck to the nearest street row
+ const xs=[...zoneLots.values()].flat().filter(l=>l.zone!=='edge').map(l=>l.x),lo=xs.length?Math.min(...xs)-14:999,hi=xs.length?Math.max(...xs)+14:-999;
+ if(tier>=1)for(const b of o.ground.bridges){const obj=o.snapshot.objects.find(x=>x.id===b.bridgeId);if(obj?.condition!=='intact')continue;const d=b.deck,yb=d.y+1;
+  const kind:Kind=tier>=3?'sett':tier>=2?'brick':'dirt',th=tier>=2?3:2;
+  for(const [end,dir] of [[d.x-1,-1],[d.x+d.width,1]] as const){let x=end,steps=0;while(steps<14&&L.wet(x,yb+1)){x+=dir;steps++;}
+   if(L.wet(x,yb+1))continue;const x1=x+dir*4;area(Math.min(end,x1),yb,Math.abs(x1-end)+1,th,kind);
+   const rowY=ROWS.reduce((m,r)=>Math.abs(r+1-yb)<Math.abs(m-yb)?r+1:m,ROWS[0]+1);area(x1-1,Math.min(yb,rowY),th,Math.abs(rowY-yb)+th,kind);}}
+ // the square: paved, closed by the hall behind and the corner houses at its sides; stalls or a small green before it
+ if(plazaOn){const y0=ROWS[cr]!,y1=ROWS[cr+1]!,y2=ROWS[cr+2]!,x0=pcx-PW,cx=pcx;
+  area(x0,y0+1,PW*2,y1-y0+2,tier>=3?'slab':tier>=2?'brick':'dirt',decline?.35:0);
+  if(tier>=3)area(x0+2,y0+2,PW*2-4,1,'curb');
+  area(x0+4,y1+4,PW*2-8,y2-y1-4,tier>=3?'park':'dirt',decline?.5:0);
+  const hall=tier>=3?{spec:S.stoneHall,w:28,h:18}:{spec:S.hall,w:26,h:14};
+  items.push({x:cx,y:y0,key:`hall${tier>=3}`,draw:c=>building(target(c),hall,cx,y0)});
+  const sy=Math.round((y0+y1)/2)+5,stalls:[number,string][]=tier>=2?[[cx-15,'#b0553f'],[cx-7,'#5f7f6a'],[cx+14,'#c79a4a']]:[[cx-11,'#9c7a4f'],[cx+11,'#8f7a55']];
+  for(const [x,col] of stalls)items.push({x,y:sy,key:'stall',draw:c=>{const t=target(c);t.rect(x-3,sy-5,7,2,col);t.rect(x-3,sy-3,1,3,'#5f4c3d');t.rect(x+3,sy-3,1,3,'#5f4c3d');t.rect(x-2,sy-2,5,1,'#a58f62');}});
+  if(tier>=3){const fy=sy;items.push({x:cx+3,y:fy,key:'fountain',draw:c=>{const t=target(c),x=cx+3,y=fy;t.rect(x-5,y-2,11,2,'#a19b8a');t.rect(x-4,y-3,9,1,'#6fa4b0');t.rect(x,y-6,1,3,'#9a9483');t.rect(x,y-8,1,2,'#cfe2e4');t.rect(x-1,y-7,1,1,'#cfe2e4');t.rect(x+1,y-7,1,1,'#cfe2e4');}});}
+  if(tier>=4){const tx=cx+PW-5;items.push({x:tx,y:y2-1,key:'tower',draw:c=>pagoda(target(c),S.eave,tx,y2-1,4)});}
+ }
+ // the riverside of the town: a quay walk and, in the stone town, cut-stone embankments (only along the built-up stretch)
+ if(tier>=2&&xs.length)for(let y=100;y<180;y++){let run=-1;
+  for(let x=Math.max(0,lo);x<=Math.min(320,hi);x++){
+   const edge=x<Math.min(320,hi)&&!L.wet(x,y)&&(L.wet(x-1,y)||L.wet(x+1,y)||L.wet(x,y+1)||L.wet(x-2,y)||L.wet(x+2,y));
+   if(edge&&run<0)run=x;if(!edge&&run>=0){area(run,y,x-run,1,tier>=3?'found':'dirt',decline?.3:0);run=-1;}}}
+ if(tier>=3)for(const b of o.ground.bridges){const obj=o.snapshot.objects.find(x=>x.id===b.bridgeId);if(obj?.condition!=='intact')continue;const d=b.deck,x0=d.x,x1=d.x+d.width,y=d.y;
+  items.push({x:Math.round((x0+x1)/2),y:y+d.depth,key:'stonebridge',draw:c=>{const t=target(c),k=3,span=(x1-x0)/k;for(let i=0;i<k;i++){const ax=Math.round(x0+i*span),sw=Math.round(span);t.rect(ax,y,sw,3,'#a8a190');t.rect(ax,y+3,sw,1,'#8d8778');t.rect(ax+1,y+1,sw-2,1,'#bab3a1');t.rect(ax+Math.round(span*.2),y+3,Math.round(span*.6),2,'#4d5b5e');}t.rect(x0,y-1,x1-x0,1,'#8f897a');}});}
+ items.sort((a,b)=>a.y-b.y||a.x-b.x);
+ const summary={tier,lots,ruins:ruinCount,k:Math.round(s.k[now]!*100)/100,people:s.people[now]!,zones:zc};
+ return {items,areas,summary,key:JSON.stringify([summary,plazaOn,decline,areas.length,items.map(i=>i.key)])};
+}
+
 /* ------------------------------------------------------------------ the hook ------------------------ */
 /** The prototype's year summary (for the caption); null when it does not apply. */
 export let lastTownscapeD1:TownscapeD1Summary|null=null;
@@ -267,8 +463,8 @@ export let lastTownscapeD1:TownscapeD1Summary|null=null;
  */
 export function townscapeD1(world:WorldSession,o:GeneratedSceneObservation,painter:GeneratedStructurePainter|undefined):{observation:GeneratedSceneObservation;painter:GeneratedStructurePainter|undefined} {
  lastTownscapeD1=null;
- if(!enabled||!painter||o.ground.site!=='river-bank')return {observation:o,painter};
- const plan=planOf(world,o);if(!plan)return {observation:o,painter};
+ if(mode==='off'||!painter||o.ground.site!=='river-bank')return {observation:o,painter};
+ const plan=mode==='d2'?planD2(world,o):planOf(world,o);if(!plan)return {observation:o,painter};
  lastTownscapeD1=plan.summary;
  const keep=new Set(o.snapshot.objects.filter(x=>x.kind==='bridge').map(x=>x.id));
  const blocks:any[]=[];
@@ -279,12 +475,12 @@ export function townscapeD1(world:WorldSession,o:GeneratedSceneObservation,paint
  const snapshot={...o.snapshot,objects:o.snapshot.objects.filter(x=>keep.has(x.id)),publicSpaces:[]};
  const composition={...o.composition,residentialBlocks:blocks};
  const observation={...o,snapshot,composition} as GeneratedSceneObservation;
- const areas=plan.areas,wet=layoutOf(o.ground.terrain.sites[o.ground.site].physics).wet;
+ const areas=plan.areas,wet=layoutOf(o.ground.terrain.sites[o.ground.site].physics).wet,tag=mode;
  const p:GeneratedStructurePainter={...painter,
   residentialRoofs:(c,scene,depth)=>{for(const part of scene.residentialBlocks.flatMap(b=>b.roofParts).filter(x=>x.depth===depth) as any[])part.draw?.(c);},
   facility:painter.facility,
   flora:x=>({...painter.flora!(x),reclaim:undefined}),
   ground:c=>{for(const a of areas)for(let y=a.y;y<a.y+a.h;y++)for(let x=a.x;x<a.x+a.w;x++){if(wet(x,y))continue;const col=pat(a.kind,x,y,a.wild);if(col){c.fillStyle=col;c.fillRect(x,y,1,1);}}},
-  layerKey:year=>(painter.layerKey?.(year)??'')+'\u0000d1:'+plan.key};
+  layerKey:year=>(painter.layerKey?.(year)??'')+'\u0000'+tag+':'+plan.key};
  return {observation,painter:p};
 }
