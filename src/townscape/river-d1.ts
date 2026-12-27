@@ -15,7 +15,7 @@ import {readOwnedRecordPhysics} from '../terrain/owned-record-physics.js';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Spec=any;
 type Draw=(c:CanvasRenderingContext2D)=>void;
-export type TownscapeMode='off'|'d1'|'d2';
+export type TownscapeMode='off'|'d1'|'d2'|'d3';
 let mode:TownscapeMode='off';
 /** The prototype switch (the scene's 「街並み試作」 selector). Off, the scene is drawn exactly as before. */
 export function setTownscapeMode(m:TownscapeMode){mode=m;}
@@ -57,8 +57,18 @@ interface Slot {readonly id:number;readonly x:number;readonly y:number;readonly 
 interface Layout {readonly wet:(x:number,y:number)=>boolean;readonly slots:readonly Slot[];readonly core:{x:number;row:number};readonly lanes:readonly number[]}
 const layoutCache=new WeakMap<object,Map<string,Layout>>();
 /** `origin` (D2): the town grows from this point (the first real settlement); omitted (D1), from the densest dry ground. */
-function layoutOf(physics:any,origin?:{x:number;y:number}|null):Layout {
- const okey=origin?`${origin.x},${origin.y}`:'';let byOrigin=layoutCache.get(physics);if(!byOrigin){byOrigin=new Map();layoutCache.set(physics,byOrigin);}
+/** Walking distance over dry ground from (sx,sy); water costs `water` per pixel, vertical steps cost 2 (foreshortened). */
+function walk(wet:(x:number,y:number)=>boolean,sx:number,sy:number,water:number):Float64Array {
+ const dist=new Float64Array(57600).fill(Infinity),cost=(x:number,y:number)=>wet(x,y)?water:1;
+ const buckets:number[][]=[];const push=(i:number,d:number)=>{if(d<dist[i]!){dist[i]=d;(buckets[d]??=[]).push(i);}};
+ push(sy*320+sx,0);
+ for(let d=0;d<buckets.length;d++){const q=buckets[d];if(!q)continue;for(const i of q){if(dist[i]!==d)continue;const x=i%320,y=(i-x)/320;
+  for(const [dx,dy,k] of [[1,0,1],[-1,0,1],[0,1,2],[0,-1,2]] as const){const nx=x+dx,ny=y+dy;if(nx<0||nx>=320||ny<96||ny>=180)continue;push(ny*320+nx,d+k*cost(nx,ny));}}}
+ return dist;
+}
+/** `packed` (D3): lots are packed up to each cross lane (the lane becomes an alley between facades) instead of dropping the lot on it. */
+function layoutOf(physics:any,origin?:{x:number;y:number}|null,packed=false):Layout {
+ const okey=(origin?`${origin.x},${origin.y}`:'')+(packed?':p':'');let byOrigin=layoutCache.get(physics);if(!byOrigin){byOrigin=new Map();layoutCache.set(physics,byOrigin);}
  let L=byOrigin.get(okey);if(L)return L;
  const r=readOwnedRecordPhysics(physics);
  const wet=(x:number,y:number)=>x<0||x>=320||y<96||y>=180||r.surface[y*320+x]===2||r.surface[y*320+x]===3;
@@ -73,8 +83,6 @@ function layoutOf(physics:any,origin?:{x:number;y:number}|null):Layout {
    if(dry(x-1,x+w,y-3,y+3)){raw.push({x:x+Math.floor(w/2),y,w,row});x+=w+(hash('g',row,x)<.25?2:0);}else x+=3;
   }
  }
- // walking distance over dry ground; water can be crossed at a cost (a ford or ferry; real bridges are drawn as they are)
- const dist=new Float64Array(57600).fill(Infinity),cost=(x:number,y:number)=>wet(x,y)?(y<96?Infinity:origin?4:9):1;
  // the core: the lot with the most buildable ground around it (the densest dry area), stable for the whole history
  let best=raw[0],bestScore=-1;
  for(const a of raw){let s=0;for(const b of raw){const dx=a.x-b.x,dy=(a.y-b.y)*2;s+=Math.exp(-(dx*dx+dy*dy)/(2*55*55));}
@@ -84,15 +92,18 @@ function layoutOf(physics:any,origin?:{x:number;y:number}|null):Layout {
   if(origin)s=1/(1+Math.abs(a.x-origin.x)+2*Math.abs(a.y-origin.y))+(a.row===0||a.row>=4?-1:0);
   if(s>bestScore){bestScore=s;best=a;}}
  if(!best){L={wet,slots:[],core:{x:160,row:1},lanes:[]};byOrigin.set(okey,L);return L;}
- // Dijkstra with small integer costs (bucket queue); vertical steps cost 2 (the view is foreshortened)
- const buckets:number[][]=[];const push=(i:number,d:number)=>{if(d<dist[i]!){dist[i]=d;(buckets[d]??=[]).push(i);}};
- push(best.y*320+best.x,0);
- for(let d=0;d<buckets.length;d++){const q=buckets[d];if(!q)continue;for(const i of q){if(dist[i]!==d)continue;const x=i%320,y=(i-x)/320;
-  for(const [dx,dy,k] of [[1,0,1],[-1,0,1],[0,1,2],[0,-1,2]] as const){const nx=x+dx,ny=y+dy;if(nx<0||nx>=320||ny<96||ny>=180)continue;push(ny*320+nx,d+k*cost(nx,ny));}}}
+ const dist=walk(wet,best.x,best.y,origin?4:9);
+ // walking distance over dry ground; water can be crossed at a cost (a ford or ferry; real bridges are drawn as they are)
  // cross lanes every ~48 px from the core; lots never stand on them
  const lanes:number[]=[];for(let x=best.x-24;x>0;x-=44+Math.floor(hash('lane',x)*12))lanes.push(x);for(let x=best.x+24;x<320;x+=44+Math.floor(hash('lane',x)*12))lanes.push(x);
  const coreRow=Math.min(best.row,ROWS.length-3);
- const kept=raw.filter(s=>!lanes.some(l=>Math.abs(l-s.x)<s.w/2+2));
+ let kept=raw.filter(s=>!lanes.some(l=>Math.abs(l-s.x)<s.w/2+2));
+ if(packed){kept=[];
+  for(const [row,y] of ROWS.entries()){let x=2;
+   while(x<318){const d=depthOf(y),w=d==='far'?7+Math.floor(hash('w',row,x)*3):d==='middle'?12+Math.floor(hash('w',row,x)*5):14+Math.floor(hash('w',row,x)*6);
+    if(x+w>318)break;
+    const lane=lanes.find(l=>l+2>x&&l-2<x+w);if(lane!==undefined){x=lane+3;continue;}
+    if(dry(x-1,x+w,y-3,y+3)){kept.push({x:x+Math.floor(w/2),y,w,row});x+=w;}else x+=3;}}}
  const ranked=kept.map(s=>({...s,d:(dist[s.y*320+s.x]??Infinity)+hash('j',s.x,s.y)*14})).filter(s=>Number.isFinite(s.d)).sort((a,b)=>a.d-b.d);
  const slots=ranked.map((s,rank)=>({...s,id:s.row*1000+s.x,rank,period:Math.round(160+hash('period',s.x,s.y)*340+s.d*1.2)}));
  L={wet,slots,core:{x:best.x,row:coreRow},lanes};byOrigin.set(okey,L);return L;
@@ -184,7 +195,7 @@ function pat(kind:Kind,X:number,Y:number,wild:number):string|null {
 /* ------------------------------------------------------------------ the scene of one year ----------- */
 interface Item {readonly x:number;readonly y:number;readonly draw:Draw;readonly key:string;readonly ruined?:boolean}
 interface Area {readonly x:number;readonly y:number;readonly w:number;readonly h:number;readonly kind:Kind;readonly wild:number}
-export interface TownscapeD1Summary {readonly tier:number;readonly lots:number;readonly ruins:number;readonly k:number;readonly people:number;readonly zones?:{core:number;inner:number;edge:number}}
+export interface TownscapeD1Summary {readonly tier:number;readonly lots:number;readonly ruins:number;readonly k:number;readonly people:number;readonly zones?:{core:number;inner:number;edge:number};readonly slots?:number;readonly reach?:number;readonly lotsWanted?:number;readonly districts?:number}
 interface Plan {readonly items:Item[];readonly areas:Area[];readonly key:string;readonly summary:TownscapeD1Summary}
 
 function planOf(world:any,o:GeneratedSceneObservation):Plan|null {
@@ -296,7 +307,7 @@ function bridgeRowOf(world:any,site:number):number|null {
   const b=o.ground.bridges[0];if(b){const yb=b.deck.y+2;row=ROWS.reduce((m,r,i)=>Math.abs(r-yb)<Math.abs(ROWS[m]!-yb)?i:m,0);}}
  bridgeCache.set(key,row);return row;
 }
-function lookD2(S:Styles,s:Slot,zone:Zone,tier:number,k:number,front=false):Look {
+function lookD2(S:Styles,s:Slot,zone:Zone,tier:number,k:number,front=false,v3=false):Look {
  const v=hash('v2',s.id),u=hash('u2',s.id);
  if(s.y<106){const spec=tier>=3?(v<.5?S.stone:S.brick):tier===2?(v<.5?S.brick:S.timber):tier===1?(v<.5?S.timber:S.house):(v<.5?S.thatch:S.house);
   return zone==='core'&&tier>=2?{spec,w:s.w,h:9,brick:spec===S.brick}:{spec,w:s.w*.7,h:7,mini:true,brick:spec===S.brick};}
@@ -312,9 +323,11 @@ function lookD2(S:Styles,s:Slot,zone:Zone,tier:number,k:number,front=false):Look
     :side?(q<.5?{spec:S.stone,w:uw,h:17+dh}:{spec:S.brickHip,w:uw,h:16+dh,brick:true}):{spec:q<.5?S.terrace:S.eave,w:uw,h:15+dh});}
   void v;void u;return {spec:units[0]!.spec,w:s.w,h:16,units};
  }
- const fill=zone==='inner'?Math.min(.8,.62+k*.08):.55,w=s.w*fill;
+ const fill=zone==='inner'?(v3?.85:Math.min(.8,.62+k*.08)):v3?.65:.55,w=s.w*fill;
  if(zone==='inner'){
   if(u<.16&&tier>=1)return {spec:S.workshop,w:Math.max(w,s.w*.75),h:11};
+  // D3: the residential districts keep the world's own houses (the town's character); some are rebuilt in brick
+  if(v3&&tier>=2)return v<.3?{spec:S.brick,w,h:13,brick:true}:v<.8?{spec:S.house,w,h:10+(tier>=3&&v<.55?1:0)}:{spec:tier>=3?S.court:S.row,w,h:11};
   switch(tier){
    case 0:return {spec:v<.55?S.house:S.thatch,w:Math.max(10,w),h:9};
    case 1:return {spec:v<.4?S.timber:v<.8?S.house:S.court,w,h:10};
@@ -333,28 +346,63 @@ function shopfront(t:RectTarget,x:number,y:number,w:number,col:string){
  t.rect(x0,y-4,ww,1,'#5f4c3d');t.rect(x0+1,y-3,Math.max(1,ww-2),2,'#3e423d');t.rect(x0+2,y-3,1,1,'#c79a4a');if(ww>6)t.rect(x0+ww-3,y-3,1,1,'#b0553f');
 }
 const ZRANK:Record<string,number>={none:0,path:1,dirt:2,brick:3,sett:4};
+/* ================================================================== D3: 市街地の拡張と連続性 ===== */
+/**
+ * D3（仮）: 中心が成熟すると（石の町・成熟した都市になって200年）、離れた場所に新しい街区の核（市場の広場）ができ、
+ * 街はそこからも広がる。候補は建てられる区画が多く、中心から離れた場所（川の向こう側を少し優先）。
+ * 区画は横道の手前まで詰め（横道は建物の間の路地になる）、中心部の建物の間は中庭として舗装する。
+ */
+interface Centre {readonly x:number;readonly row:number;readonly dist:Float64Array}
+const centreCache=new WeakMap<object,Centre[]>();
+function centresOf(L:Layout):Centre[] {
+ let C=centreCache.get(L);if(C)return C;C=[];
+ const pts:{x:number;y:number}[]=[{x:L.core.x,y:ROWS[L.core.row]!}],far=(x:number,y:number)=>pts.every(p=>Math.hypot(x-p.x,(y-p.y)*2)>=95);
+ const crosses=(x:number,y:number)=>{let n=0;for(let i=1;i<40;i++){const t=i/40;if(L.wet(Math.round(L.core.x+(x-L.core.x)*t),Math.round(ROWS[L.core.row]!+(y-ROWS[L.core.row]!)*t)))n++;}return n>1;};
+ for(let k=0;k<2;k++){let best:Slot|null=null,bs=0;
+  for(const a of L.slots){if(a.row<1||a.row>3||!far(a.x,a.y))continue;
+   const y0=ROWS[a.row]!+1,y1=ROWS[a.row+1]!;let wet=0;for(let y=y0;y<=y1;y+=2)for(let x=a.x-16;x<=a.x+16;x+=2)if(L.wet(x,y))wet++;if(wet>3)continue;
+   let sc=0;for(const b of L.slots){const dx=a.x-b.x,dy=(a.y-b.y)*2;sc+=Math.exp(-(dx*dx+dy*dy)/(2*42*42));}
+   sc*=crosses(a.x,a.y)?1.4:1;sc*=1+hash('centre',a.id)*.05;
+   if(sc>bs){bs=sc;best=a;}}
+  if(!best)break;pts.push({x:best.x,y:best.y});C.push({x:best.x,row:best.row,dist:walk(L.wet,best.x,best.y,4)});}
+ centreCache.set(L,C);return C;
+}
 function planD2(world:any,o:GeneratedSceneObservation):Plan|null {
  const arch=world.architecture,ledger=world.state?.observation;if(!arch||!ledger)return null;
  const year=o.snapshot.year,site=o.ground.site,siteIndex=o.composition.siteIndex,s=seriesOf(ledger,siteIndex,year),now=Math.floor(year/STEP);
- const physics=o.ground.terrain.sites[site]!.physics,origin=originOf(world,siteIndex),L=layoutOf(physics,origin),S=stylesOf(arch.architecture.births);
+ const v3=mode==='d3',physics=o.ground.terrain.sites[site]!.physics,origin=originOf(world,siteIndex),L=layoutOf(physics,origin,v3),S=stylesOf(arch.architecture.births);
  const ruins=worldRuinContext(arch),n=L.slots.length,br=bridgeRowOf(world,siteIndex);
  // 街路が骨格: 中心の通りと橋の通りに沿って先に建つ（距離を通り沿いで短く数える）
  const along=(row:number)=>row===L.core.row?.5:row===br?.65:Math.abs(row-L.core.row)===1?.85:1.15;
- const order=[...L.slots].sort((a,b)=>a.d*along(a.row)-b.d*along(b.row)),rank2=new Map(order.map((sl,i)=>[sl.id,i]));
  const tierAt=(i:number)=>tierOf(s.k[i]!,s.people[i]!);
  const tiers=Array.from({length:now+1},(_,i)=>tierAt(i)),peakTier=tiers.map((t,i)=>Math.max(t,i?0:0));for(let i=1;i<=now;i++)peakTier[i]=Math.max(peakTier[i-1]!,tiers[i]!);
  const tier=peakTier[now]!;
+ // D3: new district centres, each active 200 years after the town first reached the stone town / the mature city
+ const centres=v3?centresOf(L):[],firstAt=(t:number)=>{const i=peakTier.findIndex(p=>p>=t);return i<0?Infinity:i;};
+ const opens=[firstAt(3)+8,firstAt(4)+8],stage=(i:number)=>centres.filter((_,c)=>i>=opens[c]!).length;
+ const jit=(sl:Slot)=>hash('j',sl.x,sl.y)*14,dc=(c:Centre,sl:Slot)=>c.dist[sl.y*320+sl.x]!+jit(sl);
+ const eff=(sl:Slot,st:number)=>{let e=sl.d*along(sl.row);for(let c=0;c<st;c++){const C=centres[c]!,a=sl.row===C.row?.6:Math.abs(sl.row-C.row)===1?.85:1.1;e=Math.min(e,dc(C,sl)*a+20);}return e;};
+ const ranks=Array.from({length:centres.length+1},(_,st)=>new Map([...L.slots].sort((a,b)=>eff(a,st)-eff(b,st)).map((sl,i)=>[sl.id,i])));
+ // a new centre adds lots; it never takes the old ones (the best rank over the active stages)
+ const rankAt=(sl:Slot,i:number)=>{let r=Infinity;for(let st=stage(i);st>=0;st--)r=Math.min(r,ranks[st]!.get(sl.id)!);return r;};
  // the town's reach per step: lots needed at the zone densities, never more than ~60% of the buildable lots (nature stays)
- const reach=(i:number)=>Math.min(Math.round(s.lots[i]!/.8),Math.floor(n*[.45,.52,.62,.72,.8][peakTier[i]!]!)),fieldsReach=(i:number)=>Math.min(Math.round(reach(i)*1.5)+4,Math.floor(n*.9));
- const coreShare=[0,0,.3,.44,.58];
- const zoneAt=(sl:Slot,i:number):Zone=>{const r=reach(i),f=r?rank2.get(sl.id)!/r:1;return f<coreShare[peakTier[i]!]!?'core':f<.76?'inner':'edge';};
- const density:Record<Zone,number>={core:1,inner:.9,edge:.55};
- const occupiedAt=(sl:Slot,i:number)=>rank2.get(sl.id)!<reach(i)&&hash('dens',sl.id)<density[zoneAt(sl,i)];
+ const caps=v3?[.45,.55,.7,.82,.9]:[.45,.52,.62,.72,.8];
+ const reach=(i:number)=>Math.min(Math.round(s.lots[i]!/.8),Math.floor(n*caps[peakTier[i]!]!)),fieldsReach=(i:number)=>v3?Math.min(Math.round(reach(i)*1.25)+6,n):Math.min(Math.round(reach(i)*1.5)+4,Math.floor(n*.9));
+ const coreShare=v3?[0,0,.25,.34,.4]:[0,0,.3,.44,.58];
+ const zoneAt=(sl:Slot,i:number):Zone=>{const r=reach(i),f=r?rankAt(sl,i)/r:1;
+  if(v3&&f<1)for(let c=0;c<stage(i);c++)if(dc(centres[c]!,sl)<34)return 'core';
+  return f<coreShare[peakTier[i]!]!?'core':f<(v3?.8:.76)?'inner':'edge';};
+ const density:Record<Zone,number>=v3?{core:1,inner:.95,edge:.7}:{core:1,inner:.9,edge:.55};
+ const occupiedAt=(sl:Slot,i:number)=>rankAt(sl,i)<reach(i)&&hash('dens',sl.id)<density[zoneAt(sl,i)];
  const items:Item[]=[],areas:Area[]=[];
  const area=(x:number,y:number,w:number,h:number,kind:Kind,wild=0)=>{if(w>0&&h>0)areas.push({x:Math.round(x),y:Math.round(y),w:Math.round(w),h:Math.round(h),kind,wild});};
  const cr=L.core.row,pcx=L.core.x,PW=26,plazaOn=tier>=1&&s.people[now]!>=3000;
  const overlaps=(sl:Slot,a:number,b:number)=>sl.x+sl.w/2>a&&sl.x-sl.w/2<b;
- const inPlaza=(sl:Slot)=>plazaOn&&(sl.row===cr&&overlaps(sl,pcx-13,pcx+13)||sl.row===cr+1&&overlaps(sl,pcx-13,pcx+13)||sl.row===cr+2&&overlaps(sl,pcx-PW,pcx+PW));
+ const squares=centres.slice(0,stage(now)).filter(c=>c.row+1<ROWS.length);
+ const inPlaza=(sl:Slot)=>plazaOn&&(sl.row===cr&&overlaps(sl,pcx-13,pcx+13)||sl.row===cr+1&&overlaps(sl,pcx-13,pcx+13)||sl.row===cr+2&&overlaps(sl,pcx-PW,pcx+PW))
+  ||squares.some(c=>sl.row===c.row&&overlaps(sl,c.x-11,c.x+11)||sl.row===c.row+1&&overlaps(sl,c.x-17,c.x+17));
+ // D3: the low shop rows in front of the boulevard only where they would hide it
+ const bx=v3?L.slots.filter(sl=>sl.row===cr+1&&zoneAt(sl,now)==='core').flatMap(sl=>[sl.x-sl.w/2,sl.x+sl.w/2]):[],bLo=Math.min(...bx,pcx-PW)-14,bHi=Math.max(...bx,pcx+PW)+14;
  // street segments per row: [x0,x1,kind]
  const segs=new Map<number,[number,number,Kind][]>(),seg=(row:number,x0:number,x1:number,kind:Kind)=>{(segs.get(row)??segs.set(row,[]).get(row)!).push([x0,x1,kind]);};
  const zoneLots=new Map<number,{x:number;zone:Zone}[]>(),zc={core:0,inner:0,edge:0};
@@ -373,16 +421,21 @@ function planD2(world:any,o:GeneratedSceneObservation):Plan|null {
   const occupied=last===now,x0=sl.x-sl.w/2;
   if(!occupied&&(last<0||year-last*STEP>900)){
    // 畑: 町の外側の区画（遠い列は除く）。中にある空き区画は家庭菜園。
-   if(rank2.get(sl.id)!<fieldsTo&&sl.y>=116&&s.lots[now]!>0){(ground1).push({x:Math.round(x0),y:sl.y-9,w:sl.w,h:10,kind:'garden',wild:0});if(rank2.get(sl.id)!<reach(now))seg(sl.row,x0,x0+sl.w,'path');}
+   if(rankAt(sl,now)<fieldsTo&&sl.y>=116&&s.lots[now]!>0){(ground1).push({x:Math.round(x0),y:sl.y-9,w:sl.w,h:10,kind:'garden',wild:0});if(rankAt(sl,now)<reach(now))seg(sl.row,x0,x0+sl.w,'path');}
    continue;
   }
   const rb=Math.max(start,Math.min(last,start+Math.floor((Math.max(0,(occupied?now:last)-start)*STEP)/sl.period)*Math.round(sl.period/STEP)));
-  const zone=zoneAt(sl,rb),bt=tiers[rb]!,look=lookD2(S,sl,zone,bt,s.k[rb]!,boulevard&&sl.row>=cr+2),hw=Math.round(look.w/2);
+  const zone=zoneAt(sl,rb),bt=tiers[rb]!,front=boulevard&&sl.row>=cr+2&&(!v3||sl.x>bLo&&sl.x<bHi),look=lookD2(S,sl,zone,bt,s.k[rb]!,front,v3),hw=Math.round(look.w/2);
   if(occupied){
    lots++;zc[zone]++;(zoneLots.get(sl.row)??zoneLots.set(sl.row,[]).get(sl.row)!).push({x:sl.x,zone});
    const zNow=zoneAt(sl,now);seg(sl.row,x0,x0+sl.w,streetKind(zNow,sl.row));
    if(zone==='core')ground2.push({x:Math.round(x0),y:sl.y-4,w:sl.w,h:4,kind:bt>=3?'sett':'brick',wild:0});
-   else if(zone==='inner'){ground1.push({x:Math.round(x0),y:sl.y-7,w:sl.w,h:7,kind:'garden',wild:0});ground2.push({x:sl.x-hw,y:sl.y-4,w:hw*2,h:4,kind:'yard',wild:0});}
+   // D3: no grass between the houses of the centre: the back of the block is a paved court
+   if(v3&&(zone==='core'||zone==='inner')){const yb=sl.row?ROWS[sl.row-1]!+5:98;ground1.push({x:Math.round(x0)-1,y:yb,w:sl.w+2,h:sl.y-4-yb,kind:zone==='core'?(bt>=3?'slab':'yard'):'yard',wild:0});}
+   // D3: the far town reaches the horizon (small roofs behind the far row)
+   if(v3&&sl.row===0&&zone!=='edge'&&bt>=2){const fx=Math.round(sl.x+(hash('fab',sl.id)-.5)*4);if(!L.wet(fx,99))items.push({x:fx,y:99,key:`fab:${sl.id}:${bt}`,draw:c=>building(target(c),{spec:look.spec,w:6,h:6,mini:true,brick:look.brick},fx,99)});}
+   else if(zone==='inner'&&!v3){ground1.push({x:Math.round(x0),y:sl.y-7,w:sl.w,h:7,kind:'garden',wild:0});ground2.push({x:sl.x-hw,y:sl.y-4,w:hw*2,h:4,kind:'yard',wild:0});}
+   else if(zone==='inner'){ground2.push({x:sl.x-hw,y:sl.y-4,w:hw*2,h:4,kind:'yard',wild:0});}
    else {ground1.push({x:Math.round(x0)-2,y:sl.y-9,w:sl.w+4,h:10,kind:'garden',wild:0});ground2.push({x:sl.x-hw,y:sl.y-4,w:hw*2,h:4,kind:'yard',wild:0});}
    if(tier<=1)ground2.push({x:sl.x-1,y:sl.y,w:3,h:3,kind:'path',wild:0});
    const shop=zone==='core'&&bt>=2&&(sl.row===cr||sl.row===cr+1)&&hash('shop',sl.id)<.75,awn=['#b0553f','#5f7f6a','#c79a4a','#7d6aa0'][Math.floor(hash('awn',sl.id)*4)]!;
@@ -441,6 +494,12 @@ function planD2(world:any,o:GeneratedSceneObservation):Plan|null {
   if(tier>=3){const fy=sy;items.push({x:cx+3,y:fy,key:'fountain',draw:c=>{const t=target(c),x=cx+3,y=fy;t.rect(x-5,y-2,11,2,'#a19b8a');t.rect(x-4,y-3,9,1,'#6fa4b0');t.rect(x,y-6,1,3,'#9a9483');t.rect(x,y-8,1,2,'#cfe2e4');t.rect(x-1,y-7,1,1,'#cfe2e4');t.rect(x+1,y-7,1,1,'#cfe2e4');}});}
   if(tier>=4){const tx=cx+PW-5;items.push({x:tx,y:y2-1,key:'tower',draw:c=>pagoda(target(c),S.eave,tx,y2-1,4)});}
  }
+ // D3: the market squares of the new districts (the world's own market building, stalls, later a well)
+ for(const c of squares){const y0=ROWS[c.row]!,y1=ROWS[c.row+1]!,cx=c.x;
+  area(cx-17,y0+1,34,y1-y0+1,tier>=3?'slab':'brick',decline?.35:0);area(cx-17,y0+1,34,1,'curb');
+  const mk={spec:S.market,w:22,h:13};items.push({x:cx,y:y0,key:'market:'+cx,draw:c2=>building(target(c2),mk,cx,y0)});
+  const sy=Math.round((y0+y1)/2)+4;for(const [x,col] of [[cx-12,'#c79a4a'],[cx+11,'#b0553f']] as [number,string][])items.push({x,y:sy,key:'stall',draw:c2=>{const t=target(c2);t.rect(x-3,sy-5,7,2,col);t.rect(x-3,sy-3,1,3,'#5f4c3d');t.rect(x+3,sy-3,1,3,'#5f4c3d');t.rect(x-2,sy-2,5,1,'#a58f62');}});
+  items.push({x:cx,y:sy+1,key:'well',draw:c2=>{const t=target(c2),y=sy+1;t.rect(cx-3,y-3,7,3,'#9a9483');t.rect(cx-2,y-3,5,1,'#5f7d86');t.rect(cx-3,y-7,1,4,'#6d5a48');t.rect(cx+3,y-7,1,4,'#6d5a48');t.rect(cx-3,y-8,7,1,'#7d5f45');}});}
  // the riverside of the town: a quay walk and, in the stone town, cut-stone embankments (only along the built-up stretch)
  if(tier>=2&&xs.length)for(let y=100;y<180;y++){let run=-1;
   for(let x=Math.max(0,lo);x<=Math.min(320,hi);x++){
@@ -449,7 +508,7 @@ function planD2(world:any,o:GeneratedSceneObservation):Plan|null {
  if(tier>=3)for(const b of o.ground.bridges){const obj=o.snapshot.objects.find(x=>x.id===b.bridgeId);if(obj?.condition!=='intact')continue;const d=b.deck,x0=d.x,x1=d.x+d.width,y=d.y;
   items.push({x:Math.round((x0+x1)/2),y:y+d.depth,key:'stonebridge',draw:c=>{const t=target(c),k=3,span=(x1-x0)/k;for(let i=0;i<k;i++){const ax=Math.round(x0+i*span),sw=Math.round(span);t.rect(ax,y,sw,3,'#a8a190');t.rect(ax,y+3,sw,1,'#8d8778');t.rect(ax+1,y+1,sw-2,1,'#bab3a1');t.rect(ax+Math.round(span*.2),y+3,Math.round(span*.6),2,'#4d5b5e');}t.rect(x0,y-1,x1-x0,1,'#8f897a');}});}
  items.sort((a,b)=>a.y-b.y||a.x-b.x);
- const summary={tier,lots,ruins:ruinCount,k:Math.round(s.k[now]!*100)/100,people:s.people[now]!,zones:zc};
+ const summary={tier,lots,ruins:ruinCount,k:Math.round(s.k[now]!*100)/100,people:s.people[now]!,zones:zc,slots:n,reach:reach(now),lotsWanted:s.lots[now]!,districts:1+squares.length};
  return {items,areas,summary,key:JSON.stringify([summary,plazaOn,decline,areas.length,items.map(i=>i.key)])};
 }
 
@@ -464,7 +523,7 @@ export let lastTownscapeD1:TownscapeD1Summary|null=null;
 export function townscapeD1(world:WorldSession,o:GeneratedSceneObservation,painter:GeneratedStructurePainter|undefined):{observation:GeneratedSceneObservation;painter:GeneratedStructurePainter|undefined} {
  lastTownscapeD1=null;
  if(mode==='off'||!painter||o.ground.site!=='river-bank')return {observation:o,painter};
- const plan=mode==='d2'?planD2(world,o):planOf(world,o);if(!plan)return {observation:o,painter};
+ const plan=mode==='d1'?planOf(world,o):planD2(world,o);if(!plan)return {observation:o,painter};
  lastTownscapeD1=plan.summary;
  const keep=new Set(o.snapshot.objects.filter(x=>x.kind==='bridge').map(x=>x.id));
  const blocks:any[]=[];
