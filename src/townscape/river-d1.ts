@@ -173,7 +173,7 @@ function lookOf(S:Styles,s:Slot,tier:number,q:number,k:number):Look {
 }
 
 /* ------------------------------------------------------------------ ground ------------------------- */
-type Kind='dirt'|'path'|'brick'|'sett'|'slab'|'garden'|'yard'|'park'|'found'|'curb'|'meadow'|'urban';
+type Kind='dirt'|'path'|'brick'|'sett'|'slab'|'garden'|'yard'|'park'|'found'|'curb'|'meadow'|'urban'|'street'|'gutter';
 function pat(kind:Kind,X:number,Y:number,wild:number):string|null {
  if(wild&&hash('w',X>>1,Y>>1)<wild)return hash('w2',X,Y)<.5?'#7a9065':'#8fa173';
  const h=hash(kind,X,Y);
@@ -187,7 +187,10 @@ function pat(kind:Kind,X:number,Y:number,wild:number):string|null {
   case 'garden':return X%3===0?'#73874f':'#9c9568';
   case 'park':return h<.2?'#6f8a58':'#86995f';
   case 'found':return '#8f8b7b';
-  case 'urban':return (Y%3===0||(X+(Y/3|0)*3)%6===0)?'#98928a':(h<.12?'#b9b3a6':'#aaa499');
+  // D3: the ground of the blocks is dark, warm and flat; the streets are light setts edged by gutters
+  case 'urban':return (Y%4===0&&(X+(Y>>2))%3!==0)?'#877f72':(h<.1?'#9d9588':'#928a7c');
+  case 'street':return (X%3===0&&Y%2===0)?'#bcb5a3':(h<.1?'#e0dbcc':'#d3cdbc');
+  case 'gutter':return '#6d685e';
   case 'curb':return '#d3ccb6';
   case 'meadow':return h<.3?'#8fa06c':h<.5?'#9aa874':null;
  }
@@ -346,7 +349,7 @@ function shopfront(t:RectTarget,x:number,y:number,w:number,col:string){
  for(let i=0;i<ww;i++)t.rect(x0+i,y-6,1,2,i%2?col:'#e7dcc2');
  t.rect(x0,y-4,ww,1,'#5f4c3d');t.rect(x0+1,y-3,Math.max(1,ww-2),2,'#3e423d');t.rect(x0+2,y-3,1,1,'#c79a4a');if(ww>6)t.rect(x0+ww-3,y-3,1,1,'#b0553f');
 }
-const ZRANK:Record<string,number>={none:0,path:1,dirt:2,brick:3,sett:4};
+const ZRANK:Record<string,number>={none:0,path:1,dirt:2,brick:3,sett:4,street:5,curb:6,gutter:6};
 /* ================================================================== D3: 市街地の拡張と連続性 ===== */
 /**
  * D3（仮）: 中心が成熟すると（石の町・成熟した都市になって200年）、離れた場所に新しい街区の核（市場の広場）ができ、
@@ -410,6 +413,8 @@ function planD2(world:any,o:GeneratedSceneObservation):Plan|null {
  const ground1:Area[]=[],ground2:Area[]=[];// fields/gardens first, yards after
  let ruinCount=0,lots=0;const fieldsTo=fieldsReach(now),boulevard=tier>=2,boulevardSpan:number[]=[];
  const streetKind=(zone:Zone,row:number):Kind=>{
+  if(v3&&tier>=3&&zone!=='edge'||v3&&tier>=4)return 'street';
+  if(v3&&tier===2&&zone==='core'&&row===cr)return 'street';
   if(zone==='core')return row===cr?(tier>=3?'sett':'brick'):(tier>=3?'brick':'dirt');
   if(zone==='inner')return tier===0?'path':row===cr||tier>=2?'dirt':'path';
   return tier>=1?'path':'none' as Kind;};
@@ -430,12 +435,12 @@ function planD2(world:any,o:GeneratedSceneObservation):Plan|null {
   if(occupied){
    lots++;zc[zone]++;(zoneLots.get(sl.row)??zoneLots.set(sl.row,[]).get(sl.row)!).push({x:sl.x,w:sl.w,zone});
    const zNow=zoneAt(sl,now);seg(sl.row,x0,x0+sl.w,streetKind(zNow,sl.row));
-   if(zone==='core')ground2.push({x:Math.round(x0),y:sl.y-4,w:sl.w,h:4,kind:bt>=3?'sett':'brick',wild:0});
+   if(zone==='core')ground2.push({x:Math.round(x0),y:sl.y-4,w:sl.w,h:4,kind:bt>=3?(v3?'urban':'sett'):'brick',wild:0});
    else if(zone==='inner'&&!v3){ground1.push({x:Math.round(x0),y:sl.y-7,w:sl.w,h:7,kind:'garden',wild:0});ground2.push({x:sl.x-hw,y:sl.y-4,w:hw*2,h:4,kind:'yard',wild:0});}
    else if(zone==='inner'){ground2.push({x:sl.x-hw,y:sl.y-4,w:hw*2,h:4,kind:'yard',wild:0});}
    else {ground1.push({x:Math.round(x0)-2,y:sl.y-9,w:sl.w+4,h:10,kind:'garden',wild:0});ground2.push({x:sl.x-hw,y:sl.y-4,w:hw*2,h:4,kind:'yard',wild:0});}
    // D3: no grass between the houses of the centre: the back of the block is a paved court
-   if(v3&&(zone==='core'||zone==='inner')){const yb=sl.row?ROWS[sl.row-1]!+5:98;ground1.push({x:Math.round(x0)-1,y:yb,w:sl.w+2,h:sl.y-4-yb,kind:zone==='core'?(bt>=3?'slab':'yard'):'yard',wild:0});}
+   if(v3&&(zone==='core'||zone==='inner')){const yb=sl.row?ROWS[sl.row-1]!+5:98;ground1.push({x:Math.round(x0)-1,y:yb,w:sl.w+2,h:sl.y-4-yb,kind:zone==='core'?(bt>=3?'urban':'yard'):'yard',wild:0});}
    // D3: the far town reaches the horizon (small roofs behind the far row)
    if(v3&&sl.row===0&&zone!=='edge'&&bt>=2){const fx=Math.round(sl.x+(hash('fab',sl.id)-.5)*4);if(!L.wet(fx,99))items.push({x:fx,y:99,key:`fab:${sl.id}:${bt}`,draw:c=>building(target(c),{spec:look.spec,w:6,h:6,mini:true,brick:look.brick},fx,99)});}
    if(tier<=1)ground2.push({x:sl.x-1,y:sl.y,w:3,h:3,kind:'path',wild:0});
@@ -469,28 +474,29 @@ function planD2(world:any,o:GeneratedSceneObservation):Plan|null {
    if(m&&a-m[1]<=10){if(m[2]===k)m[1]=Math.max(m[1],b);else{if(a>m[1])merged.push([m[1],a,ZRANK[m[2]]!<ZRANK[k]!?m[2]:k]);merged.push([a,b,k]);}}else merged.push([a,b,k]);}
   const y=ROWS[row]!+1;
   for(const [a,b,k] of merged){if(k==='none' as Kind)continue;
-   const th=k==='sett'?4:k==='brick'?3:k==='dirt'?2:1;
+   const th=k==='street'?(row===cr?5:3):k==='sett'?4:k==='brick'?3:k==='dirt'?2:1;
    streetAreas.push({x:Math.round(a)-1,y,w:Math.round(b-a)+2,h:th,kind:k,wild:k==='path'?0:wildSt});
+   if(k==='street')streetAreas.push({x:Math.round(a)-1,y:y+th,w:Math.round(b-a)+2,h:1,kind:'gutter',wild:0});
    if(k==='sett'&&row===cr)streetAreas.push({x:Math.round(a)-1,y:y+th,w:Math.round(b-a)+2,h:1,kind:'curb',wild:0});}
  }
  // the order of painting: lower kinds first, so a paved street wins where they meet
  streetAreas.sort((p,q)=>ZRANK[p.kind]!-ZRANK[q.kind]!);areas.push(...streetAreas);
  if(boulevard&&boulevardSpan.length){
   const a=Math.min(...boulevardSpan,plazaOn?pcx-PW:999),b=Math.max(...boulevardSpan,plazaOn?pcx+PW:-999),y0=ROWS[cr]!+1,y1=ROWS[cr+1]!+2;
-  area(a,y0,b-a,y1-y0,tier>=3?'sett':'brick',wildSt);area(a,y0,b-a,1,'curb');area(a,y1-1,b-a,1,'curb');
+  area(a,y0,b-a,y1-y0,tier>=3?(v3?'street':'sett'):'brick',wildSt);area(a,y0,b-a,1,'curb');area(a,y1-1,b-a,1,'curb');if(v3&&tier>=3)area(a,y1,b-a,1,'gutter');
   if(tier>=3)for(let x=Math.round(a)+6;x<b-4;x+=17)if(!(plazaOn&&Math.abs(x-pcx)<PW+2)&&!L.wet(x,y1-2))items.push({x,y:y1-2,key:'avenue-tree',draw:c=>drawSceneTree(c,x,y1-2,.42)});
  }
  // cross streets: gaps between blocks where both rows are built up near them (the centre first)
  const builtNear=(row:number,x:number,zones:Zone[])=>(zoneLots.get(row)??[]).filter(l=>Math.abs(l.x-x)<22&&zones.includes(l.zone)).length>=1;
  if(tier>=1)for(const lx of L.lanes)for(let row=0;row+1<ROWS.length;row++){
   const core=builtNear(row,lx,['core'])&&builtNear(row+1,lx,['core']),inner=builtNear(row,lx,['core','inner'])&&builtNear(row+1,lx,['core','inner']);
-  if(core&&tier>=2)area(lx-1,ROWS[row]!+1,3,ROWS[row+1]!-ROWS[row]!+1,tier>=3?'sett':'brick',wildSt);
-  else if(inner&&tier>=2)area(lx-1,ROWS[row]!+1,2,ROWS[row+1]!-ROWS[row]!+1,'dirt',wildSt);
+  if(core&&tier>=2)area(lx-1,ROWS[row]!+1,3,ROWS[row+1]!-ROWS[row]!+1,tier>=3?(v3?'street':'sett'):'brick',wildSt);
+  else if(inner&&tier>=2)area(lx-1,ROWS[row]!+1,v3&&tier>=3?3:2,ROWS[row+1]!-ROWS[row]!+1,v3&&tier>=3?'street':'dirt',wildSt);
  }
  // the bridge joins the streets: from each end of a usable deck to the nearest street row
  const xs=[...zoneLots.values()].flat().filter(l=>l.zone!=='edge').map(l=>l.x),lo=xs.length?Math.min(...xs)-14:999,hi=xs.length?Math.max(...xs)+14:-999;
  if(tier>=1)for(const b of o.ground.bridges){const obj=o.snapshot.objects.find(x=>x.id===b.bridgeId);if(obj?.condition!=='intact')continue;const d=b.deck,yb=d.y+1;
-  const kind:Kind=tier>=3?'sett':tier>=2?'brick':'dirt',th=tier>=2?3:2;
+  const kind:Kind=tier>=3?(v3?'street':'sett'):tier>=2?'brick':'dirt',th=tier>=2?3:2;
   for(const [end,dir] of [[d.x-1,-1],[d.x+d.width,1]] as const){let x=end,steps=0;while(steps<14&&L.wet(x,yb+1)){x+=dir;steps++;}
    if(L.wet(x,yb+1))continue;const x1=x+dir*4;area(Math.min(end,x1),yb,Math.abs(x1-end)+1,th,kind);
    const rowY=ROWS.reduce((m,r)=>Math.abs(r+1-yb)<Math.abs(m-yb)?r+1:m,ROWS[0]+1);area(x1-1,Math.min(yb,rowY),th,Math.abs(rowY-yb)+th,kind);}}
