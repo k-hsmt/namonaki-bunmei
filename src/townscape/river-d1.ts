@@ -173,7 +173,7 @@ function lookOf(S:Styles,s:Slot,tier:number,q:number,k:number):Look {
 }
 
 /* ------------------------------------------------------------------ ground ------------------------- */
-type Kind='dirt'|'path'|'brick'|'sett'|'slab'|'garden'|'yard'|'park'|'found'|'curb'|'meadow';
+type Kind='dirt'|'path'|'brick'|'sett'|'slab'|'garden'|'yard'|'park'|'found'|'curb'|'meadow'|'urban';
 function pat(kind:Kind,X:number,Y:number,wild:number):string|null {
  if(wild&&hash('w',X>>1,Y>>1)<wild)return hash('w2',X,Y)<.5?'#7a9065':'#8fa173';
  const h=hash(kind,X,Y);
@@ -187,6 +187,7 @@ function pat(kind:Kind,X:number,Y:number,wild:number):string|null {
   case 'garden':return X%3===0?'#73874f':'#9c9568';
   case 'park':return h<.2?'#6f8a58':'#86995f';
   case 'found':return '#8f8b7b';
+  case 'urban':return (Y%3===0||(X+(Y/3|0)*3)%6===0)?'#98928a':(h<.12?'#b9b3a6':'#aaa499');
   case 'curb':return '#d3ccb6';
   case 'meadow':return h<.3?'#8fa06c':h<.5?'#9aa874':null;
  }
@@ -386,13 +387,13 @@ function planD2(world:any,o:GeneratedSceneObservation):Plan|null {
  // a new centre adds lots; it never takes the old ones (the best rank over the active stages)
  const rankAt=(sl:Slot,i:number)=>{let r=Infinity;for(let st=stage(i);st>=0;st--)r=Math.min(r,ranks[st]!.get(sl.id)!);return r;};
  // the town's reach per step: lots needed at the zone densities, never more than ~60% of the buildable lots (nature stays)
- const caps=v3?[.45,.55,.7,.82,.9]:[.45,.52,.62,.72,.8];
- const reach=(i:number)=>Math.min(Math.round(s.lots[i]!/.8),Math.floor(n*caps[peakTier[i]!]!)),fieldsReach=(i:number)=>v3?Math.min(Math.round(reach(i)*1.25)+6,n):Math.min(Math.round(reach(i)*1.5)+4,Math.floor(n*.9));
- const coreShare=v3?[0,0,.25,.34,.4]:[0,0,.3,.44,.58];
+ const caps=v3?[.45,.55,.75,.95,1]:[.45,.52,.62,.72,.8];
+ const reach=(i:number)=>Math.min(Math.round(s.lots[i]!/(v3&&peakTier[i]!>=3?.6:.8)),Math.floor(n*caps[peakTier[i]!]!)),fieldsReach=(i:number)=>v3?Math.min(Math.round(reach(i)*1.25)+6,n):Math.min(Math.round(reach(i)*1.5)+4,Math.floor(n*.9));
+ const coreShare=v3?[0,0,.25,.4,.5]:[0,0,.3,.44,.58];
  const zoneAt=(sl:Slot,i:number):Zone=>{const r=reach(i),f=r?rankAt(sl,i)/r:1;
   if(v3&&f<1)for(let c=0;c<stage(i);c++)if(dc(centres[c]!,sl)<34)return 'core';
-  return f<coreShare[peakTier[i]!]!?'core':f<(v3?.8:.76)?'inner':'edge';};
- const density:Record<Zone,number>=v3?{core:1,inner:.95,edge:.7}:{core:1,inner:.9,edge:.55};
+  return f<coreShare[peakTier[i]!]!?'core':f<(v3?(peakTier[i]!>=3?.9:.8):.76)?'inner':'edge';};
+ const density:Record<Zone,number>=v3?{core:1,inner:1,edge:tier>=3?.9:.7}:{core:1,inner:.9,edge:.55};
  const occupiedAt=(sl:Slot,i:number)=>rankAt(sl,i)<reach(i)&&hash('dens',sl.id)<density[zoneAt(sl,i)];
  const items:Item[]=[],areas:Area[]=[];
  const area=(x:number,y:number,w:number,h:number,kind:Kind,wild=0)=>{if(w>0&&h>0)areas.push({x:Math.round(x),y:Math.round(y),w:Math.round(w),h:Math.round(h),kind,wild});};
@@ -405,7 +406,7 @@ function planD2(world:any,o:GeneratedSceneObservation):Plan|null {
  const bx=v3?L.slots.filter(sl=>sl.row===cr+1&&zoneAt(sl,now)==='core').flatMap(sl=>[sl.x-sl.w/2,sl.x+sl.w/2]):[],bLo=Math.min(...bx,pcx-PW)-14,bHi=Math.max(...bx,pcx+PW)+14;
  // street segments per row: [x0,x1,kind]
  const segs=new Map<number,[number,number,Kind][]>(),seg=(row:number,x0:number,x1:number,kind:Kind)=>{(segs.get(row)??segs.set(row,[]).get(row)!).push([x0,x1,kind]);};
- const zoneLots=new Map<number,{x:number;zone:Zone}[]>(),zc={core:0,inner:0,edge:0};
+ const zoneLots=new Map<number,{x:number;w:number;zone:Zone}[]>(),zc={core:0,inner:0,edge:0};
  const ground1:Area[]=[],ground2:Area[]=[];// fields/gardens first, yards after
  let ruinCount=0,lots=0;const fieldsTo=fieldsReach(now),boulevard=tier>=2,boulevardSpan:number[]=[];
  const streetKind=(zone:Zone,row:number):Kind=>{
@@ -427,16 +428,16 @@ function planD2(world:any,o:GeneratedSceneObservation):Plan|null {
   const rb=Math.max(start,Math.min(last,start+Math.floor((Math.max(0,(occupied?now:last)-start)*STEP)/sl.period)*Math.round(sl.period/STEP)));
   const zone=zoneAt(sl,rb),bt=tiers[rb]!,front=boulevard&&sl.row>=cr+2&&(!v3||sl.x>bLo&&sl.x<bHi),look=lookD2(S,sl,zone,bt,s.k[rb]!,front,v3),hw=Math.round(look.w/2);
   if(occupied){
-   lots++;zc[zone]++;(zoneLots.get(sl.row)??zoneLots.set(sl.row,[]).get(sl.row)!).push({x:sl.x,zone});
+   lots++;zc[zone]++;(zoneLots.get(sl.row)??zoneLots.set(sl.row,[]).get(sl.row)!).push({x:sl.x,w:sl.w,zone});
    const zNow=zoneAt(sl,now);seg(sl.row,x0,x0+sl.w,streetKind(zNow,sl.row));
    if(zone==='core')ground2.push({x:Math.round(x0),y:sl.y-4,w:sl.w,h:4,kind:bt>=3?'sett':'brick',wild:0});
+   else if(zone==='inner'&&!v3){ground1.push({x:Math.round(x0),y:sl.y-7,w:sl.w,h:7,kind:'garden',wild:0});ground2.push({x:sl.x-hw,y:sl.y-4,w:hw*2,h:4,kind:'yard',wild:0});}
+   else if(zone==='inner'){ground2.push({x:sl.x-hw,y:sl.y-4,w:hw*2,h:4,kind:'yard',wild:0});}
+   else {ground1.push({x:Math.round(x0)-2,y:sl.y-9,w:sl.w+4,h:10,kind:'garden',wild:0});ground2.push({x:sl.x-hw,y:sl.y-4,w:hw*2,h:4,kind:'yard',wild:0});}
    // D3: no grass between the houses of the centre: the back of the block is a paved court
    if(v3&&(zone==='core'||zone==='inner')){const yb=sl.row?ROWS[sl.row-1]!+5:98;ground1.push({x:Math.round(x0)-1,y:yb,w:sl.w+2,h:sl.y-4-yb,kind:zone==='core'?(bt>=3?'slab':'yard'):'yard',wild:0});}
    // D3: the far town reaches the horizon (small roofs behind the far row)
    if(v3&&sl.row===0&&zone!=='edge'&&bt>=2){const fx=Math.round(sl.x+(hash('fab',sl.id)-.5)*4);if(!L.wet(fx,99))items.push({x:fx,y:99,key:`fab:${sl.id}:${bt}`,draw:c=>building(target(c),{spec:look.spec,w:6,h:6,mini:true,brick:look.brick},fx,99)});}
-   else if(zone==='inner'&&!v3){ground1.push({x:Math.round(x0),y:sl.y-7,w:sl.w,h:7,kind:'garden',wild:0});ground2.push({x:sl.x-hw,y:sl.y-4,w:hw*2,h:4,kind:'yard',wild:0});}
-   else if(zone==='inner'){ground2.push({x:sl.x-hw,y:sl.y-4,w:hw*2,h:4,kind:'yard',wild:0});}
-   else {ground1.push({x:Math.round(x0)-2,y:sl.y-9,w:sl.w+4,h:10,kind:'garden',wild:0});ground2.push({x:sl.x-hw,y:sl.y-4,w:hw*2,h:4,kind:'yard',wild:0});}
    if(tier<=1)ground2.push({x:sl.x-1,y:sl.y,w:3,h:3,kind:'path',wild:0});
    const shop=zone==='core'&&bt>=2&&(sl.row===cr||sl.row===cr+1)&&hash('shop',sl.id)<.75,awn=['#b0553f','#5f7f6a','#c79a4a','#7d6aa0'][Math.floor(hash('awn',sl.id)*4)]!;
    items.push({x:sl.x,y:sl.y,key:`${sl.id}:${zone}:${bt}${shop?'s':''}`,draw:c=>{const t=target(c);building(t,look,sl.x,sl.y);if(shop)shopfront(t,sl.x,sl.y,look.w,awn);}});
@@ -448,6 +449,17 @@ function planD2(world:any,o:GeneratedSceneObservation):Plan|null {
   }
  }
  areas.push(...ground1,...ground2);
+ // D3: the urban ground. Once a town (core) / a stone town (with the houses around it) / a city (everywhere built),
+ // the whole block is paved from the street behind to the street in front, gaps between houses included.
+ const decline0=s.lots[now]!<Math.max(...s.lots.slice(0,now+1))*.75;
+ // the mature city: nothing of the open ground is left (squares' greens and avenue trees are drawn over it)
+ if(v3&&tier>=4)areas.unshift({x:0,y:97,w:320,h:83,kind:'urban',wild:decline0?.3:0});
+ if(v3&&tier>=2){const zs:Zone[]=tier>=4?['core','inner','edge']:tier>=3?['core','inner']:['core'];
+  for(const [row,list] of zoneLots){const xs=list.filter(l=>zs.includes(l.zone)).map(l=>[l.x-l.w/2,l.x+l.w/2] as [number,number]).sort((a,b)=>a[0]-b[0]);
+   const runs:[number,number][]=[];for(const [a,b] of xs){const m=runs.at(-1);if(m&&a-m[1]<=26)m[1]=Math.max(m[1],b);else runs.push([a,b]);}
+   // the front of the nearest row reaches the bottom of the view; runs near the side of the view reach it
+   const y0=row?ROWS[row-1]!+1:97,y1=row===ROWS.length-1?180:ROWS[row]!+1;
+   for(let [a,b] of runs){if(a<14)a=0;if(b>306)b=320;area(a-2,y0,b-a+4,y1-y0,tier>=3?'urban':'brick',decline0?.3:0);}}}
  // streets: per row, adjacent segments join (gaps of a few pixels become the lower kind); paved centre, dirt, then footpaths
  const decline=s.lots[now]!<Math.max(...s.lots.slice(0,now+1))*.75,wildSt=decline?.45:0;
  const streetAreas:Area[]=[];
@@ -503,7 +515,7 @@ function planD2(world:any,o:GeneratedSceneObservation):Plan|null {
  // the riverside of the town: a quay walk and, in the stone town, cut-stone embankments (only along the built-up stretch)
  if(tier>=2&&xs.length)for(let y=100;y<180;y++){let run=-1;
   for(let x=Math.max(0,lo);x<=Math.min(320,hi);x++){
-   const edge=x<Math.min(320,hi)&&!L.wet(x,y)&&(L.wet(x-1,y)||L.wet(x+1,y)||L.wet(x,y+1)||L.wet(x-2,y)||L.wet(x+2,y));
+   const edge=x<Math.min(320,hi)&&!L.wet(x,y)&&(L.wet(x-1,y)||L.wet(x+1,y)||L.wet(x,y+1)||L.wet(x-2,y)||L.wet(x+2,y)||v3&&tier>=3&&(L.wet(x-4,y)||L.wet(x+4,y)||L.wet(x,y+2)));
    if(edge&&run<0)run=x;if(!edge&&run>=0){area(run,y,x-run,1,tier>=3?'found':'dirt',decline?.3:0);run=-1;}}}
  if(tier>=3)for(const b of o.ground.bridges){const obj=o.snapshot.objects.find(x=>x.id===b.bridgeId);if(obj?.condition!=='intact')continue;const d=b.deck,x0=d.x,x1=d.x+d.width,y=d.y;
   items.push({x:Math.round((x0+x1)/2),y:y+d.depth,key:'stonebridge',draw:c=>{const t=target(c),k=3,span=(x1-x0)/k;for(let i=0;i<k;i++){const ax=Math.round(x0+i*span),sw=Math.round(span);t.rect(ax,y,sw,3,'#a8a190');t.rect(ax,y+3,sw,1,'#8d8778');t.rect(ax+1,y+1,sw-2,1,'#bab3a1');t.rect(ax+Math.round(span*.2),y+3,Math.round(span*.6),2,'#4d5b5e');}t.rect(x0,y-1,x1-x0,1,'#8f897a');}});}
