@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>街並み試作の比較</title>
+<meta name="claude:search" content="ドット絵の川辺の街並みを、3つの試作（D1・D2・D3）で同じ世界・同じ年に並べて見比べるページ。世界と年を選ぶと3枚が並び、2枚を重ねてつまみで境目を動かす表示もできる。年ごとの建物数の推移と、全年代の一覧も載せている。">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f4ed,#1c1b18);--ink:light-dark(#26251f,#ece8dc);--mute:light-dark(#6b675c,#a7a293);--line:light-dark(#dcd7c8,#3a3832);--card:light-dark(#fffdf7,#25241f);--acc:#b0553f;--d1:#8f8a7a;--d2:#5f7f6a;--d3:#b0553f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-inline:max(4vw,16px)}
+.wrap{max-width:1240px;margin-inline:auto}
+h1{font-size:clamp(28px,4vw,44px);line-height:1.1;margin:0 0 8px}
+h2{font-size:22px;margin:0 0 12px}
+p{margin:0 0 8px;max-width:70ch}
+.lead{color:var(--mute)}
+.bar{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin-top:18px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+.seg button{font:inherit;min-height:44px;padding:0 16px;border:0;background:none;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.year{display:flex;gap:10px;align-items:center;flex:1 1 360px}
+.year strong{font-size:28px;min-width:6.5em;font-variant-numeric:tabular-nums}
+.year input{flex:1;accent-color:var(--acc);min-height:44px}
+.nb{font:inherit;min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);cursor:pointer}
+select{font:inherit;font-size:16px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:0 10px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:18px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+figure img,.wipe img{display:block;width:100%;height:auto;image-rendering:pixelated;aspect-ratio:16/9}
+figcaption{padding:10px 12px;font-size:14px}
+figcaption b{font-size:16px;margin-right:6px}
+.tag{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:baseline}
+.stats{color:var(--mute)}
+.wipe{position:relative;margin-top:18px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+.wipe .top{position:absolute;inset:0;overflow:hidden}
+.wipe .top img{position:absolute;top:0;left:0}
+.wipe .edge{position:absolute;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 0 1px #0006;pointer-events:none}
+.wipe .lab{position:absolute;top:8px;padding:2px 8px;border-radius:6px;background:#000a;color:#fff;font-size:14px}
+.wipectl{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:12px}
+.wipectl input[type=range]{flex:1 1 240px;accent-color:var(--acc);min-height:44px}
+.alt{background:light-dark(#ebe7da,#22211d)}
+.rows{display:grid;gap:6px}
+.row{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:10px;align-items:center;font-size:14px;cursor:pointer;border-radius:8px;padding:2px 4px}
+.row[aria-current=true]{background:var(--card);outline:1px solid var(--line)}
+.bars{display:grid;gap:2px}
+.bars div{height:9px;border-radius:2px;display:flex;align-items:center}
+.bars span{font-size:12px;margin-left:calc(100% + 4px);white-space:nowrap;color:var(--mute);line-height:1}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;margin-bottom:10px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:720px}
+th,td{padding:4px;text-align:left;font-size:13px;vertical-align:top}
+th{font-weight:700}
+td img{width:100%;image-rendering:pixelated;display:block;border-radius:4px;cursor:pointer}
+td.y{white-space:nowrap;font-variant-numeric:tabular-nums;width:5em}
+.note{font-size:13px;color:var(--mute)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>街並み試作 D1・D2・D3 の比較</h1>
+<p class="lead">Issue #122。同じ世界・同じ観測地点（川辺）・同じ年の風景を、3つの試作で並べています。D3 は今回の試作で、都市化に応じて敷地を舗装する変更（D3-2）を含みます。</p>
+<div class="bar">
+ <div class="seg" id="worlds" role="group" aria-label="世界"></div>
+ <div class="seg" id="views" role="group" aria-label="表示">
+  <button type="button" id="v-grid" aria-pressed="true">3つ並べる</button><button type="button" id="v-wipe" aria-pressed="false">2つを重ねる</button>
+ </div>
+ <div class="year">
+  <button type="button" class="nb" id="prev" aria-label="前の年">◀</button>
+  <strong id="ylab"></strong>
+  <input type="range" id="yr" min="0" step="1" aria-label="年">
+  <button type="button" class="nb" id="next" aria-label="次の年">▶</button>
+ </div>
+</div>
+<div id="grid" class="grid"></div>
+<section id="wipebox" hidden>
+ <div class="wipe" id="wipe"><img id="wa" alt=""><div class="top" id="wtop"><img id="wb" alt=""></div><div class="edge" id="wedge"></div><span class="lab" id="la" style="left:8px"></span><span class="lab" id="lb" style="right:8px"></span></div>
+ <div class="wipectl">
+  <label>左 <select id="ma"></select></label>
+  <input type="range" id="wpos" min="0" max="100" value="50" aria-label="境目の位置">
+  <label>右 <select id="mb"></select></label>
+ </div>
+</section>
+</div></header>
+
+<section class="band alt"><div class="wrap">
+<h2>建物の数の推移</h2>
+<p class="note">試作が描いた建物の数（廃墟を除く）。行を選ぶとその年を表示します。</p>
+<div class="legend" id="legend"></div>
+<div class="rows" id="rows"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>全年代の一覧</h2>
+<p class="note">画像を選ぶと、その年を上に表示します。</p>
+<div class="scroll"><table id="table"></table></div>
+<p class="note" style="margin-top:14px">段階名と建物の数は、試作の仮の数え方です。人口は川辺の地区の人口（25年刻み）です。雲・鳥・動物の位置は撮影した時刻で変わり、比較の対象ではありません。画像はゲーム画面（320×180）をそのままの解像度で載せています。</p>
+</div></section>
+
+<script>
+{
+const D=/*DATA*/null;
+const TIER=['草葺きの村','木造の村','煉瓦の町','石の町','成熟した都市'];
+const NAME={d1:'D1',d2:'D2',d3:'D3（今回）'},COL={d1:'var(--d1)',d2:'var(--d2)',d3:'var(--d3)'};
+const $=i=>document.getElementById(i);
+const st={w:D.worlds[0][0],y:D.years.length-2,view:'grid',a:'d2',b:'d3',pos:50};
+const img=(w,m,y)=>D.img[w+'|'+m+'|'+y];
+const fmt=n=>n.toLocaleString('ja-JP');
+function stats(s){if(!s)return '';const z=s.zones;
+ return TIER[s.tier]+'・'+s.lots+'軒'+(z?'（中心'+z.core+'・周辺'+z.inner+'・周縁'+z.edge+'）':'')+((s.districts??1)>1?'・街区'+s.districts:'')+(s.ruins?'・廃墟'+s.ruins:'')+'・人口'+fmt(s.people);}
+$('worlds').innerHTML=D.worlds.map(([id,n])=>`<button type="button" data-w="${id}">${n}</button>`).join('');
+const opts=D.modes.map(m=>`<option value="${m}">${NAME[m]}</option>`).join('');$('ma').innerHTML=opts;$('mb').innerHTML=opts;
+$('yr').max=D.years.length-1;
+$('legend').innerHTML=D.modes.map(m=>`<span><i class="tag" style="background:${COL[m]}"></i>${NAME[m]}</span>`).join('');
+function render(){
+ const y=D.years[st.y],S=D.summary[st.w];
+ for(const b of $('worlds').children)b.setAttribute('aria-pressed',b.dataset.w===st.w);
+ $('v-grid').setAttribute('aria-pressed',st.view==='grid');$('v-wipe').setAttribute('aria-pressed',st.view==='wipe');
+ $('ylab').textContent='世界暦 '+fmt(y)+'年';$('yr').value=st.y;
+ $('grid').hidden=st.view!=='grid';$('wipebox').hidden=st.view!=='wipe';
+ $('grid').innerHTML=D.modes.map(m=>`<figure><img src="${img(st.w,m,y)}" alt="${NAME[m]}・${fmt(y)}年の川辺"><figcaption><b><i class="tag" style="background:${COL[m]}"></i>${NAME[m]}</b><span class="stats">${stats(S[m][y])}</span></figcaption></figure>`).join('');
+ $('ma').value=st.a;$('mb').value=st.b;$('wpos').value=st.pos;
+ $('wa').src=img(st.w,st.a,y);$('wb').src=img(st.w,st.b,y);$('la').textContent=NAME[st.a];$('lb').textContent=NAME[st.b];
+ layoutWipe();
+ const max=Math.max(...D.modes.flatMap(m=>D.years.map(yy=>S[m][yy]?.lots??0)),1);
+ $('rows').innerHTML=D.years.map((yy,i)=>`<div class="row" data-i="${i}" aria-current="${i===st.y}" role="button" tabindex="0"><span>${fmt(yy)}年</span><div class="bars">${D.modes.map(m=>{const n=S[m][yy]?.lots??0;return `<div style="width:${Math.max(.5,n/max*80)}%;background:${COL[m]}"><span>${n}</span></div>`}).join('')}</div></div>`).join('');
+ $('table').innerHTML='<tr><th>年</th>'+D.modes.map(m=>`<th>${NAME[m]}</th>`).join('')+'</tr>'+D.years.map((yy,i)=>`<tr><td class="y">${fmt(yy)}年</td>${D.modes.map(m=>`<td><img loading="lazy" data-i="${i}" src="${img(st.w,m,yy)}" alt="${NAME[m]}・${fmt(yy)}年"><span class="note">${(S[m][yy]?TIER[S[m][yy].tier]+'・'+S[m][yy].lots+'軒':'')}</span></td>`).join('')}</tr>`).join('');
+ window.claude?.hot?.snapshot?.(()=>st);
+}
+function layoutWipe(){const r=$('wipe').getBoundingClientRect(),x=r.width*st.pos/100;
+ $('wtop').style.clipPath=`inset(0 0 0 ${x}px)`;$('wb').style.width=r.width+'px';$('wedge').style.left=(x-1)+'px';}
+const go=i=>{st.y=Math.max(0,Math.min(D.years.length-1,i));render();};
+$('worlds').addEventListener('click',e=>{const b=e.target.closest('button');if(b){st.w=b.dataset.w;render();}});
+$('v-grid').addEventListener('click',()=>{st.view='grid';render();});
+$('v-wipe').addEventListener('click',()=>{st.view='wipe';render();});
+$('yr').addEventListener('input',e=>go(+e.target.value));
+$('prev').addEventListener('click',()=>go(st.y-1));$('next').addEventListener('click',()=>go(st.y+1));
+$('ma').addEventListener('change',e=>{st.a=e.target.value;render();});$('mb').addEventListener('change',e=>{st.b=e.target.value;render();});
+$('wpos').addEventListener('input',e=>{st.pos=+e.target.value;layoutWipe();});
+$('wipe').addEventListener('pointermove',e=>{if(e.buttons!==1)return;const r=$('wipe').getBoundingClientRect();st.pos=Math.round((e.clientX-r.left)/r.width*100);$('wpos').value=st.pos;layoutWipe();});
+$('rows').addEventListener('click',e=>{const r=e.target.closest('.row');if(r){go(+r.dataset.i);scrollTo({top:0,behavior:'smooth'});}});
+$('rows').addEventListener('keydown',e=>{const r=e.target.closest('.row');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();go(+r.dataset.i);}});
+$('table').addEventListener('click',e=>{const t=e.target.closest('img');if(t){go(+t.dataset.i);scrollTo({top:0,behavior:'smooth'});}});
+addEventListener('keydown',e=>{if(e.target.closest('select,input[type=range]'))return;if(e.key==='ArrowLeft')go(st.y-1);if(e.key==='ArrowRight')go(st.y+1);});
+const ro=new ResizeObserver(layoutWipe);ro.observe($('wipe'));
+const start=d=>{if(d&&d.w)Object.assign(st,d);render();};
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+}
+</script>
+</body>
+</html>
