@@ -32,6 +32,7 @@ import type {SiteSnapshot} from '../scene/model.js';
 import {observeGeneratedSceneReview} from '../scene/generated-scene-review.js';
 import {drawGeneratedSceneReview} from '../scene/draw-generated-review.js';
 import {prepareFaunaOverlay,faunaSceneOf} from '../fauna/fauna-overlay-v1.js';
+import {townscapeScene,townscapeSummaryOf,TIER_NAMES} from '../townscape/townscape.js';
 export type BaselineGeneratedSession={mode:'generated';review:GeneratedBridgeReview;state:CivilizationState};
 export type EconomicGeneratedSession={mode:'generated';review:EconomicProductionWorld;state:CivilizationState};
 export type TerrainGeneratedSession={mode:'generated';review:TerrainProductionWorld;state:CivilizationState};
@@ -60,6 +61,9 @@ const painters=new WeakMap<ArchitectureProductionWorld,GeneratedStructurePainter
  */
 export function worldStreetscapeAt(session:WorldSession,year:number,siteIndex:number):string|undefined{
  if(!architecture(session))return undefined;
+ // Issue #122: the river bank is drawn as the townscape; its caption names the townscape's stage
+ if(siteIndex===0){const t=townscapeSummaryOf(session,observeGeneratedWorldSession(session,year,siteIndex));
+  if(t)return t.lots||t.ruins?[TIER_NAMES[t.tier],...((t.districts??1)>1?[`街区${t.districts}`]:[]),`${t.lots}軒`,...(t.ruins?[`空き家・廃墟${t.ruins}軒`]:[])].join('・'):undefined;}
  const o=observeGeneratedWorldSession(session,year,siteIndex),siteId=(['river-bank','hill-side','coast-inlet'] as const)[siteIndex]!;
  const births=session.architecture.architecture.births.filter(b=>b.ref.siteId===siteId&&b.source.year<=year);
  const foundation=(id:string)=>births.filter(b=>(b.ref.kind==='facility'?b.ref.id:b.ref.blockId)===id).at(-1)?.features.foundation;
@@ -146,7 +150,14 @@ export function observeWorldSession(session:WorldSession,year:number,siteIndex=0
  return observeGeneratedWorldSession(session,year,siteIndex).snapshot;
 }
 export function drawWorldSession(canvas:HTMLCanvasElement,session:WorldSession,year:number,siteIndex=0):SiteSnapshot {
- const o=observeGeneratedWorldSession(session,year,siteIndex);drawGeneratedSceneReview(canvas,o,undefined,undefined,architecture(session)?painterOf(session.architecture):undefined);return o.snapshot;
+ const {observation,painter}=observeWorldScene(session,year,siteIndex);drawGeneratedSceneReview(canvas,observation,undefined,undefined,painter);return observation.snapshot;
+}
+/**
+ * The scene of a confirmed year and site as it is drawn: the observation and the world's painter, with the river-bank
+ * townscape (Issue #122) applied. Every drawn view (moving, still, comparison, 調べる) starts from this.
+ */
+export function observeWorldScene(session:WorldSession,year:number,siteIndex=0):{observation:GeneratedSceneObservation;painter:GeneratedStructurePainter|undefined} {
+ return townscapeScene(session,observeGeneratedWorldSession(session,year,siteIndex),worldStructurePainter(session));
 }
 
 export function observeGeneratedWorldSession(session:BaselineGeneratedSession|EconomicGeneratedSession|TerrainGeneratedSession,year:number,siteIndex=0):GeneratedSceneObservation{
@@ -162,7 +173,7 @@ export function worldTerrainDevelopmentAtYear(session:WorldSession,year:number){
 }
 
 export {architecture as isArchitectureSessionInternal,terrain as isTerrainSessionInternal,economic as isEconomicSessionInternal};
-/** Issue #122 D1 (prototype townscape, appearance only): the same building and weathering drawers, through this gate. */
+/** Issue #122 (the river-bank townscape, appearance only): the same building and weathering drawers, through this gate. */
 export {drawArchitecture} from '../architecture/draw-v1.js';
 export type {RectTarget} from '../architecture/draw-v1.js';
 export {drawMiniature} from '../architecture/miniature-v1.js';

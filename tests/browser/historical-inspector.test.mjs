@@ -25,6 +25,8 @@ test.before(async()=>{
  // chosen for the same properties: the housing block 「川辺の住宅街区（60年建設）」 (built 60, damaged 645 and 1011, each change
  // linked to its chronicle entry) in place of the bridge built in 777 and damaged in 1135, and the workshop
  // 「川辺の仕事場（104年建設）」 (the only workshop built after year 100 on the river bank) in place of the large hall built in 800.
+ // Issue #122: the river bank is now drawn as the townscape; its recorded buildings are read from the record list, and the
+ // tests that need a target visible in the scene use the hill site or the inlet's workshop 「入り江の仕事場（111年建設）」.
  for(const seed of [42,1]){
   const world=await P.advanceArchitectureWorld((await createNewArchitectureWorld(seed)).architecture,END,'automatic');
   saves[seed]=path.join(dir,`world-${seed}.json`);await writeFile(saves[seed],JSON.stringify(await prepareWorldSaveV11(world)));
@@ -140,11 +142,12 @@ test('D2: investigating reads only — the world, its save and the scene canvas 
 
 test('D2: a touch reaches a small target nearby, offers close candidates, and keyboard users read the land record',async t=>{
  const page=await open(t,42,{viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:true});
- await observe(page,1000);await page.click('#inspect-toggle');
+ // Issue #122: on the river bank the townscape is drawn and its houses are not targets; the hill site has small targets
+ await observe(page,1000);await site(page,1);await page.click('#inspect-toggle');
  // a pixel where no target is drawn but one lies within the touch reach (12 CSS px; 1 CSS px per scene pixel here)
  const near=await page.evaluate(async json=>{
   const S=await import('/story/world-view.js'),PS=await import('/story/production-storage.js'),WV=await import('/story/world-save-v11.js'),M=await import('/scene/historical-pick-mask.js');
-  const session=window.__issue39??=S.architectureProductionSession(WV.restoreWorldSaveV11(await PS.openWorldSaveText(json))),m=M.buildPickMask(session,1000,0);
+  const session=window.__issue39??=S.architectureProductionSession(WV.restoreWorldSaveV11(await PS.openWorldSaveText(json))),m=M.buildPickMask(session,1000,1);
   const radius=Math.max(1,Math.min(8,Math.round(12/(document.getElementById('scene').clientWidth/320))));
   let one=null,many=null;
   for(let y=100;y<175&&!(one&&many);y++)for(let x=0;x<320;x++){
@@ -227,7 +230,8 @@ test('D3: a recorded change opens its own year in the scene, chronicle, status, 
   assert.match(await page.locator('#civ-status-year').textContent(),new RegExp(`^世界暦 ${label}年の確定値（当時）`));
   assert.match(await page.locator('#civ-graph-summary').textContent(),new RegExp(`観測中の${label}年`));
   assert.equal(await stillAt(page,42,year,0),0,'the scene is the still frame of that confirmed year');
-  assert.equal(await page.locator('#inspector-state').textContent(),`世界暦 ${label}年の状態：${state}`);
+  // Issue #122: the river bank is drawn as the townscape, so the recorded block is read from the record, not the scene
+  assert.equal(await page.locator('#inspector-state').textContent(),`記録はありますが、世界暦 ${label}年の風景では見えていません。状態：${state}`);
   const after=await rows(page);
   assert.ok(after.every(r=>Number(r.source.split('@')[1].split('#')[0])<=year),'the panel lists nothing after the observed year');
   assert.deepEqual([after.at(-1).source,after.at(-1).chronicle,after.at(-1).disabled],[row.source,row.chronicle,true],'the observed change is the last row, its button disabled');
@@ -280,48 +284,52 @@ const canvasDiff=async(page,seed,id,year,si)=>page.evaluate(async([json,id,year,
  const a=c.getContext('2d').getImageData(0,0,320,180).data,b=document.getElementById(id).getContext('2d').getImageData(0,0,320,180).data;let d=0;for(let i=0;i<a.length;i++)if(a[i]!==b[i])d++;return d;
 },[await readFile(saves[seed],'utf8'),id,year,si]);
 const painted=(page,id)=>page.evaluate(id=>document.getElementById(id).getContext('2d').getImageData(0,0,320,180).data.some(v=>v!==0),id);
+// Issue #122: the river bank is drawn as the townscape (its buildings are not targets); the comparison uses the inlet's
+// workshop 「入り江の仕事場（111年建設）」 (seed 42), standing and visible in 1000
+const CMP_SITE=2;
 async function openHallComparison(page){
+ if(await page.locator('#site-select').inputValue()!==String(CMP_SITE))await site(page,CMP_SITE);
  await page.click('#inspect-toggle');await openRecords(page);
- await page.locator('#inspector-records button',{hasText:'川辺の仕事場（104年建設）'}).first().click();
+ await page.locator('#inspector-records button',{hasText:'入り江の仕事場（111年建設）'}).first().click();
  await page.evaluate(()=>{document.getElementById('inspector-records').open=false;});
  await page.click('#compare-open');
 }
 
 test('D4: both images are the real still frames of their own years; changing the comparison year moves nothing else',async t=>{
- const page=await open(t,42);await observe(page,1000);
+ const page=await open(t,42);await observe(page,1000);await site(page,CMP_SITE);
  await page.click('.civ-metric[data-metric="food"]');
  const before={scene:await sceneRGBA(page),past:await page.locator('#past-note').textContent(),graph:await page.locator('#civ-graph-summary').textContent(),headline:await page.locator('#headline').textContent()};
  await openHallComparison(page);
  assert.equal(await page.locator('#compare-ref-year').textContent(),'比較元 · 世界暦 1,000年','the reference is the observed year');
- assert.equal(await page.locator('#compare-cmp-year').textContent(),'比較先 · 世界暦 104年','the default is the target\'s first record, not a guessed peak');
+ assert.equal(await page.locator('#compare-cmp-year').textContent(),'比較先 · 世界暦 111年','the default is the target\'s first record, not a guessed peak');
  const set=async how=>{await how();return Number(await page.locator('#compare-year').inputValue());};
  const years=[];
- years.push(await set(()=>page.selectOption('#compare-event',{label:'世界暦 103年 · 建設の前年'})));
+ years.push(await set(()=>page.selectOption('#compare-event',{label:'世界暦 110年 · 建設の前年'})));
  years.push(await set(async()=>{await page.fill('#compare-year','450');await page.locator('#compare-year').dispatchEvent('change');}));
  years.push(await set(()=>page.click('#compare-plus')));
  years.push(await set(()=>page.click('#compare-minus')));
  years.push(await set(async()=>{await page.evaluate(()=>{const r=document.getElementById('compare-range');r.value='1150';r.dispatchEvent(new Event('change'));});}));
  years.push(await set(async()=>{await page.fill('#compare-year','99999');await page.locator('#compare-year').dispatchEvent('change');}));
  years.push(await set(async()=>{await page.fill('#compare-year','-5');await page.locator('#compare-year').dispatchEvent('change');}));
- assert.deepEqual(years,[103,450,451,450,1150,END,0],'event year, typed, ±1, slider, and clamped to the confirmed range');
- for(const year of [103,0,END,1135]){
+ assert.deepEqual(years,[110,450,451,450,1150,END,0],'event year, typed, ±1, slider, and clamped to the confirmed range');
+ for(const year of [110,0,END,1135]){
   await page.fill('#compare-year',String(year));await page.locator('#compare-year').dispatchEvent('change');
-  assert.equal(await canvasDiff(page,42,'compare-cmp',year,0),0,`comparison ${year} is the normal still frame`);
-  assert.equal(await canvasDiff(page,42,'compare-ref',1000,0),0,'the reference stays the normal still frame of 1000');
+  assert.equal(await canvasDiff(page,42,'compare-cmp',year,CMP_SITE),0,`comparison ${year} is the normal still frame`);
+  assert.equal(await canvasDiff(page,42,'compare-ref',1000,CMP_SITE),0,'the reference stays the normal still frame of 1000');
  }
  assert.deepEqual({scene:await sceneRGBA(page),past:await page.locator('#past-note').textContent(),graph:await page.locator('#civ-graph-summary').textContent(),headline:await page.locator('#headline').textContent()},before,
   'the main scene, observed year, graph and chronicle do not move');
  // each side is described from its own year; the mark is off by default and never drawn where the target is absent
- await page.selectOption('#compare-event',{label:'世界暦 103年 · 建設の前年'});
- assert.match(await page.locator('#compare-cmp-state').textContent(),/^川辺の仕事場：この年にはまだ建てられていません。$/);
+ await page.selectOption('#compare-event',{label:'世界暦 110年 · 建設の前年'});
+ assert.match(await page.locator('#compare-cmp-state').textContent(),/^入り江の仕事場：この年にはまだ建てられていません。$/);
  assert.match(await page.locator('#compare-ref-state').textContent(),/世界暦 1,000年の状態：建っている/);
  assert.equal(await painted(page,'compare-ref-mark'),false);
  await page.check('#compare-mark');
  assert.equal(await painted(page,'compare-ref-mark'),true);assert.equal(await painted(page,'compare-cmp-mark'),false);
- assert.equal(await canvasDiff(page,42,'compare-ref',1000,0),0,'the mark is a separate layer');
+ assert.equal(await canvasDiff(page,42,'compare-ref',1000,CMP_SITE),0,'the mark is a separate layer');
  // only the explicit action moves the observed year; the reference stays
  await page.click('#compare-observe');
- assert.match(await page.locator('#past-note').textContent(),/世界暦 103年の風景を観測中/);
+ assert.match(await page.locator('#past-note').textContent(),/世界暦 110年の風景を観測中/);
  assert.equal(await page.locator('#compare-ref-year').textContent(),'比較元 · 世界暦 1,000年');
  assert.equal(await page.locator('#compare-observe').textContent(),'この年を観測中');
 });
@@ -337,11 +345,11 @@ test('D4: progress never moves the fixed years; layouts are side by side on a PC
  const year=await page.locator('#year').textContent();await page.click('#step');
  await page.waitForFunction(y=>document.getElementById('year').textContent!==y&&!document.getElementById('play').disabled,year,{timeout:60000});
  assert.equal(await page.locator('#compare-ref-year').textContent(),'比較元 · 世界暦 1,200年');
- assert.equal(await page.locator('#compare-cmp-year').textContent(),'比較先 · 世界暦 104年');
- assert.equal(await canvasDiff(page,42,'compare-ref',END,0),0,'the confirmed year draws the same after progress');
+ assert.equal(await page.locator('#compare-cmp-year').textContent(),'比較先 · 世界暦 111年');
+ assert.equal(await canvasDiff(page,42,'compare-ref',END,CMP_SITE),0,'the confirmed year draws the same after progress');
  // leaving the site, the investigation or the world closes it
  await page.selectOption('#site-select','1');assert.equal(await page.locator('#compare').isVisible(),false);
- await page.selectOption('#site-select','0');await page.click('#compare-open');assert.equal(await page.locator('#compare').isVisible(),true);
+ await page.selectOption('#site-select',String(CMP_SITE));await page.click('#compare-open');assert.equal(await page.locator('#compare').isVisible(),true);
  await page.click('#inspector-close');await page.click('#inspect-toggle');assert.equal(await page.locator('#compare').isVisible(),false);
  await page.click('#compare-open');
  await page.setInputFiles('#import-file',saves[1]);

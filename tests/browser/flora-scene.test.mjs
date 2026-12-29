@@ -31,9 +31,10 @@ test('B2d: plants cover a structure only when rooted in front of its ground line
   const px=c=>c.getContext('2d').getImageData(0,0,320,180).data,rows=[];
   for(const json of saves){
    const open=async json=>S.architectureProductionSession(restoreWorldSaveV11(await openWorldSaveText(json)));
-   const session=await open(json),painter=S.worldStructurePainter(session),year=session.state.year;
+   const session=await open(json),year=session.state.year;
    for(let si=0;si<3;si++){
-    const o=S.observeGeneratedWorldSession(session,year,si),paint=D.withoutLandscapePlants(D.projectScenePaint(o)),mirror=o.ground.terrain.sites[o.ground.site].render.mirrorX===true;
+    // Issue #122: the scene as it is drawn (the river bank with its townscape)
+    const {observation:o,painter}=S.observeWorldScene(session,year,si),paint=D.withoutLandscapePlants(D.projectScenePaint(o)),mirror=o.ground.terrain.sites[o.ground.site].render.mirrorX===true;
     const frame=document.createElement('canvas');S.drawWorldSession(frame,session,year,si);
     const again=document.createElement('canvas');S.drawWorldSession(again,await open(json),year,si);
     // The live structure layer (with this year's roof snow, Issue #36 D2) as prepared for the moving view.

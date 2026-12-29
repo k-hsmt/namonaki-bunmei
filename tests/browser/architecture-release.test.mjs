@@ -77,7 +77,8 @@ test('release UI (D4-c): 年代記に「建て直される」を、元の記録�
 
 test('release UI (D5): 観測地点に街並みの型を表示する',async t=>{
  const v9=await open(t,V11,v9json);
- assert.match(await v9.locator('#site-streetscape').textContent(),/^街並み：.+(集落|村|町|都市)$/);
+ // Issue #122: the river bank (the first site) names the townscape's stage and size, e.g. 「街並み：木造の村・37軒」
+ assert.match(await v9.locator('#site-streetscape').textContent(),/^街並み：(草葺きの村|木造の村|煉瓦の町|石の町|成熟した都市)(・街区\d+)?・\d+軒(・空き家・廃墟\d+軒)?$/);
  assert.equal(await v9.locator('#site-streetscape').isHidden(),false);
 });
 

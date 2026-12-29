@@ -9,7 +9,8 @@
  * A pixel two targets both claim is a conflict and is resolved by an explicit choice, never silently.
  * Read-only: the mask is a cache of the observation; nothing is drawn on the scene canvas and nothing is saved.
  */
-import {observeGeneratedWorldSession,worldStructurePainter,type ArchitectureGeneratedSession} from '../story/world-view.js';
+import {observeWorldScene,type ArchitectureGeneratedSession} from '../story/world-view.js';
+import {isTownscapeBlockId} from '../townscape/townscape.js';
 import {drawGeneratedSceneReview,projectScenePaint,withoutLandscapePlants,sceneStructureDrawer,drawClouds,drawPeople,type ScenePaintProjection} from './draw-generated-review.js';
 import {prepareSceneFlora} from './flora-draw.js';
 import type {GeneratedSceneObservation} from './generated-scene-review.js';
@@ -37,8 +38,8 @@ const differs=(a:Uint8ClampedArray,b:Uint8ClampedArray,i:number)=>a[i*4]!==b[i*4
 
 /** Builds the pick mask of a v10 world's still scene in a confirmed year and site. */
 export function buildPickMask(session:ArchitectureGeneratedSession,year:number,siteIndex:number):PickMask {
- const painter=worldStructurePainter(session);if(!painter?.flora)throw Error('pick mask: the live painter is required');
- const o=observeGeneratedWorldSession(session,year,siteIndex),paint=withoutLandscapePlants(projectScenePaint(o));
+ const {observation:o,painter}=observeWorldScene(session,year,siteIndex);if(!painter?.flora)throw Error('pick mask: the live painter is required');
+ const paint=withoutLandscapePlants(projectScenePaint(o));
  const layer=(obs:GeneratedSceneObservation,which:'backdrop'|'structures')=>{const c=blank();
   drawGeneratedSceneReview(c,obs,which,obs===o?paint:{...paint,observation:obs} as ScenePaintProjection,painter);return c;};
  const mirrored=(draw:(c:CanvasRenderingContext2D)=>void)=>{const c=blank(),x=c.getContext('2d')!;x.save();if(o.ground.terrain.sites[o.ground.site].render.mirrorX){x.translate(W,0);x.scale(-1,1);}draw(x);x.restore();return c;};
@@ -59,7 +60,9 @@ export function buildPickMask(session:ArchitectureGeneratedSession,year:number,s
  const s=o.snapshot,scene=o.composition,ground=o.ground;
  for(const x of s.objects){if(x.kind==='field'||x.kind==='bridge')continue;
   targets.push({kind:'facility',id:x.id});layers.push({which:'structures',without:{...o,snapshot:{...s,objects:s.objects.filter(y=>y!==x)}}});}
- for(const b of scene.residentialBlocks??[]){
+ // Issue #122: the river-bank townscape's buildings and street furniture are drawn from the plan, not the ledger's houses;
+ // they are not targets (the houses' records stay in the site's record list)
+ for(const b of scene.residentialBlocks??[]){if(isTownscapeBlockId(b.blockId))continue;
   targets.push({kind:'housing-block',blockId:b.blockId});layers.push({which:'structures',without:{...o,composition:{...scene,residentialBlocks:scene.residentialBlocks.filter(y=>y!==b)}}});}
  const withGround=(g:typeof ground):GeneratedSceneObservation=>({...o,ground:g,composition:{...scene,generatedGround:g}});
  for(const g of ground.bridges){targets.push({kind:'bridge',id:g.bridgeId});layers.push({which:'backdrop',without:withGround({...ground,bridges:ground.bridges.filter(y=>y!==g)})});}

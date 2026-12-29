@@ -51,6 +51,8 @@ test('D5 #1/#4: 本番では、2階建ても技術の成立も、その年に町
 
 test('D5 #3: 観測地点の説明が出る（例：水辺沿いに並ぶ町）',async()=>{
  const v9=architectureProductionSession(await P.advanceArchitectureWorld((await createNewArchitectureWorld(7)).architecture,1500,'automatic'));
- for(let site=0;site<3;site++)assert.match(worldStreetscapeAt(v9,1500,site),/(散らばる|連なる|並ぶ|囲む|段をなす|中心をもつ|家が多い)(集落|村|町|都市)$/);
+ for(let site=1;site<3;site++)assert.match(worldStreetscapeAt(v9,1500,site),/(散らばる|連なる|並ぶ|囲む|段をなす|中心をもつ|家が多い)(集落|村|町|都市)$/);
+ // Issue #122: the river bank is drawn as the townscape; its caption names the townscape's stage and size
+ assert.match(worldStreetscapeAt(v9,1500,0),/^(草葺きの村|木造の村|煉瓦の町|石の町|成熟した都市)(・街区\d+)?・\d+軒(・空き家・廃墟\d+軒)?$/);
  assert.equal(worldStreetscapeAt(v9,1500,0),worldStreetscapeAt(v9,1500,0),'deterministic');
 });
