@@ -349,6 +349,21 @@ function shopfront(t:RectTarget,x:number,y:number,w:number,col:string){
  for(let i=0;i<ww;i++)t.rect(x0+i,y-6,1,2,i%2?col:'#e7dcc2');
  t.rect(x0,y-4,ww,1,'#5f4c3d');t.rect(x0+1,y-3,Math.max(1,ww-2),2,'#3e423d');t.rect(x0+2,y-3,1,1,'#c79a4a');if(ww>6)t.rect(x0+ww-3,y-3,1,1,'#b0553f');
 }
+/* ---- D3: street furniture and decoration (all small sprites; deterministic from the plan) ---- */
+function hangingSign(t:RectTarget,x:number,y:number,col:string){t.rect(x,y,3,1,'#3e3a33');t.rect(x+2,y+1,1,1,'#3e3a33');t.rect(x+1,y+2,3,2,col);t.rect(x+1,y+4,3,1,'#5f4c3d');}
+function streetLamp(t:RectTarget,x:number,y:number,iron:boolean){
+ if(iron){t.rect(x,y-7,1,7,'#3a3d39');t.rect(x-1,y-1,3,1,'#3a3d39');t.rect(x-1,y-9,3,2,'#f4dc8e');t.rect(x-1,y-10,3,1,'#2f322f');t.rect(x,y-11,1,1,'#2f322f');}
+ else{t.rect(x,y-6,1,6,'#6d5642');t.rect(x,y-7,2,1,'#6d5642');t.rect(x+1,y-6,1,2,'#e39a4a');}}
+function planter(t:RectTarget,x:number,y:number,flower:string){t.rect(x-1,y-1,4,2,'#8a5d45');t.rect(x-1,y-3,4,2,'#5f8650');t.rect(x,y-4,1,1,flower);t.rect(x+2,y-3,1,1,flower);}
+function flag(t:RectTarget,x:number,y:number,col:string,h=12){t.rect(x,y-h,1,h,'#4a4640');t.rect(x+1,y-h,5,3,col);t.rect(x+1,y-h+3,3,1,col);t.rect(x,y-h-1,1,1,'#c9a54a');}
+function bunting(t:RectTarget,x0:number,x1:number,y:number,cols:readonly string[]){
+ for(let x=x0;x<=x1;x++){const f=(x-x0)/Math.max(1,x1-x0),sag=Math.round(Math.sin(f*Math.PI)*2);t.rect(x,y+sag,1,1,'#5a544b');
+  if((x-x0)%3===1){const c=cols[Math.floor((x-x0)/3)%cols.length]!;t.rect(x-1,y+sag+1,3,1,c);t.rect(x,y+sag+2,1,1,c);}}}
+function bench(t:RectTarget,x:number,y:number){t.rect(x-3,y-2,7,1,'#7a5a42');t.rect(x-3,y-4,7,1,'#7a5a42');t.rect(x-3,y-3,1,3,'#4a3a2e');t.rect(x+3,y-3,1,3,'#4a3a2e');}
+function boat(t:RectTarget,x:number,y:number,awning:string|null){t.rect(x,y-1,9,2,'#6b4d37');t.rect(x+1,y+1,7,1,'#4f3a2b');t.rect(x-1,y-2,1,1,'#6b4d37');t.rect(x+9,y-2,1,1,'#6b4d37');t.rect(x+1,y-1,7,1,'#8a6a4d');
+ if(awning){t.rect(x+3,y-4,4,2,awning);t.rect(x+3,y-2,1,1,'#4f3a2b');t.rect(x+6,y-2,1,1,'#4f3a2b');}}
+function cargo(t:RectTarget,x:number,y:number,k:number){for(let i=0;i<3;i++){const xx=x+i*3;if((k+i)%2){t.rect(xx,y-3,2,3,'#8b6444');t.rect(xx,y-2,2,1,'#5e4634');}else{t.rect(xx,y-3,3,3,'#a7825a');t.rect(xx,y-3,3,1,'#c29a6c');}}}
+function monument(t:RectTarget,x:number,y:number,col:string){t.rect(x-4,y-2,9,2,'#a49e8e');t.rect(x-3,y-4,7,2,'#b8b2a2');t.rect(x-1,y-14,3,10,'#c9c3b2');t.rect(x,y-16,1,2,'#c9c3b2');t.rect(x-1,y-12,1,8,'#a49e8e');t.rect(x-1,y-11,3,1,col);}
 const ZRANK:Record<string,number>={none:0,path:1,dirt:2,brick:3,sett:4,street:5,curb:6,gutter:6};
 /* ================================================================== D3: 市街地の拡張と連続性 ===== */
 /**
@@ -445,7 +460,7 @@ function planD2(world:any,o:GeneratedSceneObservation):Plan|null {
    if(v3&&sl.row===0&&zone!=='edge'&&bt>=2){const fx=Math.round(sl.x+(hash('fab',sl.id)-.5)*4);if(!L.wet(fx,99))items.push({x:fx,y:99,key:`fab:${sl.id}:${bt}`,draw:c=>building(target(c),{spec:look.spec,w:6,h:6,mini:true,brick:look.brick},fx,99)});}
    if(tier<=1)ground2.push({x:sl.x-1,y:sl.y,w:3,h:3,kind:'path',wild:0});
    const shop=zone==='core'&&bt>=2&&(sl.row===cr||sl.row===cr+1)&&hash('shop',sl.id)<.75,awn=['#b0553f','#5f7f6a','#c79a4a','#7d6aa0'][Math.floor(hash('awn',sl.id)*4)]!;
-   items.push({x:sl.x,y:sl.y,key:`${sl.id}:${zone}:${bt}${shop?'s':''}`,draw:c=>{const t=target(c);building(t,look,sl.x,sl.y);if(shop)shopfront(t,sl.x,sl.y,look.w,awn);}});
+   items.push({x:sl.x,y:sl.y,key:`${sl.id}:${zone}:${bt}${shop?'s':''}`,draw:c=>{const t=target(c);building(t,look,sl.x,sl.y);if(shop){shopfront(t,sl.x,sl.y,look.w,awn);if(v3&&bt>=3)hangingSign(t,Math.round(sl.x-look.w/2)+2,sl.y-9,awn);}}});
   }else{
    const a=year-last*STEP-STEP+1;ruinCount++;seg(sl.row,x0,x0+sl.w,'path');
    ground2.push({x:sl.x-hw,y:sl.y-4,w:hw*2,h:4,kind:'yard',wild:Math.min(.8,a/500)});
@@ -525,6 +540,33 @@ function planD2(world:any,o:GeneratedSceneObservation):Plan|null {
    if(edge&&run<0)run=x;if(!edge&&run>=0){area(run,y,x-run,1,tier>=3?'found':'dirt',decline?.3:0);run=-1;}}}
  if(tier>=3)for(const b of o.ground.bridges){const obj=o.snapshot.objects.find(x=>x.id===b.bridgeId);if(obj?.condition!=='intact')continue;const d=b.deck,x0=d.x,x1=d.x+d.width,y=d.y;
   items.push({x:Math.round((x0+x1)/2),y:y+d.depth,key:'stonebridge',draw:c=>{const t=target(c),k=3,span=(x1-x0)/k;for(let i=0;i<k;i++){const ax=Math.round(x0+i*span),sw=Math.round(span);t.rect(ax,y,sw,3,'#a8a190');t.rect(ax,y+3,sw,1,'#8d8778');t.rect(ax+1,y+1,sw-2,1,'#bab3a1');t.rect(ax+Math.round(span*.2),y+3,Math.round(span*.6),2,'#4d5b5e');}t.rect(x0,y-1,x1-x0,1,'#8f897a');}});}
+ // D3: the city dressed (lamps, planters, bunting, flags, benches, a monument, boats, cargo); a declining town loses its festivity
+ if(v3&&tier>=2){
+  const civic=['#b0553f','#3f6fa8','#5f7f6a','#c79a4a','#7d4f8f','#2f7f86'][Math.floor(hash('civic',JSON.stringify(arch.architecture.births[0]?.features??{}))*6)]!;
+  const flowers=['#d0504a','#e8c24a','#e7e2d6','#c6609a'],festive=!decline&&tier>=3;
+  const deco=(x:number,y:number,key:string,f:(t:RectTarget)=>void)=>{if(!L.wet(x,y-1))items.push({x,y,key,draw:c=>f(target(c))});};
+  for(const a of streetAreas){if(a.kind!=='street')continue;const yb=a.y+a.h,row=ROWS.findIndex(r=>r+1===a.y);
+   // lamps along the front edge of every paved street; planters between them in the stone town
+   for(let x=a.x+4+Math.floor(hash('lamp',a.y,a.x)*8);x<a.x+a.w-3;x+=18){deco(x,yb,'lamp',t=>streetLamp(t,x,yb,tier>=3));
+    if(tier>=3&&!decline&&hash('pl',x,a.y)<.55){const px=x+9;if(px<a.x+a.w-3)deco(px,a.y+2,'planter',t=>planter(t,px,a.y+2,flowers[Math.floor(hash('fl',px,a.y)*4)]!));}}
+   // bunting over the main street
+   if(festive&&row===cr)for(let x=a.x+6;x+16<a.x+a.w;x+=22)if(!(plazaOn&&Math.abs(x+8-pcx)<PW))deco(x,a.y+1,'bunting',t=>bunting(t,x,x+16,a.y-16,[civic,'#e8c24a','#e7e2d6']));}
+  if(plazaOn&&tier>=3){const y0=ROWS[cr]!,y1=ROWS[cr+1]!,y2=ROWS[cr+2]!,cx=pcx;
+   if(festive)for(const fx of [cx-17,cx+17])deco(fx,y0+1,'flag',t=>flag(t,fx,y0+1,civic,15));
+   for(const bx of [cx-14,cx+12])deco(bx,y2-2,'bench',t=>bench(t,bx,y2-2));
+   if(tier>=4)deco(cx-8,y1+2,'monument',t=>monument(t,cx-8,y1+2,civic));
+   // flower beds in the green before the hall
+   if(!decline)for(let i=0;i<10;i++){const fx=cx-PW+6+Math.floor(hash('bed',i)*(PW*2-12)),fy=y1+5+Math.floor(hash('bed2',i)*Math.max(1,y2-y1-7)),col=flowers[i%4]!;items.push({x:fx,y:fy,key:'bed',draw:c=>{const t=target(c);t.rect(fx,fy,1,1,col);t.rect(fx+1,fy+1,1,1,'#4f7a45');}});}}
+  for(const c of squares){const y0=ROWS[c.row]!,y1=ROWS[c.row+1]!;
+   if(festive)deco(c.x+14,y0+1,'flag',t=>flag(t,c.x+14,y0+1,civic,12));
+   deco(c.x-16,y1,'cargo',t=>cargo(t,c.x-16,y1,1));deco(c.x+9,y1,'cargo',t=>cargo(t,c.x+9,y1,0));}
+  // boats moored along the built riverside, and lamps at the ends of the stone bridge
+  if(tier>=3&&xs.length){let n=0;
+   for(let y=120;y<176&&n<5;y+=7){for(let x=Math.max(2,lo);x<Math.min(310,hi);x++){
+    if(!L.wet(x-1,y)&&L.wet(x,y)&&L.wet(x+12,y)&&L.wet(x+12,y+2)&&hash('boat',x,y)<.45){const bx=x+1,by=y,aw=hash('aw',x,y)<.5?civic:null;items.push({x:bx,y:by,key:'boat',draw:c=>boat(target(c),bx,by,aw)});n++;y+=9;break;}}}
+   for(const b of o.ground.bridges){const obj=o.snapshot.objects.find(x=>x.id===b.bridgeId);if(obj?.condition!=='intact')continue;const d=b.deck;
+    for(const lx of [d.x+1,d.x+d.width-2])items.push({x:lx,y:d.y,key:'bridgelamp',draw:c=>streetLamp(target(c),lx,d.y,true)});}}
+ }
  items.sort((a,b)=>a.y-b.y||a.x-b.x);
  const summary={tier,lots,ruins:ruinCount,k:Math.round(s.k[now]!*100)/100,people:s.people[now]!,zones:zc,slots:n,reach:reach(now),lotsWanted:s.lots[now]!,districts:1+squares.length};
  return {items,areas,summary,key:JSON.stringify([summary,plazaOn,decline,areas.length,items.map(i=>i.key)])};
